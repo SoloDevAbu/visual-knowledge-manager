@@ -22,13 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT_ACTION: ${{ github.event.action }}
+          PREVIOUS: ${{ github.event.before }}
         run: bash scripts/plan.sh
   web:
     needs: plan

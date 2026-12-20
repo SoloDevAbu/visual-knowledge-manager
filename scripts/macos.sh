@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'echo "::error::macOS verification failed at line $LINENO ($BASH_COMMAND)"' ERR
 binary=src-tauri/target/release/visual-knowledge-manager
 if [[ $MODE == package ]]; then
   dmg=(src-tauri/target/release/bundle/dmg/*.dmg)
@@ -11,8 +12,8 @@ if [[ $MODE == package ]]; then
   hdiutil detach "$mount"
   binary="$RUNNER_TEMP/VKM.app/Contents/MacOS/visual-knowledge-manager"
 fi
-lipo -verify_arch arm64 "$binary"
-stat -f 'Binary bytes %z' "$binary"
+lipo "$binary" -verify_arch arm64
+echo "::notice::ARM64 binary bytes $(stat -f %z "$binary")"
 db="$HOME/Library/Application Support/com.solodevabu.visualknowledgemanager/workspace.sqlite3"
 # Require a clean hosted runner to prove that this launch completed IPC.
 test ! -e "$db"
@@ -23,7 +24,7 @@ trap 'kill "$pid" 2>/dev/null || true' EXIT
 for i in {1..150}; do
   kill -0 "$pid"
   if [[ -s $db ]] && [[ $(sqlite3 -readonly "$db" 'pragma user_version') == 1 ]]; then
-    echo "Migration observed within $((SECONDS+1)) seconds"
+    echo "::notice::Migration observed within $((SECONDS+1)) seconds"
     sleep 3
     ps -p "$pid" -o pid,rss,%cpu
     exit 0

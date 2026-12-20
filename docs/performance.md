@@ -13,6 +13,8 @@ One development-host observation per row, Debian 13 x86_64 cloud VM (4 CPU quota
 | Linux idle process tree                           | 0.20% of one core over 15 s, 301.5 MiB summed RSS                               |
 | Stripped Linux executable                         | 10,181,360 bytes                                                                |
 
+A repeat after formatting measured 1,378 ms to the database signal, 0.80% idle CPU, 302.1 MiB summed RSS and 190.1 MiB proportional set size (PSS). PSS allocates shared pages proportionally.
+
 The RSS result exceeds the 200 MB goal and double counts shared pages. Investigate on both targets with OS-specific tools before drawing conclusions. The DB signal proves a native call started and wrote data, not time to first usable paint. Cold and warm target hardware timings remain unmeasured.
 
 ## Reproduce and extend

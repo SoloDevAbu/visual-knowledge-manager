@@ -33,8 +33,15 @@ else
       *) web=true; native=true ;;
     esac
   done < "$changes"
-  if [[ $GITHUB_EVENT_NAME == pull_request && $EVENT_ACTION == opened && -f src-tauri/tauri.conf.json ]] && ! git cat-file -e "$BASE:src-tauri/tauri.conf.json" 2>/dev/null; then
-    package=true
+  if [[ $GITHUB_EVENT_NAME == pull_request && -f src-tauri/tauri.conf.json ]] && ! git cat-file -e "$BASE:src-tauri/tauri.conf.json" 2>/dev/null; then
+    # Retry first-time packaging when its checks are corrected on this PR.
+    if [[ $EVENT_ACTION == opened ]]; then
+      package=true
+    elif [[ -n ${PREVIOUS:-} ]] && git cat-file -e "$PREVIOUS^{commit}" 2>/dev/null; then
+      if ! git diff --quiet "$PREVIOUS" HEAD^2 -- scripts/macos.sh scripts/windows.ps1 scripts/webview.mjs src-tauri/tauri.conf.json .github/workflows/desktop.yml; then
+        package=true
+      fi
+    fi
   fi
 fi
 printf 'web=%s\nnative=%s\npackage=%s\n' "$web" "$native" "$package" >> "$GITHUB_OUTPUT"
