@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+test-results/
+playwright-report/
+coverage/
+*.log
+.env*
+.DS_Store
+*.sqlite*

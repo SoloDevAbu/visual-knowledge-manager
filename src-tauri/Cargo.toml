@@ -1,0 +1,21 @@
+[package]
+name = "visual-knowledge-manager"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
+
+[dev-dependencies]
+tempfile = "3"

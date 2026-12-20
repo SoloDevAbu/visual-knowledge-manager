@@ -1,0 +1,53 @@
+{
+  "name": "visual-knowledge-manager",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "desktop": "tauri dev",
+    "tauri": "tauri",
+    "build": "vite build",
+    "package": "tauri build -- --locked",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "bench": "node benchmarks/shell.mjs",
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run e2e && npm run bench",
+    "rust": "cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2",
+    "lucide-react": "1",
+    "react": "19",
+    "react-dom": "19",
+    "zustand": "5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1",
+    "@tailwindcss/vite": "4",
+    "@tauri-apps/cli": "2",
+    "@testing-library/dom": "10",
+    "@testing-library/react": "16",
+    "@types/node": "24",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@vitejs/plugin-react": "6",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "7",
+    "jsdom": "31",
+    "prettier": "3",
+    "tailwindcss": "4",
+    "typescript": "5.9",
+    "typescript-eslint": "8",
+    "vite": "8",
+    "vitest": "4"
+  }
+}

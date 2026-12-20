@@ -1,0 +1,32 @@
+# Development and testing
+
+Use Node 24 LTS with npm, stable Rust via rustup with clippy and rustfmt, and [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Check `rustc -vV` for the correct host.
+
+- Windows 10/11 x64 needs MSVC x64 Build Tools with Desktop development with C++, Windows SDK and WebView2 Evergreen. Preinstall WebView2 from the offline installer for disconnected machines. NSIS skips the runtime download.
+- Apple Silicon needs native arm64 Node and Rust, current macOS with Safari 16.4+ for Tailwind 4, and Xcode command line tools. Avoid Rosetta.
+- At repository root run `npm ci` and `npx playwright install chromium`. Cargo uses src-tauri/Cargo.lock. Use `cargo fetch --locked --manifest-path src-tauri/Cargo.toml` to prefetch. Keep both lockfiles in Git. Check platform-specific npm optional packages after dependency updates.
+
+| Command                                        | Purpose                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| npm run desktop                                | Native dev window and loopback Vite server on 1420                                                |
+| npm run dev                                    | Browser preview without native APIs                                                               |
+| npm run format / npm run format:check          | Write or verify Prettier formatting                                                               |
+| npm run lint / npm run typecheck               | ESLint and strict TypeScript                                                                      |
+| npm test                                       | Vitest + RTL in jsdom with mocked IPC, error and recovery paths                                   |
+| npm run build / npm run e2e                    | Build then test local production assets in Chromium, disconnect and exercise controls             |
+| npm run validate                               | All frontend checks above except dev and formatting writes, plus bundle and interaction benchmark |
+| npm run rust                                   | Rustfmt, strict Clippy, FTS5 and schema tests and real file reopen test                           |
+| npm run tauri -- build --no-bundle -- --locked | Optimized native binary with embedded UI                                                          |
+| npm run package                                | Native release bundles under src-tauri/target/release/bundle                                      |
+
+## Codex Cloud
+
+In the existing checkout on Debian Linux use `bash scripts/setup.sh`, then `source scripts/cloud-env.sh` per shell. The optional environment install command is `cd /workspace/visual-knowledge-manager && bash scripts/setup.sh`. No worktree or persistent server is needed. Provide Node 24, curl, Git, a writable home and package network access for Debian, rustup, crates.io, npm and Playwright if Chromium is missing. No app secrets are needed. Allow package cache writes outside the sandbox when prompted.
+
+Setup uses apt with available privileges or signed Debian 13 amd64 packages extracted under ~/.cache/vkm on the standard rootless image with GCC and pkg-config. It reuses installed Chromium, Cargo caches and matching npm installations. For a system WebKit install use a graphical session for desktop dev. The rootless image needs WebKit helper paths mounted at runtime. Use the [offline production smoke](performance.md) there, or develop the UI with Vite. Linux is a development host.
+
+## Native verification checklist
+
+On clean Windows and macOS test machines, disconnect with WebView2 already present. Install NSIS or mount the DMG and copy the app into Applications. Check launch from Start or Finder with no dev server, workspace, Local version matching Cargo.toml, navigation by Tab/Enter, theme via header and Settings, window resize and relaunch. Verify a single workspace.sqlite3 at the app data location. Test a non-writable data directory in an isolated profile, expect a sanitized warning, restore access and retry. Uninstall and check the executable is gone. Use disposable machines for unsigned builds, record OS, hardware, commit and results. Do not bypass platform security on production machines.
+
+Browser interaction tests cannot exercise native permissions or IPC. CI uses WebView2 CDP only on a Windows runner. WKWebView has no equivalent supported Tauri WebDriver on macOS. The macOS job checks a running process and database migration from the renderer. Perform the UI checklist manually there, including M1, and repeat for Windows 10/11 before distribution.

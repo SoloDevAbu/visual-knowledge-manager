@@ -1,0 +1,124 @@
+@import "tailwindcss" source("./");
+body {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+.shell {
+  --ink: #1d322e;
+  --muted: #576b66;
+  --accent: #147464;
+  --paper: #fff;
+  --base: #f8faf9;
+  --line: #dbe4e0;
+  --tint: #d4f2e7;
+  color: var(--ink);
+  background: var(--paper);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e3eee9;
+  --muted: #a9bbb6;
+  --accent: #78daba;
+  --paper: #182421;
+  --base: #141d1c;
+  --line: #30443e;
+  --tint: #23473e;
+}
+aside {
+  width: clamp(210px, 22vw, 256px);
+  padding: 26px 14px 18px;
+  border-right: 1px solid var(--line);
+  background: var(--base);
+}
+.brand {
+  font-size: 14px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 670;
+  margin: 0 8px 38px;
+}
+button,
+input {
+  cursor: pointer;
+}
+button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 9px;
+  padding: 10px;
+  font-weight: 550;
+  color: var(--muted);
+}
+button svg {
+  width: 19px;
+  height: 19px;
+}
+button:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+nav button {
+  width: 100%;
+  padding: 11px 14px;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+button[aria-current] {
+  color: var(--accent);
+  background: var(--tint);
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 18px 10px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status svg,
+.workspace svg {
+  color: var(--accent);
+}
+header {
+  height: 74px;
+  padding: 0 26px;
+  border-bottom: 1px solid var(--line);
+}
+h1,
+h2 {
+  font-weight: 650;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.workspace {
+  flex: 1;
+  background: radial-gradient(var(--line) 1px, transparent 1.1px) center/22px
+    22px;
+}
+.workspace h2 {
+  font-size: 26px;
+}
+.workspace p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.settings {
+  margin: 40px auto;
+  width: min(86%, 540px);
+}
+.settings label {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 20px;
+}
+input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
