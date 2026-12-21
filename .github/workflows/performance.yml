@@ -19,6 +19,7 @@ jobs:
       - run: npm run build
       - run: for i in 1 2 3; do npm run bench; done
       - run: node benchmarks/navigation.mjs
+      - run: node benchmarks/canvas.mjs
   storage:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -32,6 +33,7 @@ jobs:
           workspaces: src-tauri
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability hierarchy -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas spatial -- --ignored --exact --nocapture
   native:
     uses: ./.github/workflows/desktop.yml
     with:

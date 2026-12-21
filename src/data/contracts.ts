@@ -1,3 +1,5 @@
+import type { Camera, Page as Viewport, Rect, Shape } from "../canvas/geometry";
+export type BoardRef = { workspace: string; board: string };
 import type { Browse, Place, Mutation, NodeRef } from "./organization";
 export type Layout = {
   width: number;
@@ -83,6 +85,10 @@ export type StorageCode =
   | "worker"
   | "denied";
 export type Operations = {
+  camera: [{ target: BoardRef }, Camera];
+  saveCamera: [{ target: BoardRef; camera: Camera }, number];
+  viewport: [{ target: BoardRef; query: Viewport }, Shape[]];
+  extent: [{ target: BoardRef }, Rect | null];
   browse: [{ query: Browse }, Place[]];
   trail: [NodeRef, Place[]];
   organize: [{ mutation: Mutation }, Preferences];

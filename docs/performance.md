@@ -101,3 +101,56 @@ The production web bundle measured 278,847 bytes raw and 87,613 bytes gzip (+12,
 A separate Chromium benchmark used synthetic IPC pages for a virtual 10,000-board workspace, six warmups and 50 switch/open/close cycles. From click through DOM update and another frame, median/p95 latencies were 33.4/39.4 ms switching, 33.0/33.9 ms opening and 33.5/36.8 ms closing. Post-GC JS heap went from 4,147,176 to 4,437,600 bytes. This short run measures rendering and scheduling, excludes real SQLite latency and cannot rule out slow leaks.
 
 The Linux release binary was 10,782,288 bytes. The offline Xvfb test observed a nonempty fresh database at 1,574 ms and 0.60% of one core over 15 seconds idle. The process tree measured 252.4 MiB summed RSS and 163.0 MiB PSS (+4.0 and +3.9 MiB versus the Phase 1 repeat). Main, network and web processes contributed 63.7, 21.6 and 77.6 MiB PSS. An earlier run with an automatically focused input reached 1.60% CPU. Removing initial autofocus avoids an idle blinking caret. Summed RSS exceeds the 200 MB target. These samples cannot establish cold/warm launch or Windows and macOS performance.
+
+## Phase 3 canvas
+
+Run `npm run build`, then `node benchmarks/canvas.mjs` and `node benchmarks/navigation.mjs`. For native storage run `cargo test --release --locked --manifest-path src-tauri/Cargo.toml --test canvas spatial -- --ignored --exact --nocapture`. These are part of the existing manual Performance samples workflow. Regular validation checks correctness, cleanup, culling and sizes without timing gates.
+
+### Renderer choice
+
+A disposable Vite 8.4.4 comparison used PixiJS 8.24.0 (MIT) WebGLRenderer, Container and white tinted Sprite instances versus the direct renderer. Chromium 156 with SwiftShader panned 3,000 8×8 rectangles on an 856×599 surface, 12 warmup frames then 60 samples. This isolates the draw path from the grid, UI and database.
+
+| Approach                    |   JS gzip | Post-GC JS heap after draw | Frame median / p95 ms | CPU median / p95 ms |
+| --------------------------- | --------: | -------------------------: | --------------------: | ------------------: |
+| PixiJS WebGL2               | 105,754 B |                5,752,832 B |           16.7 / 16.8 |           0.2 / 0.7 |
+| Direct instancing prototype |   2,136 B |                1,173,888 B |           33.2 / 66.6 |           0.1 / 0.2 |
+| Direct indexed batch        |   2,258 B |                1,184,932 B |           16.7 / 16.7 |           0.1 / 0.3 |
+
+JS totals include the comparison harness and all generated chunks. Heap excludes native GPU allocations. Pixi supports both target webviews and offers useful sprite, text and asset management for later phases. Direct WebGL2 met this geometry-only need with less code shipped, matching the isolated frame median after switching from instancing. Canvas 2D shares the same retained model. No packages added to the app.
+
+### SQLite spatial queries
+
+Linux x64 release, grid at 64-unit intervals, indexed query plus projection, no IPC. Samples include keyset traversal and 100 moving first pages for each size. The 100,000-visible workload fetched only the first 12,000. All other windows fetched every hit.
+
+|  Stored | Small visible / median / p95 µs | Medium visible / median / p95 µs | Dense visible / median / p95 µs |
+| ------: | ------------------------------: | -------------------------------: | ------------------------------: |
+|   1,000 |                9 / 71.5 / 112.8 |               63 / 161.9 / 239.4 |           1,000 / 159.2 / 297.3 |
+|  10,000 |                9 / 75.7 / 119.3 |              441 / 444.9 / 693.9 |          10,000 / 101.4 / 130.4 |
+| 100,000 |                 9 / 50.8 / 84.7 |              441 / 496.2 / 888.8 |         100,000 / 126.7 / 335.5 |
+
+### Whole application
+
+Software-rendered headless Chromium 156, Linux x64, 1100×720, DPR 1. Synthetic IPC pages around 10¹¹ world units. Each run pans, reverses direction and zooms for 12 warmups and 120 measured animation intervals. CPU cost covers JS culling, packing and draw submission. Frame intervals include browser scheduling and presentation work. Missed counts estimate lost 60 Hz refresh slots from those intervals. These are **not** hardware frame rates.
+
+| Backend            |  Stored |     Visible | Peak retained | Frame median / p95 ms | CPU median / p95 ms | Missed |
+| ------------------ | ------: | ----------: | ------------: | --------------------: | ------------------: | -----: |
+| WebGL2 SwiftShader |   1,000 |       70–88 |           180 |             50 / 66.7 |           0.4 / 1.1 |    231 |
+| WebGL2 SwiftShader |  10,000 |     425–532 |         1,102 |             50 / 66.7 |           0.4 / 0.6 |    209 |
+| WebGL2 SwiftShader | 100,000 |       63–88 |           180 |             50 / 50.1 |           0.3 / 0.6 |    197 |
+| WebGL2 SwiftShader | 100,000 | 2,970–3,672 |         7,623 |             50 / 66.6 |           0.9 / 1.1 |    213 |
+| Forced Canvas 2D   | 100,000 | 2,970–3,672 |         7,623 |            66.7 / 100 |           1.0 / 1.4 |    416 |
+
+Full software rendering missed the 16.7 ms target despite low submission costs. In the dense WebGL2 case post-GC JS heap was 4.33 MB initially, 5.50 MB after ten reopens and 4.52 MB after closing. All five samples stopped drawing at rest and released their canvas nodes. These short runs cannot exclude slower leaks. The existing 50-cycle navigation fixture measured 33.3 / 50 / 33.3 ms median switch, board open and close respectively. Opening now waits for the first canvas frame.
+
+### Phase 2 comparison
+
+Same Linux x64 release smoke method with a fresh offline profile. One sample per state, with 15 seconds of idle observation. RSS sums processes and double-counts shared pages. PSS apportions them. The idle board was empty and did not allocate a WebGL surface.
+
+| Measurement               | Phase 2 shell | Phase 3 shell | Phase 3 idle board |
+| ------------------------- | ------------: | ------------: | -----------------: |
+| RSS, MiB                  |         252.4 |         252.5 |              254.0 |
+| PSS, MiB                  |         163.0 |         163.1 |              163.6 |
+| CPU, % of a core          |          0.60 |          0.07 |               0.40 |
+| Launch to nonempty DB, ms |         1,574 |         1,445 |                  — |
+
+Summed RSS exceeds the 200 MB target. CPU and startup vary on shared machines, and the database proxy excludes time to first paint. The Linux binary measured 10,860,688 bytes. Production assets totaled 298,263 bytes, 94,837 gzip (+7,224 from 87,613). The shell accounts for 89,842 gzip and the lazy canvas 4,995. The original 100 KiB gate still covers **all** assets. An additional 8 KiB limit on the engine chunk allows about 3 KiB of headroom while catching larger renderer additions. Measure hardware frame pacing and memory separately on WebView2 and WKWebView.

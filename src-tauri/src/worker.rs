@@ -3,6 +3,7 @@
 use crate::{
     domain::*,
     error::{Error, Result},
+    storage::canvas::{BoardRef, Camera, Viewport},
     storage::organization::{Browse, Kind as NodeKind, Mutation},
     storage::Store,
 };
@@ -36,6 +37,20 @@ type Log = Arc<Mutex<VecDeque<Error>>>;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Camera {
+        target: BoardRef,
+    },
+    SaveCamera {
+        target: BoardRef,
+        camera: Camera,
+    },
+    Extent {
+        target: BoardRef,
+    },
+    Viewport {
+        target: BoardRef,
+        query: Viewport,
+    },
     Browse {
         query: Browse,
     },
@@ -231,10 +246,19 @@ impl Workers {
             request,
             Request::Organize { .. }
                 | Request::Save { .. }
+                | Request::SaveCamera { .. }
                 | Request::Reset { .. }
                 | Request::Apply { .. }
         );
         let job: Job = match request {
+            Request::Camera { target } => Box::new(move |db| response(db.camera(&target)?)),
+            Request::Extent { target } => Box::new(move |db| response(db.extent(&target)?)),
+            Request::SaveCamera { target, camera } => {
+                Box::new(move |db| response(db.save_camera(&target, &camera)?))
+            }
+            Request::Viewport { target, query } => {
+                Box::new(move |db| response(db.viewport(&target, &query)?))
+            }
             Request::Browse { query } => Box::new(move |db| response(db.browse(&query)?)),
             Request::Trail {
                 workspace,

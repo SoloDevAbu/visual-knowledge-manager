@@ -1,3 +1,4 @@
+pub mod canvas;
 pub mod organization;
 mod preferences;
 mod records;
@@ -18,12 +19,13 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 3;
+pub const VERSION: i64 = 4;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; VERSION as usize] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
     include_str!("storage/002.sql"),
     include_str!("storage/003.sql"),
+    include_str!("storage/004.sql"),
 ];
 
 pub struct Store(Connection);
@@ -156,6 +158,7 @@ impl Store {
                 kind.table()
             ))?;
         }
+        db.prepare("SELECT v.zoom,k.number,b.x0 FROM board_views v,placement_keys k,placement_bounds b LIMIT 0")?;
         preferences::read(&db)?;
         let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
         if mode != "wal" {
@@ -200,6 +203,7 @@ mod tests {
                     .unwrap()
             };
             assert_eq!(pragma("foreign_keys"), 1);
+            assert_eq!(pragma("trusted_schema"), 0);
             assert_eq!(pragma("synchronous"), 2);
             assert_eq!(
                 store

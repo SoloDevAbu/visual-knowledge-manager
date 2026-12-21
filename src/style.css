@@ -553,8 +553,7 @@ section + section {
 .list small {
   margin-left: auto;
 }
-.empty,
-.board-area {
+.empty {
   border: 1px dashed var(--line);
   border-radius: 11px;
   background: var(--base);
@@ -576,10 +575,7 @@ section + section {
 .empty button {
   color: var(--accent);
 }
-.board-area {
-  height: calc(100% - 72px);
-  border-style: solid;
-}
+
 .pager {
   justify-content: center;
   margin-top: 9px;
@@ -823,4 +819,108 @@ dialog h2 {
   section h2:has(> button + button) button:last-child {
     grid-row: 2;
   }
+}
+
+.body.board-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+.board-body .heading {
+  padding: 14px 22px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.board-body h1 {
+  font-size: 21px;
+}
+.board-area {
+  position: relative;
+  flex: 1;
+  min-height: 150px;
+  overflow: hidden;
+  background: #fafbf9;
+  --dot: #cbd5d0;
+}
+[data-theme="dark"] .board-area {
+  background: #15191a;
+  --dot: #374043;
+}
+.surface,
+.drawing,
+.drawing canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.drawing {
+  pointer-events: none;
+}
+.surface {
+  cursor: grab;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+}
+.surface[data-grid="true"] {
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.25px);
+}
+.surface[data-drag="true"] {
+  cursor: grabbing;
+}
+.controls {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  gap: 2px;
+  padding: 5px;
+  align-items: center;
+  flex-wrap: nowrap;
+  background: var(--paper);
+  box-shadow:
+    0 2px 5px #102a2110,
+    0 6px 20px #102a2109;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.controls button {
+  width: 34px;
+}
+.controls button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.controls button:first-child {
+  margin-right: 7px;
+}
+.controls button[data-action="fit"] {
+  margin-left: 7px;
+}
+.percentage {
+  min-width: 54px;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: -0.25px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.canvas-note,
+.density,
+.board-area [role="alert"] {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.canvas-note,
+.density {
+  color: var(--muted);
 }
