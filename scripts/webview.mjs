@@ -16,6 +16,7 @@ try {
   await expect(
     page.getByRole("button", { name: "Use light theme" }),
   ).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText(/^Local · v\d+\.\d+\.\d+$/);
 } finally {
   await browser.close();
 }

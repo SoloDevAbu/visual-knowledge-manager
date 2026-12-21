@@ -23,7 +23,10 @@ try {
   try {
     const page = await browser.newPage();
     await page.goto("http://127.0.0.1:4174");
-    await page.waitForSelector("[role=status]");
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Browser preview" })
+      .waitFor();
     const timing = await page.evaluate(async () => {
       const samples = [];
       const start = performance.now();

@@ -8,42 +8,35 @@ import {
   Sun,
 } from "lucide-react";
 import { Settings } from "../features/settings/Settings";
-import mark from "../mark.svg";
-import { initialize } from "../native/initialize";
+import mark from "../mark.svg?no-inline";
 import { useTheme } from "../state/theme";
 
 function Status() {
-  const [status, setStatus] = useState<string | null>("Starting…");
-  useEffect(() => {
-    let active = true;
-    initialize().then(
-      (value) => {
-        if (active) setStatus(value);
-      },
-      () => {
-        if (active) setStatus(null);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-  return status ? (
+  const status = useTheme((s) => s.status);
+  const error = useTheme((s) => s.error);
+  const saving = useTheme((s) => s.saving);
+  const start = useTheme((s) => s.start);
+  useEffect(start, [start]);
+  return !error ? (
     <p role="status" className="status">
       {status.startsWith("Local") && <CheckCircle2 size={15} />}
-      {status}
+      {saving ? "Saving…" : status}
     </p>
   ) : (
     <div role="alert">
-      <CircleAlert size={18} /> Local storage unavailable.{" "}
-      <button onClick={() => location.reload()}>Retry</button>
+      <CircleAlert size={18} /> {error}{" "}
+      <button onClick={() => location.reload()}>
+        {status === "Unavailable" ? "Retry" : "Reload"}
+      </button>
     </div>
   );
 }
 
 export function Shell() {
   const [settings, showSettings] = useState(false);
-  const { dark, toggle } = useTheme();
+  const dark = useTheme((s) => s.dark);
+  const toggle = useTheme((s) => s.toggle);
+  const starting = useTheme((s) => s.status === "Starting…");
   return (
     <div className="shell flex h-dvh" data-theme={dark ? "dark" : "light"}>
       <aside className="flex flex-col">
@@ -76,6 +69,7 @@ export function Shell() {
           <h1>{settings ? "Settings" : "Workspace"}</h1>
           <button
             aria-label={dark ? "Use light theme" : "Use dark theme"}
+            disabled={starting}
             onClick={toggle}
           >
             {dark ? <Sun /> : <Moon />}

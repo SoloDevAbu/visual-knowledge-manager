@@ -1,39 +1,212 @@
-use rusqlite::Connection;
-use std::path::Path;
+mod preferences;
+mod records;
 
-fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    match tx.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))? {
-        0 => tx.execute_batch(
-            "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-                                PRAGMA user_version = 1;",
-        )?,
-        1 => (),
-        _ => return Err(rusqlite::Error::InvalidQuery),
-    }
-    tx.commit()
+use crate::error::{Error, Result};
+use rusqlite::{
+    backup::{Backup, StepResult},
+    Connection, OpenFlags, TransactionBehavior,
+};
+use std::{
+    fs,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tempfile::NamedTempFile;
+
+pub const VERSION: i64 = 2;
+pub const FILE: &str = "workspace.sqlite3";
+const MIGRATIONS: [&str; VERSION as usize] = [
+    "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    include_str!("storage/002.sql"),
+];
+
+pub struct Store(Connection);
+
+fn connect(path: &Path, write: bool) -> Result<Connection> {
+    // macOS temporary directories can be reached via a /var symlink.
+    // Resolve the trusted parent, retaining NOFOLLOW on the database itself.
+    #[cfg(unix)]
+    let path = path
+        .parent()
+        .ok_or(Error::Invalid)?
+        .canonicalize()?
+        .join(path.file_name().ok_or(Error::Invalid)?);
+    let mode = if write {
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+    } else {
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+    };
+    let db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    db.busy_timeout(Duration::from_millis(750))?;
+    db.execute_batch(
+        "PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;
+        PRAGMA cache_size=-1024; PRAGMA synchronous=FULL;",
+    )?;
+    db.set_prepared_statement_cache_capacity(32);
+    Ok(db)
 }
 
-pub fn initialize(root: &Path) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    std::fs::create_dir_all(root)?;
-    let mut conn = Connection::open(root.join("workspace.sqlite3"))?;
-    migrate(&mut conn)?;
+fn version(db: &Connection) -> Result<i64> {
+    let v = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if v > VERSION {
+        Err(Error::Newer)
+    } else {
+        Ok(v)
+    }
+}
+
+fn check(db: &Connection) -> Result<()> {
+    let status: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if status != "ok" || db.prepare("PRAGMA foreign_key_check")?.exists([])? {
+        return Err(Error::Damaged);
+    }
     Ok(())
+}
+
+// The writer holds BEGIN IMMEDIATE for the entire snapshot and upgrade. A separate
+// source connection reads committed pages (including WAL) without self-locking.
+fn backup(root: &Path, old: i64) -> Result<()> {
+    let source = connect(&root.join(FILE), false)?;
+    let file = tempfile::Builder::new()
+        .prefix("workspace-")
+        .tempfile_in(root)?;
+    let mut destination = connect(file.path(), true)?;
+    {
+        let copy = Backup::new(&source, &mut destination)?;
+        loop {
+            match copy.step(256)? {
+                StepResult::Done => break,
+                StepResult::More => continue,
+                _ => return Err(Error::Busy),
+            }
+        }
+    }
+    check(&destination)?;
+    if version(&destination)? != old {
+        return Err(Error::Backup);
+    }
+    destination.execute_batch("PRAGMA journal_mode=DELETE;")?;
+    drop(destination);
+    file.as_file().sync_all()?;
+    let path = file.path().with_extension(format!("v{old}.backup.sqlite3"));
+    file.persist_noclobber(path).map_err(|_| Error::Backup)?;
+    #[cfg(unix)]
+    fs::File::open(root)?.sync_all()?;
+    Ok(())
+}
+
+fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let old = version(&tx)?;
+    if old < 0 || (old == 0 && existing.is_some()) {
+        return Err(Error::Damaged);
+    }
+    if let Some(root) = existing.filter(|_| old < VERSION) {
+        backup(root, old).map_err(|_| Error::Backup)?;
+    }
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(old as usize) {
+        tx.execute_batch(sql).map_err(|_| Error::Migration)?;
+        tx.pragma_update(None, "user_version", i + 1)?;
+    }
+    preferences::read(&tx)?;
+    check(&tx)?;
+    tx.commit()?;
+    Ok(())
+}
+
+impl Store {
+    pub fn open(root: &Path) -> Result<Self> {
+        fs::create_dir_all(root)?;
+        let path = root.join(FILE);
+        if !path.try_exists()? {
+            // Publish only a complete fresh database. Never reuse orphaned journals.
+            for suffix in ["-wal", "-shm", "-journal"] {
+                if root.join(format!("{FILE}{suffix}")).try_exists()? {
+                    return Err(Error::Damaged);
+                }
+            }
+            let file = NamedTempFile::new_in(root)?;
+            let mut fresh = connect(file.path(), true)?;
+            migrate(&mut fresh, None)?;
+            drop(fresh);
+            file.persist_noclobber(&path)
+                .map_err(|e| Error::from(e.error))?;
+        }
+        let mut db = connect(&path, true)?;
+        match version(&db)? {
+            VERSION => (),
+            1..VERSION => migrate(&mut db, Some(root))?,
+            _ => return Err(Error::Damaged),
+        }
+        // Cheap startup check. Full consistency checks are explicit background jobs.
+        for kind in records::KINDS {
+            db.prepare(&format!(
+                "SELECT {} FROM {} LIMIT 0",
+                kind.columns(),
+                kind.table()
+            ))?;
+        }
+        preferences::read(&db)?;
+        let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+        if mode != "wal" {
+            return Err(Error::Disk);
+        }
+        Ok(Self(db))
+    }
+
+    pub fn reader(root: &Path) -> Result<Self> {
+        let db = connect(&root.join(FILE), false)?;
+        if version(&db)? != VERSION {
+            return Err(Error::Damaged);
+        }
+        Ok(Self(db))
+    }
+
+    pub fn diagnostics(&self, cancel: Arc<AtomicBool>) -> Result<()> {
+        if cancel.load(Ordering::Acquire) {
+            return Err(Error::Cancelled);
+        }
+        self.0
+            .progress_handler(1000, Some(move || cancel.load(Ordering::Acquire)));
+        let result = check(&self.0);
+        self.0.progress_handler(0, None::<fn() -> bool>);
+        result
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn preserves_newer_schema() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch("PRAGMA user_version = 2").unwrap();
-        assert!(migrate(&mut conn).is_err());
-        assert_eq!(
-            conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
-                .unwrap(),
-            2
-        );
+    fn every_connection_enforces_integrity() {
+        let dir = tempfile::tempdir().unwrap();
+        let writer = Store::open(dir.path()).unwrap();
+        let reader = Store::reader(dir.path()).unwrap();
+        for store in [&writer, &reader] {
+            let pragma = |name| {
+                store
+                    .0
+                    .pragma_query_value(None, name, |r| r.get::<_, i64>(0))
+                    .unwrap()
+            };
+            assert_eq!(pragma("foreign_keys"), 1);
+            assert_eq!(pragma("synchronous"), 2);
+            assert_eq!(
+                store
+                    .0
+                    .query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0))
+                    .unwrap(),
+                "wal"
+            );
+        }
+        assert!(reader.0.execute("DELETE FROM preferences", []).is_err());
+        let external = Connection::open(dir.path().join(FILE)).unwrap();
+        external.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO boards VALUES ('bad','absent','broken',0,0,1);").unwrap();
+        assert_eq!(reader.diagnostics(Arc::default()), Err(Error::Damaged));
     }
     #[test]
     fn bundled_search_works() -> rusqlite::Result<()> {

@@ -1,12 +1,19 @@
 import { useTheme } from "../../state/theme";
 export function Settings() {
-  const { dark, toggle } = useTheme();
+  const dark = useTheme((s) => s.dark);
+  const toggle = useTheme((s) => s.toggle);
+  const starting = useTheme((s) => s.status === "Starting…");
   return (
     <section className="settings">
       <h2>Appearance</h2>
       <label className="flex justify-between items-center">
         Dark theme
-        <input type="checkbox" checked={dark} onChange={toggle} />
+        <input
+          type="checkbox"
+          checked={dark}
+          disabled={starting}
+          onChange={toggle}
+        />
       </label>
     </section>
   );
