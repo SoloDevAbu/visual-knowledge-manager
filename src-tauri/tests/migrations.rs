@@ -110,3 +110,37 @@ fn lock_is_bounded_and_interrupted_work_is_invisible() {
     assert_eq!(db.preferences().unwrap(), Preferences::default());
     db.save(&Preferences::default()).unwrap();
 }
+
+#[test]
+fn upgrades_v2_with_live_selection_and_shared_content() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = legacy(&dir);
+    old.execute_batch(include_str!("../src/storage/002.sql"))
+        .unwrap();
+    old.execute_batch("PRAGMA user_version=2;
+ INSERT INTO workspaces VALUES(printf('%032x',1),'Studio',1,2,3);
+ INSERT INTO boards VALUES(printf('%032x',2),printf('%032x',1),'Plan',2,3,4);
+ INSERT INTO items VALUES(printf('%032x',3),printf('%032x',1),'Item',1,'kept',1,2,3),(printf('%032x',4),printf('%032x',1),'Other',1,'kept',1,2,3);
+ INSERT INTO relationships VALUES(printf('%032x',5),printf('%032x',1),printf('%032x',3),printf('%032x',4),1,2,3);
+ INSERT INTO placements VALUES(printf('%032x',6),printf('%032x',1),printf('%032x',2),printf('%032x',3),10,20,30,40,1,1,2,3);
+ UPDATE preferences SET workspace=printf('%032x',1),board=printf('%032x',2),revision=8 WHERE key='theme';").unwrap();
+    let db = Store::open(dir.path()).unwrap();
+    assert_eq!(version(&old), 3);
+    let p = db.preferences().unwrap();
+    assert_eq!(p.revision, 8);
+    assert_eq!(p.theme, Theme::Dark);
+    assert_eq!(p.board, Some(format!("{:032x}", 2)));
+    assert_eq!(old.query_row("SELECT count(*) FROM placements p JOIN relationships r ON p.item=r.source JOIN items i ON i.id=p.item JOIN boards b ON b.id=p.board WHERE b.revision=4 AND p.width=30 AND i.content='kept' AND r.revision=3 AND b.parent IS NULL",[],|r|r.get::<_,usize>(0)).unwrap(),1);
+    let file = fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .find(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .ends_with("v2.backup.sqlite3")
+        })
+        .unwrap();
+    let backup = Connection::open(file.path()).unwrap();
+    assert_eq!(version(&backup), 2);
+    assert!(!backup.table_exists(None, "containers").unwrap());
+}

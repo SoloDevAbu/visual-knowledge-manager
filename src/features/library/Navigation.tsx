@@ -1,0 +1,204 @@
+import { useState } from "react";
+import {
+  PanelsTopLeft,
+  Star,
+  Clock3,
+  House,
+  ChevronsUpDown,
+  Plus,
+  Settings2,
+} from "lucide-react";
+import { useTheme } from "../../state/theme";
+import type { Place } from "../../data/organization";
+import mark from "../../mark.svg?no-inline";
+import { useLibrary, usePage, type Section } from "./model";
+import { Item, SymbolIcon, Pages } from "./Items";
+
+export const names = {
+  home: "Overview",
+  favorites: "Favorites",
+  recent: "Recent",
+  all: "All boards",
+  settings: "Settings",
+};
+function Branches({
+  parent,
+  open,
+  toggle,
+}: {
+  parent?: string;
+  open: string[];
+  toggle: (id: string) => void;
+}) {
+  const { w } = useLibrary();
+  const page = usePage({ workspace: w, scope: "branches", parent }, 8);
+  return (
+    <Pages
+      page={page}
+      empty={
+        parent ? null : <span className="hint">No projects or folders</span>
+      }
+    >
+      {page.rows?.map((n) => {
+        const expanded = open.includes(n.id);
+        return (
+          <Item
+            key={n.id}
+            n={n}
+            tree
+            toggle={() => toggle(n.id)}
+            expanded={expanded}
+          >
+            {expanded && (
+              <div className="indent">
+                <Branches parent={n.id} open={open} toggle={toggle} />
+                <Links parent={n.id} />
+              </div>
+            )}
+          </Item>
+        );
+      })}
+    </Pages>
+  );
+}
+function Links({ parent }: { parent?: string }) {
+  const { w } = useLibrary();
+  const page = usePage(
+    { workspace: w, scope: parent ? "children" : "collections", parent },
+    8,
+  );
+  return (
+    <Pages
+      page={page}
+      empty={
+        <span className="hint">{parent ? "No boards" : "No collections"}</span>
+      }
+    >
+      {page.rows?.map((n) => (
+        <Item key={n.id} n={n} tree />
+      ))}
+    </Pages>
+  );
+}
+export function Navigation({ root }: { root?: Place }) {
+  const { w, route, go, show, drop } = useLibrary();
+  const [open, set] = useState<string[]>([]);
+  const layout = useTheme((s) => s.prefs.layout);
+  const patch = useTheme((s) => s.patch);
+  const disabled = useTheme(
+    (s) => s.status === "Unavailable" || s.status === "Starting…",
+  );
+  const preview = useTheme((s) => s.status === "Browser preview");
+  function resize(x: number) {
+    patch({
+      layout: { ...layout, width: Math.round(Math.max(200, Math.min(400, x))) },
+    });
+  }
+  function link(key: Section, Icon: typeof Star) {
+    return (
+      <button
+        data-nav=""
+        aria-current={route === key ? "page" : undefined}
+        onClick={() => go(key)}
+        onDragOver={(e) => {
+          if (key === "home") e.preventDefault();
+        }}
+        onDrop={(e) => drop(e)}
+      >
+        <Icon />
+        {names[key]}
+      </button>
+    );
+  }
+  return (
+    <aside>
+      <div className="brand">
+        <img width="28" src={mark} alt="" />
+        Visual Knowledge Manager
+      </div>
+      <button
+        className="switch"
+        disabled={disabled}
+        onClick={() => show({ mode: "switch" })}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => drop(e)}
+      >
+        {root && <SymbolIcon n={root} />}
+        <span className="label">{root?.title ?? "Workspaces"}</span>
+        <ChevronsUpDown />
+      </button>
+      <nav aria-label="Application">
+        {link("home", House)}
+        {w && (
+          <>
+            {link("all", PanelsTopLeft)}
+            {link("favorites", Star)}
+            {link("recent", Clock3)}
+            <h3>
+              Projects &amp; folders
+              <button
+                aria-label="New project"
+                onClick={() => show({ mode: "new", kind: "project" })}
+              >
+                <Plus />
+              </button>
+            </h3>
+            <Branches
+              open={open}
+              toggle={(id) =>
+                set((items) =>
+                  items.includes(id)
+                    ? items.filter((v) => v !== id)
+                    : [...items.slice(-63), id],
+                )
+              }
+            />
+            <h3>
+              Collections
+              <button
+                aria-label="New collection"
+                onClick={() => show({ mode: "new", kind: "collection" })}
+              >
+                <Plus />
+              </button>
+            </h3>
+            <Links />
+          </>
+        )}
+      </nav>
+      <footer>
+        {preview && <small>Preview · Changes last until reload</small>}
+        {link("settings", Settings2)}
+      </footer>
+      <div
+        className="resize"
+        role="separator"
+        tabIndex={0}
+        aria-label="Sidebar width"
+        aria-orientation="vertical"
+        aria-valuenow={layout.width}
+        aria-valuemin={200}
+        aria-valuemax={400}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.stopPropagation();
+            resize(layout.width + (e.key === "ArrowRight" ? 12 : -12));
+          }
+        }}
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            e.currentTarget.parentElement!.style.width =
+              Math.max(200, Math.min(400, e.clientX)) + "px";
+        }}
+        onPointerUp={(e) => {
+          e.currentTarget.parentElement!.style.width = "";
+          resize(e.clientX);
+        }}
+        onPointerCancel={(e) => {
+          e.currentTarget.parentElement!.style.width = "";
+        }}
+      />
+    </aside>
+  );
+}

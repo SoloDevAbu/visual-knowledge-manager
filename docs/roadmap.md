@@ -11,3 +11,5 @@
 | 28–33   | Commercialization, QA and production release |
 
 Each phase retains offline functionality, expands regression tests and benchmarks, and reviews security, license and migration implications. Phase 1 adds persistent storage and benchmarks. Phase 2 connects workspace and board management to these operations.
+
+Phase 3 starts from the dedicated board view, loading placements by viewport and keeping the renderer separate from library navigation. Canvas rendering and interactions remain unimplemented.

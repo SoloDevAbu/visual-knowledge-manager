@@ -43,6 +43,7 @@ function Assert-NativeInteraction($window) {
     }
     $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
     $null = Find-Control "Local · v$version"
+    $null = Find-Control "Your workspace"
     (Find-Control 'Settings').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     (Find-Control 'Dark theme').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     $null = Find-Control 'Use light theme'

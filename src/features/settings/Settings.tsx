@@ -1,6 +1,6 @@
 import { useTheme } from "../../state/theme";
 export function Settings() {
-  const dark = useTheme((s) => s.dark);
+  const dark = useTheme((s) => s.prefs.theme === "dark");
   const toggle = useTheme((s) => s.toggle);
   const starting = useTheme((s) => s.status === "Starting…");
   return (

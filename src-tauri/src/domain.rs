@@ -13,7 +13,7 @@ pub fn valid_id(id: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
-fn title_ok(title: &str) -> bool {
+pub(crate) fn title_ok(title: &str) -> bool {
     !title.trim().is_empty() && title.len() <= 256 && !title.contains(char::is_control)
 }
 pub fn ensure(ok: bool) -> Result<()> {
@@ -250,6 +250,8 @@ pub enum Theme {
 #[serde(deny_unknown_fields)]
 pub struct Preferences {
     pub theme: Theme,
+    #[serde(default)]
+    pub layout: Layout,
     pub workspace: Option<String>,
     pub board: Option<String>,
     pub revision: i64,
@@ -258,11 +260,35 @@ impl Preferences {
     pub fn validate(&self) -> Result<()> {
         ensure(
             valid_revision(self.revision)
+                && (200..=400).contains(&self.layout.width)
+                && matches!(
+                    self.layout.sort.as_str(),
+                    "manual" | "name" | "created" | "modified"
+                )
                 && self.workspace.as_deref().is_none_or(valid_id)
                 && self
                     .board
                     .as_deref()
                     .is_none_or(|b| valid_id(b) && self.workspace.is_some()),
         )
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    pub width: u16,
+    pub collapsed: bool,
+    pub list: bool,
+    pub sort: String,
+}
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            width: 244,
+            collapsed: false,
+            list: false,
+            sort: "manual".into(),
+        }
     }
 }

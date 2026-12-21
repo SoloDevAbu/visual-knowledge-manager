@@ -32,7 +32,7 @@ try {
       const start = performance.now();
       for (let i = 0; i < 20; i++) {
         const before = performance.now();
-        document.querySelector("header button").click();
+        document.querySelector("header .theme").click();
         await new Promise((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );

@@ -1,58 +1,91 @@
 import { create } from "zustand";
 import { initialize } from "../native/initialize";
 import { storage, storageMessage } from "../data/storage";
+import { source, type Mutation } from "../data/organization";
+import { preview } from "../data/preview";
 import type { Preferences } from "../data/contracts";
 
+const initial: Preferences = {
+  theme: "light",
+  workspace: null,
+  board: null,
+  revision: 0,
+  layout: { width: 244, collapsed: false, sort: "manual", list: false },
+};
+type Patch = Partial<Omit<Preferences, "revision">>;
 interface ShellState {
-  dark: boolean;
+  prefs: Preferences;
   status: string;
   error: string | null;
-  saved: Preferences | null;
   saving: boolean;
+  busy: boolean;
+  generation: {
+    trail: number;
+    boards: number;
+    branches: number;
+    collections: number;
+  };
   start: () => () => void;
   toggle: () => void;
+  patch: (p: Patch) => void;
+  mutate: (m: Mutation) => Promise<void>;
 }
 
 export const useTheme = create<ShellState>((set, get) => {
   let session = 0;
-  // Only one save is in flight. Reconcile with the latest click after each
-  // acknowledgement so that rapid changes cannot race on the same revision.
+  let saved = initial;
+  let pending: Patch = {};
+  // Mutations wait for the in-flight save. A delete may atomically advance the
+  // preference revision, so buffer further input until it acknowledges.
+  let flight: Promise<void> | undefined;
   async function flush(current: number) {
     set({ saving: true, error: null });
     try {
-      while (current === session) {
-        const { saved, dark } = get();
-        if (!saved || dark === (saved.theme === "dark")) break;
-        const result = await storage.save({
-          ...saved,
-          theme: dark ? "dark" : "light",
-        });
-        if (current === session) set({ saved: result });
+      while (current === session && Object.keys(pending).length) {
+        const changes = pending;
+        pending = {};
+        const result = await storage.save({ ...saved, ...changes });
+        if (current !== session) return;
+        saved = result;
+        set({ prefs: { ...saved, ...pending } });
       }
     } catch (error) {
-      if (current === session)
+      if (current === session) {
+        pending = {};
         set({
-          dark: get().saved?.theme === "dark",
-          error: "Theme not saved. " + storageMessage(error),
+          prefs: saved,
+          error: "Preferences not saved. " + storageMessage(error),
         });
+      }
     } finally {
-      if (current === session) set({ saving: false });
+      if (current === session) {
+        flight = undefined;
+        set({ saving: false });
+      }
     }
   }
+  function schedule() {
+    if (!flight && !get().busy && Object.keys(pending).length)
+      flight = flush(session);
+  }
   return {
-    dark: false,
+    prefs: initial,
     status: "Starting…",
-    saved: null,
     error: null,
     saving: false,
+    busy: false,
+    generation: { trail: 0, boards: 0, branches: 0, collections: 0 },
     start() {
       const current = ++session;
+      pending = {};
+      flight = undefined;
+      saved = initial;
       set({
-        saved: null,
-        saving: false,
-        dark: false,
-        error: null,
+        prefs: initial,
         status: "Starting…",
+        saving: false,
+        busy: false,
+        error: null,
       });
       void initialize()
         .then((result) => {
@@ -61,11 +94,8 @@ export const useTheme = create<ShellState>((set, get) => {
             set({ status: "Browser preview" });
             return;
           }
-          set({
-            dark: result.preferences.theme === "dark",
-            saved: result.preferences,
-            status: "Local · v" + result.version,
-          });
+          saved = { ...initial, ...result.preferences };
+          set({ prefs: saved, status: "Local · v" + result.version });
         })
         .catch((error) => {
           if (current === session)
@@ -79,9 +109,57 @@ export const useTheme = create<ShellState>((set, get) => {
       };
     },
     toggle() {
-      if (get().status === "Starting…") return;
-      set((s) => ({ dark: !s.dark }));
-      if (get().saved && !get().saving) void flush(session);
+      get().patch({ theme: get().prefs.theme === "dark" ? "light" : "dark" });
+    },
+    patch(changes) {
+      const { prefs, status } = get();
+      if (status === "Starting…") return;
+      if (status === "Browser preview" && changes.board)
+        preview.open(changes.board);
+      set({ prefs: { ...prefs, ...changes } });
+      if (status.startsWith("Local")) {
+        pending = { ...pending, ...changes };
+        schedule();
+      }
+    },
+    async mutate(m) {
+      if (get().busy) throw "busy";
+      if (
+        !get().status.startsWith("Local") &&
+        get().status !== "Browser preview"
+      )
+        throw "worker";
+      const current = session;
+      set({ busy: true });
+      try {
+        if (flight) await flight;
+        if (current !== session) throw "cancelled";
+        const result = await source(get().status.startsWith("Local")).mutate(m);
+        if (current !== session) throw "cancelled";
+        if (
+          m.action.type === "delete" &&
+          result &&
+          result.revision !== saved.revision
+        ) {
+          saved = result;
+          set({ prefs: { ...saved, ...pending } });
+        }
+        set(({ generation: g }) => ({
+          generation: {
+            ...g,
+            trail: g.trail + 1,
+            boards: g.boards + Number(m.kind === "board"),
+            branches:
+              g.branches + Number(m.kind === "project" || m.kind === "folder"),
+            collections: g.collections + Number(m.kind === "collection"),
+          },
+        }));
+      } finally {
+        if (current === session) {
+          set({ busy: false });
+          schedule();
+        }
+      }
     },
   };
 });
