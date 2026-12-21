@@ -58,8 +58,16 @@ The fixed edge count reduces fan-out as item count increases. Concurrent tests s
 
 ### Shell comparison
 
-The offline production smoke now checks a committed theme, terminates the process, relaunches the same profile and verifies the rendered dark workspace. On the same cloud environment, the final Phase 1 release measured 2,341 ms to a nonempty database, 0.60% of a core over 15 s, 248.2 MiB summed RSS and 158.9 MiB PSS. The earlier Phase 1 build measured 1,775 ms, 1.13%, 245.3 MiB and 156.1 MiB respectively before an OCR failure reading the dark theme. Startup and idle CPU varied across the targets. The final startup sample exceeded two seconds. Version 2 publishes only a migrated database, so the file signal also includes that work. It remains a launch proxy.
+The offline production smoke now checks a committed theme, terminates the process, relaunches the same profile and verifies the rendered dark workspace. On the same cloud environment the two successful Phase 1 runs produced the following samples. The second followed a fix to read-only connection handling.
 
-Compared with the second Phase 0 sample, final summed RSS was about 54 MiB lower and PSS about 31 MiB lower. Summed RSS still exceeds the target. WebKit web and network processes contributed 74.3 and 21.6 MiB PSS, versus 62.8 MiB in the main process. Readers are unopened at idle, each open page cache targets 1 MiB, and no dataset or polling loop is retained by React. The observations do not establish a causal memory improvement. Profile the webview and host separately before tuning caches.
+| Sample         | Launch to nonempty DB |   CPU | Summed RSS |       PSS |
+| -------------- | --------------------: | ----: | ---------: | --------: |
+| Phase 0 repeat |              1,378 ms | 0.80% |  302.1 MiB | 190.1 MiB |
+| Phase 1        |              2,341 ms | 0.60% |  248.2 MiB | 158.9 MiB |
+| Phase 1 repeat |              1,594 ms | 0.93% |  248.4 MiB | 159.1 MiB |
 
-Final Linux binary was 10,603,760 bytes. Vite assets were 236,859 bytes raw and 74,731 gzip (+966 compressed bytes over Phase 0). Headless Chromium observed browser status after 302 ms and median two-frame toggles at 33.3 ms. The 100 KiB compressed budget is unchanged. None of these measurements establishes desktop performance on Windows or macOS.
+An earlier build measured 1,775 ms, 1.13% CPU, 245.3 MiB RSS and 156.1 MiB PSS before OCR failed to read the dark theme. Some samples exceeded the CPU or startup goals. Version 2 publishes only a migrated database, so the file signal also includes that work. It remains a launch proxy.
+
+Summed RSS was about 54 MiB lower than Phase 0 and PSS about 31 MiB lower. Summed RSS still exceeds the target. WebKit web and network processes contributed 74.4 and 21.6 MiB PSS, versus 62.8 MiB in the main process. Readers are unopened at idle, each open page cache targets 1 MiB, and no dataset or polling loop is retained by React. The observations do not establish a causal memory improvement. Profile the webview and host separately before tuning caches.
+
+The Linux binary was 10,609,744 bytes. Vite assets were 236,859 bytes raw and 74,731 gzip (+966 compressed bytes over Phase 0). Headless Chromium observed browser status after 204–302 ms and median two-frame toggles at 33.3 ms. The 100 KiB compressed budget is unchanged. None of these measurements establishes desktop performance on Windows or macOS.

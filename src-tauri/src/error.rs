@@ -47,9 +47,23 @@ impl From<SqlError> for Error {
 impl From<std::io::Error> for Error {
     fn from(err: std::io::Error) -> Error {
         match err.kind() {
-            std::io::ErrorKind::PermissionDenied => Error::Permission,
+            std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem => {
+                Error::Permission
+            }
             std::io::ErrorKind::AlreadyExists => Error::Busy,
             _ => Error::Disk,
         }
     }
+}
+
+#[test]
+fn distinguishes_read_only_directories_from_full_disks() {
+    use std::io::{Error as IoError, ErrorKind};
+    for cause in [ErrorKind::ReadOnlyFilesystem, ErrorKind::PermissionDenied] {
+        assert_eq!(Error::from(IoError::from(cause)), Error::Permission);
+    }
+    assert_eq!(
+        Error::from(IoError::from(ErrorKind::StorageFull)),
+        Error::Disk
+    );
 }

@@ -41,6 +41,10 @@ fn connect(path: &Path, write: bool) -> Result<Connection> {
         OpenFlags::SQLITE_OPEN_READ_ONLY
     };
     let db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    // SQLite may silently fall back to a read-only handle on an existing file.
+    if write && db.is_readonly("main")? {
+        return Err(Error::Permission);
+    }
     db.busy_timeout(Duration::from_millis(750))?;
     db.execute_batch(
         "PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;
