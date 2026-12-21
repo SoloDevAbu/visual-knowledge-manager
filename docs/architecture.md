@@ -2,15 +2,18 @@
 
 ## Implemented boundary
 
-React renders the shell. Zustand holds a small view of the last acknowledged preferences and the current theme intent. Browser preview keeps changes in memory only. The native shell restores theme and optional workspace and board IDs together. While a save is pending, clicks update the desired theme. A single loop sends only the latest outstanding change using the last confirmed revision. Save failure restores the acknowledged theme and reports recovery guidance. Closing before an acknowledgement may lose a pending UI change.
+React renders the shell. Zustand holds a small view of the last acknowledged preferences and pending layout, selection and theme changes. Browser preview keeps changes in memory only. The native shell restores theme and optional workspace and board IDs together. While a save is pending, navigation and settings changes coalesce. A single loop sends only the latest outstanding change using the last confirmed revision. Save failure restores the acknowledged preferences and reports recovery guidance. Closing before an acknowledgement may lose a pending UI change.
 
 src/data defines typed requests and projections. Only src/native invokes Tauri. Rust checks the calling window, validates closed request and field enums in worker and domain modules and owns the database path. See [storage](storage.md) for schema, transactions, queues and limits.
+
+The shell routes to metadata projections. src/features/library requests the current trail, visible pages and expanded branches. The UI keeps at most 64 expanded branches, eight entries per sidebar page, six overview groups and eighteen boards per page. Fixed page windows bound DOM work without a scrolling virtualizer. Switching workspaces discards the tree and visible pages. Four simultaneous reads are allowed, queued reads are removed on unmount and late responses ignored. Mutations refresh the relevant list family and breadcrumb trail. A failed request offers retry or re-selection.
+
+Browser preview uses a volatile session capped at 15,000 entries for interaction testing. It never writes native records and has no placement content. Only desktop IPC exercises migrations, ownership and transactional persistence.
 
 ## Design for later phases
 
 Create the following modules when first used. Avoid empty adapters and feature dependencies today.
 
-- In Phase 2, connect workspace and board management to the existing data operations. Generate fresh IDs, load one page at a time, clear active references before deleting a selected record and handle conflicts explicitly. Keep the canonical data in Rust and SQLite. Add new indexes only for measured access paths.
 - Stream assets into a private temporary file, enforce quotas, hash while copying, verify type, then rename on the same volume into content-addressed storage. Commit references transactionally. Reconcile orphan files after crashes and garbage collect only outside undo and backup retention. Back up using SQLite online backup with a pinned asset manifest, checksums and restore tests in a fresh directory.
 - Model undo as reversible user transactions with grouped edits and bounded history. Debounce autosave with a maximum dirty interval, flush on close, acknowledge commits and display failed saves. Recover committed revisions on restart. Journal pending long imports for resume or cleanup.
 - src/canvas owns transforms, picking and a retained scene outside React. Query SQLite R-tree by board and viewport plus overscan, refine with exact bounds and keep a small in-memory spatial index. Use zoom-dependent detail, batching, dirty regions and demand-driven frames. Use src/editor for one active DOM editor positioned in screen coordinates. Store versioned structured documents with stable references and derived text. Render inactive summaries only.

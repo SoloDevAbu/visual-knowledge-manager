@@ -1,4 +1,12 @@
+import type { Browse, Place, Mutation, NodeRef } from "./organization";
+export type Layout = {
+  width: number;
+  collapsed: boolean;
+  list: boolean;
+  sort: "manual" | "name" | "modified" | "created";
+};
 export type Preferences = {
+  layout: Layout;
   theme: "light" | "dark";
   workspace: string | null;
   board: string | null;
@@ -75,6 +83,9 @@ export type StorageCode =
   | "worker"
   | "denied";
 export type Operations = {
+  browse: [{ query: Browse }, Place[]];
+  trail: [NodeRef, Place[]];
+  organize: [{ mutation: Mutation }, Preferences];
   preferences: [object, Preferences];
   save: [{ preferences: Preferences }, Preferences];
   reset: [{ expected: number }, Preferences];

@@ -3,6 +3,7 @@
 use crate::{
     domain::*,
     error::{Error, Result},
+    storage::organization::{Browse, Kind as NodeKind, Mutation},
     storage::Store,
 };
 use serde::{Deserialize, Serialize};
@@ -35,12 +36,34 @@ type Log = Arc<Mutex<VecDeque<Error>>>;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
-    Get { kind: Kind, id: String },
-    Page { page: Page },
-    Apply { changes: Vec<Change> },
+    Browse {
+        query: Browse,
+    },
+    Trail {
+        workspace: String,
+        kind: NodeKind,
+        id: String,
+    },
+    Organize {
+        mutation: Mutation,
+    },
+    Get {
+        kind: Kind,
+        id: String,
+    },
+    Page {
+        page: Page,
+    },
+    Apply {
+        changes: Vec<Change>,
+    },
     Preferences {},
-    Save { preferences: Preferences },
-    Reset { expected: i64 },
+    Save {
+        preferences: Preferences,
+    },
+    Reset {
+        expected: i64,
+    },
     Diagnose {},
     Cancel {},
 }
@@ -206,9 +229,19 @@ impl Workers {
         let request = Request::parse(input)?;
         let write = matches!(
             request,
-            Request::Save { .. } | Request::Reset { .. } | Request::Apply { .. }
+            Request::Organize { .. }
+                | Request::Save { .. }
+                | Request::Reset { .. }
+                | Request::Apply { .. }
         );
         let job: Job = match request {
+            Request::Browse { query } => Box::new(move |db| response(db.browse(&query)?)),
+            Request::Trail {
+                workspace,
+                kind,
+                id,
+            } => Box::new(move |db| response(db.trail(&workspace, kind, &id)?)),
+            Request::Organize { mutation } => Box::new(move |db| response(db.organize(&mutation)?)),
             Request::Get { kind, id } => Box::new(move |db| response(db.get(kind, &id)?)),
             Request::Page { page } => Box::new(move |db| response(db.page(&page)?)),
             Request::Apply { changes } => Box::new(move |db| {

@@ -81,18 +81,36 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         print("Process tree PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
         for proc in [root, *root.children(recursive=True)]:
             print(proc.name(), "PSS MiB", round(proc.memory_full_info().pss / 2**20, 1))
-        subprocess.run(["xdotool", "mousemove", "95", "180", "click", "1"], check=True)
+        subprocess.run(["xdotool", "mousemove", "80", "690", "click", "1"], check=True)
         time.sleep(1)
         screen(data / "settings.png", "Appearance")
         if dark_header(data / "shell.png"):
             raise RuntimeError("Unexpected fresh theme")
-        subprocess.run(["xdotool", "mousemove", "1054", "37", "click", "1"], check=True)
+        subprocess.run(["xdotool", "mousemove", "1060", "28", "click", "1"], check=True)
         time.sleep(1)
         conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
         try:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
+            if conn.execute("PRAGMA user_version").fetchone() != (3,):
+                raise RuntimeError("Unexpected schema")
+            subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
+            time.sleep(.6)
+            subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "Visual Knowledge Manager", "windowfocus"], check=True)
+            subprocess.run(["xdotool", "mousemove", "646", "357", "click", "1"], check=True)
+            for title in ["Studio", "Blueprint"]:
+                subprocess.run(["xdotool", "type", title], check=True)
+                subprocess.run(["xdotool", "key", "Return"], check=True)
+                time.sleep(1)
+                if title == "Studio":
+                    subprocess.run(["xdotool", "mousemove", "1000", "108", "click", "1"], check=True)
+                    time.sleep(.6)
+            row = conn.execute("SELECT w.title,b.title FROM preferences p JOIN workspaces w "
+                               "ON p.workspace=w.id JOIN boards b ON b.id=p.board "
+                               "WHERE p.key='theme' AND b.workspace=w.id").fetchone()
+            if row != ("Studio", "Blueprint"):
+                raise RuntimeError("No committed selection")
         finally:
             conn.close()
     finally:
@@ -102,9 +120,9 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
     app = subprocess.Popen([*args, binary], start_new_session=True)
     try:
         time.sleep(4)
-        screen(data / "restart.png", "Your workspace")
+        screen(data / "restart.png", "Blueprint")
         if not dark_header(data / "restart.png"):
             raise RuntimeError("Theme did not survive restart")
-        print("Offline theme persistence passed")
+        print("Offline theme and selection persistence passed")
     finally:
         stop(app)

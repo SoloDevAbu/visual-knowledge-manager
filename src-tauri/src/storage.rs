@@ -1,3 +1,4 @@
+pub mod organization;
 mod preferences;
 mod records;
 
@@ -17,11 +18,12 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 2;
+pub const VERSION: i64 = 3;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; VERSION as usize] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
     include_str!("storage/002.sql"),
+    include_str!("storage/003.sql"),
 ];
 
 pub struct Store(Connection);
@@ -209,7 +211,7 @@ mod tests {
         }
         assert!(reader.0.execute("DELETE FROM preferences", []).is_err());
         let external = Connection::open(dir.path().join(FILE)).unwrap();
-        external.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO boards VALUES ('bad','absent','broken',0,0,1);").unwrap();
+        external.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO boards(id,workspace,title,created_at,updated_at,revision) VALUES ('bad','absent','broken',0,0,1);").unwrap();
         assert_eq!(reader.diagnostics(Arc::default()), Err(Error::Damaged));
     }
     #[test]

@@ -144,6 +144,7 @@ fn selection_and_theme_survive_restart_without_stale_updates() {
     db.apply(&[workspace(1), board(2), workspace(3)]).unwrap();
     let mut p = Preferences {
         theme: Theme::Dark,
+        layout: Default::default(),
         workspace: Some(id(1)),
         board: Some(id(2)),
         revision: 0,

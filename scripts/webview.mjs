@@ -11,12 +11,31 @@ try {
     /^Local · v\d+\.\d+\.\d+$/,
     { timeout: 15000 },
   );
+  await expect(
+    page.getByRole("heading", { name: "Your workspace" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("checkbox").check();
   await expect(
     page.getByRole("button", { name: "Use light theme" }),
   ).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(/^Local · v\d+\.\d+\.\d+$/);
+  await page.getByRole("button", { name: "Back to overview" }).click();
+  await page.getByRole("textbox").fill("Studio");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByRole("button", { name: "New board" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Blueprint");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create board" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Blueprint" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText(/^Local · v\d+\.\d+\.\d+$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Blueprint" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Use light theme" }),
+  ).toBeVisible();
 } finally {
   await browser.close();
 }

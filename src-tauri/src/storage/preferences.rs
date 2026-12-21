@@ -7,12 +7,20 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 pub(super) fn read(db: &Connection) -> Result<Preferences> {
     let row = db
-        .prepare_cached("SELECT value,workspace,board,revision FROM preferences WHERE key='theme'")?
+        .prepare_cached(
+            "SELECT value,workspace,board,revision,layout FROM preferences WHERE key='theme'",
+        )?
         .query_row([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get::<_, Option<String>>(4)?,
+            ))
         })
         .optional()?;
-    let Some((value, workspace, board, revision)) = row else {
+    let Some((value, workspace, board, revision, layout)) = row else {
         return Ok(Preferences::default());
     };
     let theme = match value.as_str() {
@@ -22,6 +30,11 @@ pub(super) fn read(db: &Connection) -> Result<Preferences> {
     };
     let result = Preferences {
         theme,
+        layout: layout
+            .map(|s| serde_json::from_str(&s))
+            .transpose()
+            .map_err(|_| Error::Damaged)?
+            .unwrap_or_default(),
         workspace,
         board,
         revision,
@@ -54,19 +67,24 @@ impl Store {
             Theme::Dark => "dark",
             Theme::Light => "light",
         };
+        let previous = read(&tx)?;
+        let layout = serde_json::to_string(&p.layout).map_err(|_| Error::Invalid)?;
         if p.revision == 0 {
             tx.execute(
-                "INSERT INTO preferences(key,value,workspace,board) VALUES ('theme',?1,?2,?3)",
-                rusqlite::params![theme, p.workspace, p.board],
+                "INSERT INTO preferences(key,value,workspace,board,layout) VALUES ('theme',?1,?2,?3,?4)",
+                rusqlite::params![theme, p.workspace, p.board,layout],
             )?;
         } else if tx.execute(
-            "UPDATE preferences SET value=?1,workspace=?2,board=?3,
+            "UPDATE preferences SET value=?1,workspace=?2,board=?3,layout=?5,
             revision=revision+1, updated_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
             WHERE key='theme' AND revision=?4",
-            rusqlite::params![theme, p.workspace, p.board, p.revision],
+            rusqlite::params![theme, p.workspace, p.board, p.revision, layout],
         )? == 0
         {
             return Err(Error::Conflict);
+        }
+        if p.board.is_some() && previous.board != p.board {
+            tx.execute("UPDATE boards SET opened=max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce((SELECT max(opened)+1 FROM boards WHERE workspace=?1 AND opened IS NOT NULL),0)) WHERE workspace=?1 AND id=?2",rusqlite::params![p.workspace,p.board])?;
         }
         let saved = read(&tx)?;
         tx.commit()?;

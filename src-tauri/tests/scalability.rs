@@ -130,3 +130,99 @@ fn scale() {
         exercise(n, 10_000, 50_000)
     }
 }
+
+fn navigation(boards: usize, groups: usize, depth: usize) {
+    use visual_knowledge_manager::{
+        domain::Preferences,
+        storage::organization::{Browse, Kind as NodeKind},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = Store::open(dir.path()).unwrap();
+    db.apply(&(1..=100).map(workspace).collect::<Vec<_>>())
+        .unwrap();
+    insert(&mut db, boards, |i| board(10000 + i));
+    let conn = rusqlite::Connection::open(dir.path().join(FILE)).unwrap();
+    // Deterministic fixture construction is outside the timed path.
+    conn.execute(
+        "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+ INSERT INTO containers SELECT printf('%032x',n+100),printf('%032x',1),
+ CASE WHEN n<=?2 OR n%2=0 THEN 'folder' ELSE 'project' END,
+ CASE WHEN n>1 AND n<=?2 THEN printf('%032x',n+99) END,'Group '||n,0,1,n,1,1,1 FROM seq",
+        [groups, depth],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO containers VALUES(?1,?2,'collection',NULL,'Pinned',0,0,10001,1,1,1)",
+        [id(8000), id(1)],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO collection_boards SELECT workspace,?1,id FROM boards",
+        [id(8000)],
+    )
+    .unwrap();
+    println!("100 workspaces, {groups} groups, {boards} boards and memberships, {depth} levels");
+    let mut q = Browse {
+        workspace: Some(id(1)),
+        scope: "branches".into(),
+        parent: None,
+        after: None,
+        filter: None,
+        sort: None,
+        limit: 18,
+    };
+    samples("branches", |_| assert!(!db.browse(&q).unwrap().is_empty()));
+    samples("deep trail", |_| {
+        assert_eq!(
+            db.trail(&id(1), NodeKind::Folder, &id(100 + depth))
+                .unwrap()
+                .len(),
+            depth + 1
+        )
+    });
+    q.scope = "members".into();
+    q.parent = Some(id(8000));
+    samples("collection", |_| {
+        assert_eq!(db.browse(&q).unwrap().len(), 18)
+    });
+    q.scope = "children".into();
+    q.parent = None;
+    for sort in ["manual", "name", "created", "modified"] {
+        q.sort = Some(sort.into());
+        samples(sort, |_| assert_eq!(db.browse(&q).unwrap().len(), 18));
+    }
+    q.sort = Some("name".into());
+    q.filter = Some("Board 100".into());
+    samples("prefix", |_| assert_eq!(db.browse(&q).unwrap().len(), 18));
+    let mut p = Preferences::default();
+    samples("switch workspace", |i| {
+        p.workspace = Some(id(1 + i));
+        p = db.save(&p).unwrap();
+        assert_eq!(
+            db.trail(&id(1 + i), NodeKind::Workspace, &id(1 + i))
+                .unwrap()
+                .len(),
+            1
+        );
+    });
+    p.workspace = Some(id(1));
+    samples("open and close", |i| {
+        p.board = Some(id(10000 + i % boards));
+        p = db.save(&p).unwrap();
+        p.board = None;
+        p = db.save(&p).unwrap();
+    });
+    for sql in ["SELECT id FROM boards WHERE workspace='w' AND parent IS NULL ORDER BY position,id LIMIT 18","SELECT id FROM boards WHERE workspace='w' AND title LIKE 'Board 100%' ORDER BY title COLLATE NOCASE,id LIMIT 18","SELECT id FROM containers WHERE workspace='w' AND parent IS NULL ORDER BY position,id LIMIT 18","SELECT board FROM collection_boards WHERE collection='c'"] {
+ let plan:String=conn.query_row(&format!("EXPLAIN QUERY PLAN {sql}"),[],|r|r.get(3)).unwrap();
+ assert!(plan.starts_with("SEARCH"),"{plan}");
+ }
+}
+#[test]
+fn navigation_regression() {
+    navigation(120, 30, 8)
+}
+#[test]
+#[ignore = "manual hierarchy benchmark"]
+fn hierarchy() {
+    navigation(10000, 1000, 48)
+}

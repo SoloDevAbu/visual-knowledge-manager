@@ -71,3 +71,33 @@ An earlier build measured 1,775 ms, 1.13% CPU, 245.3 MiB RSS and 156.1 MiB PSS b
 Summed RSS was about 54 MiB lower than Phase 0 and PSS about 31 MiB lower. Summed RSS still exceeds the target. WebKit web and network processes contributed 74.4 and 21.6 MiB PSS, versus 62.8 MiB in the main process. Readers are unopened at idle, each open page cache targets 1 MiB, and no dataset or polling loop is retained by React. The observations do not establish a causal memory improvement. Profile the webview and host separately before tuning caches.
 
 The Linux binary was 10,609,744 bytes. Vite assets were 236,859 bytes raw and 74,731 gzip (+966 compressed bytes over Phase 0). Headless Chromium observed browser status after 204–302 ms and median two-frame toggles at 33.3 ms. The 100 KiB compressed budget is unchanged. None of these measurements establishes desktop performance on Windows or macOS.
+
+## Phase 2 navigation
+
+Run the following after building the frontend. The manual Performance samples workflow includes both. Rust uses a temporary database with 100 workspaces, 1,000 projects and folders including a 48-level path, 10,000 boards and 10,000 memberships in one collection. CI uses smaller fixtures and plan checks without timing gates.
+
+```sh
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability hierarchy -- --ignored --exact --nocapture
+node benchmarks/navigation.mjs
+```
+
+Debian x64 cloud VM, 100 iterations each. Storage times include validation and the requested metadata or committed preferences. Each list returns 18 rows. The collection measurement uses an ordered workspace index and indexed membership probes. A sparse collection can require more probes.
+
+| Operation                            | Median µs | p95 µs |
+| ------------------------------------ | --------: | -----: |
+| Branches                             |      40.3 |   69.4 |
+| Deep breadcrumb trail                |     118.1 |  182.4 |
+| Collection page                      |      67.3 |  151.7 |
+| Manual order                         |      28.7 |  198.9 |
+| Name                                 |      27.7 |   50.0 |
+| Created                              |      35.1 |   71.2 |
+| Modified                             |      35.2 |   64.2 |
+| Name prefix                          |      30.6 |   57.3 |
+| Switch workspace and read trail      |     170.8 |  478.5 |
+| Select then close board, two commits |     343.1 |  604.6 |
+
+The production web bundle measured 278,847 bytes raw and 87,613 bytes gzip (+12,882 over Phase 1, within the same 102,400-byte cap). Chromium 156 observed status after 177 ms and theme changes after 33.15 ms median including two frame waits.
+
+A separate Chromium benchmark used synthetic IPC pages for a virtual 10,000-board workspace, six warmups and 50 switch/open/close cycles. From click through DOM update and another frame, median/p95 latencies were 33.4/39.4 ms switching, 33.0/33.9 ms opening and 33.5/36.8 ms closing. Post-GC JS heap went from 4,147,176 to 4,437,600 bytes. This short run measures rendering and scheduling, excludes real SQLite latency and cannot rule out slow leaks.
+
+The Linux release binary was 10,782,288 bytes. The offline Xvfb test observed a nonempty fresh database at 1,574 ms and 0.60% of one core over 15 seconds idle. The process tree measured 252.4 MiB summed RSS and 163.0 MiB PSS (+4.0 and +3.9 MiB versus the Phase 1 repeat). Main, network and web processes contributed 63.7, 21.6 and 77.6 MiB PSS. An earlier run with an automatically focused input reached 1.60% CPU. Removing initial autofocus avoids an idle blinking caret. Summed RSS exceeds the 200 MB target. These samples cannot establish cold/warm launch or Windows and macOS performance.
