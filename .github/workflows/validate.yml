@@ -1,0 +1,89 @@
+name: Validation
+run-name: Validate ${{ github.sha }}
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: validation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+      native: ${{ steps.diff.outputs.native }}
+      package: ${{ steps.diff.outputs.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_ACTION: ${{ github.event.action }}
+          PREVIOUS: ${{ github.event.before }}
+        run: bash scripts/plan.sh
+  web:
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run validate
+  rust:
+    needs: plan
+    if: needs.plan.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm run rust
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.native == 'true'
+    uses: ./.github/workflows/desktop.yml
+    with:
+      mode: ${{ needs.plan.outputs.package == 'true' && 'package' || 'check' }}
+  gate:
+    name: Phase checks
+    needs: [plan, web, rust, desktop]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          WEB: ${{ needs.web.result }}
+          NATIVE: ${{ needs.rust.result }}
+          DESKTOP: ${{ needs.desktop.result }}
+          WEB_REQUIRED: ${{ needs.plan.outputs.web }}
+          NATIVE_REQUIRED: ${{ needs.plan.outputs.native }}
+        run: |
+          expected() { case "$1" in true) echo success;; false) echo skipped;; *) exit 1;; esac; }
+          test "$PLAN" = success
+          test "$WEB" = "$(expected "$WEB_REQUIRED")"
+          test "$NATIVE" = "$(expected "$NATIVE_REQUIRED")"
+          test "$DESKTOP" = "$NATIVE"

@@ -1,0 +1,56 @@
+name: Cross-platform desktop
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            host: x86_64-pc-windows-msvc
+            bundle: nsis
+          - os: macos-15
+            host: aarch64-apple-darwin
+            bundle: dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      MODE: ${{ inputs.mode || 'full' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: |
+          rustc -vV | grep -Fx 'host: ${{ matrix.host }}'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: ${{ inputs.mode || 'full' }}
+      - if: env.MODE == 'check'
+        run: cargo check --all-targets --locked --manifest-path src-tauri/Cargo.toml
+      - if: env.MODE != 'check'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: env.MODE != 'check'
+        run: npm ci
+      - if: env.MODE != 'check'
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - if: env.MODE == 'package'
+        run: npm run tauri -- build --bundles ${{ matrix.bundle }} -- --locked
+      - if: env.MODE == 'full'
+        run: npm run tauri -- build --no-bundle -- --locked
+      - if: env.MODE != 'check' && runner.os == 'Windows'
+        run: ./scripts/windows.ps1
+      - if: env.MODE != 'check' && runner.os == 'macOS'
+        run: bash scripts/macos.sh
