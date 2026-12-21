@@ -46,6 +46,7 @@ function Assert-NativeInteraction($window) {
     (Find-Control 'Settings').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     (Find-Control 'Dark theme').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     $null = Find-Control 'Use light theme'
+    $null = Find-Control "Local · v$version"
 }
 
 $timer = [Diagnostics.Stopwatch]::StartNew()

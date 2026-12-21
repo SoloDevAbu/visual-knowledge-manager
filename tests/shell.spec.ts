@@ -15,6 +15,10 @@ test("uses only local assets and remains interactive offline", async ({
   });
   await page.goto("/");
   await expect(page.getByRole("status")).toHaveText("Browser preview");
+  await expect(page.locator(".brand img")).toHaveJSProperty(
+    "naturalWidth",
+    512,
+  );
   await context.setOffline(true);
   await page.getByRole("button", { name: "Use dark theme" }).click();
   await page.getByText("Settings", { exact: true }).click();
@@ -28,5 +32,6 @@ test("uses only local assets and remains interactive offline", async ({
   await expect(
     page.getByRole("button", { name: "Use dark theme" }),
   ).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Browser preview");
   expect(failures).toEqual([]);
 });

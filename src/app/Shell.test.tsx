@@ -12,7 +12,7 @@ afterEach(() => {
 });
 it("shows the native version from the exact command", async () => {
   vi.stubGlobal("isTauri", true);
-  const handler = vi.fn(() => "0.1.0");
+  const handler = vi.fn(() => startup);
   mockIPC(handler);
   render(<Shell />);
   await screen.findByText("Local · v0.1.0");
@@ -41,4 +41,53 @@ it("offers recovery on render failures", () => {
   );
   expect(screen.getByRole("alert").textContent).toContain("Reload application");
   expect(screen.queryByText(/sensitive/)).toBeNull();
+});
+
+const startup = {
+  version: "0.1.0",
+  preferences: {
+    theme: "dark",
+    workspace: "a".repeat(32),
+    board: "b".repeat(32),
+    revision: 3,
+  },
+};
+
+it("restores a selection and serializes rapid theme writes with the latest revision", async () => {
+  vi.stubGlobal("isTauri", true);
+  const requests: (typeof startup.preferences)[] = [];
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  mockIPC(async (cmd, args) => {
+    if (cmd === "initialize") return startup;
+    if (cmd !== "storage") throw Error("Unexpected command");
+    const { preferences } = JSON.parse((args as { request: string }).request);
+    requests.push(preferences);
+    await pending;
+    return { ...preferences, revision: preferences.revision + 1 };
+  });
+  render(<Shell />);
+  const button = await screen.findByRole("button", { name: "Use light theme" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(requests).toEqual([{ ...startup.preferences, theme: "light" }]);
+  release();
+  await screen.findByText("Local · v0.1.0");
+  expect(requests[1]).toEqual({ ...startup.preferences, revision: 4 });
+  expect(button.getAttribute("aria-label")).toBe("Use light theme");
+});
+
+it("rolls back the theme and offers recovery on a failed save", async () => {
+  vi.stubGlobal("isTauri", true);
+  mockIPC((cmd) => (cmd === "initialize" ? startup : Promise.reject("disk")));
+  render(<Shell />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use light theme" }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Check free space",
+  );
+  expect(screen.getByRole("button", { name: "Use light theme" })).toBeDefined();
 });

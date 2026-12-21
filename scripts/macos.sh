@@ -23,9 +23,11 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for i in {1..150}; do
   kill -0 "$pid"
-  if [[ -s $db ]] && [[ $(sqlite3 -readonly "$db" 'pragma user_version') == 1 ]]; then
+  if [[ -s $db ]] && [[ $(sqlite3 -readonly "$db" 'pragma user_version') == 2 ]]; then
     echo "::notice::Migration observed within $((SECONDS+1)) seconds"
     sleep 3
+    test "$(sqlite3 -readonly "$db" "PRAGMA journal_mode")" = wal
+    test "$(sqlite3 -readonly "$db" "PRAGMA quick_check(1)")" = ok
     ps -p "$pid" -o pid,rss,%cpu
     exit 0
   fi

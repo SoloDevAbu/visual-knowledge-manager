@@ -2,19 +2,20 @@
 
 ## Implemented boundary
 
-React in src/app composes shared UI and feature modules. Components hold local view state and Zustand shares the session theme. Only src/native imports Tauri in production. Its single parameterless request initializes local storage and receives the Cargo version. Rust checks the window, selects the application directory and dispatches synchronous SQLite work off the UI thread. The connection closes after startup. The initial preferences table establishes the migration boundary. Theme changes currently last for this session.
+React renders the shell. Zustand holds a small view of the last acknowledged preferences and the current theme intent. Browser preview keeps changes in memory only. The native shell restores theme and optional workspace and board IDs together. While a save is pending, clicks update the desired theme. A single loop sends only the latest outstanding change using the last confirmed revision. Save failure restores the acknowledged theme and reports recovery guidance. Closing before an acknowledgement may lose a pending UI change.
+
+src/data defines typed requests and projections. Only src/native invokes Tauri. Rust checks the calling window, validates closed request and field enums in worker and domain modules and owns the database path. See [storage](storage.md) for schema, transactions, queues and limits.
 
 ## Design for later phases
 
 Create the following modules when first used. Avoid empty adapters and feature dependencies today.
 
-- Keep business operations in pure feature/domain functions. Add typed, size-limited query and mutation contracts in src/data backed by src/native. Return IDs, projections and cursors. Keep canonical state in Rust and SQLite. Subscribe components to small slices.
-- Store workspaces, items, boards, placements, edges and asset references by stable ID. Index ownership, modification time and both edge endpoints for backlinks. Use prepared statements, per-connection foreign keys, one serialized writer and bounded read connections. Introduce WAL for concurrent reads. Advance PRAGMA user_version in ordered transactions. Back up before upgrades, test old fixtures, reject newer versions and never silently rebuild primary data.
+- In Phase 2, connect workspace and board management to the existing data operations. Generate fresh IDs, load one page at a time, clear active references before deleting a selected record and handle conflicts explicitly. Keep the canonical data in Rust and SQLite. Add new indexes only for measured access paths.
 - Stream assets into a private temporary file, enforce quotas, hash while copying, verify type, then rename on the same volume into content-addressed storage. Commit references transactionally. Reconcile orphan files after crashes and garbage collect only outside undo and backup retention. Back up using SQLite online backup with a pinned asset manifest, checksums and restore tests in a fresh directory.
 - Model undo as reversible user transactions with grouped edits and bounded history. Debounce autosave with a maximum dirty interval, flush on close, acknowledge commits and display failed saves. Recover committed revisions on restart. Journal pending long imports for resume or cleanup.
 - src/canvas owns transforms, picking and a retained scene outside React. Query SQLite R-tree by board and viewport plus overscan, refine with exact bounds and keep a small in-memory spatial index. Use zoom-dependent detail, batching, dirty regions and demand-driven frames. Use src/editor for one active DOM editor positioned in screen coordinates. Store versioned structured documents with stable references and derived text. Render inactive summaries only.
 - Persist graph edges relationally. Project bounded neighborhoods into an in-memory graph, lay out in src/workers, stream deltas and cluster dense areas. Maintain FTS5 on text changes transactionally with a rebuildable index. Limit ranked results, cancel stale queries and load bodies on demand.
-- Use Web Workers for CPU-heavy UI computation and bounded Rust queues for blocking storage, decoding and indexing. Pass cancellation tokens, coalesce progress, check revision before commit and release worker, texture, URL and event resources on teardown. Isolate platform paths, dialogs, shortcuts and media behind narrow Rust commands.
+- Use Web Workers for CPU-heavy UI computation. Use the bounded Rust executor for short blocking jobs and isolate long decoding and indexing workloads as needed. Pass cancellation tokens, coalesce progress, check revision before commit and release worker, texture, URL and event resources on teardown. Isolate platform paths, dialogs, shortcuts and media behind narrow Rust commands.
 
 ## Candidate review
 

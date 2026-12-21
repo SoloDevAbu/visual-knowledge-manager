@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import signal
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -30,9 +31,28 @@ def snapshot(root):
 
 def screen(path, expected):
     subprocess.run(["import", "-window", "root", path], check=True)
-    text = subprocess.check_output(["tesseract", path, "stdout"], text=True)
+    source = path
+    if dark_header(path):
+        # Remove the low-contrast grid for OCR while keeping the original for
+        # the independent theme assertion.
+        source = path.with_suffix(".ocr.png")
+        subprocess.run(["convert", path, "-colorspace", "Gray", "-threshold",
+                        "52%", "-negate", source], check=True)
+    text = subprocess.check_output(["tesseract", source, "stdout"], text=True)
     if expected not in text:
         raise RuntimeError(text)
+
+
+def stop(app):
+    if app.poll() is None:
+        os.killpg(app.pid, signal.SIGTERM)
+    app.wait(timeout=10)
+
+
+def dark_header(path):
+    level = subprocess.check_output(
+        ["convert", path, "-format", "%[fx:p{600,30}.g]", "info:"], text=True)
+    return float(level) < 0.5
 
 
 with tempfile.TemporaryDirectory(dir="/tmp") as folder:
@@ -59,10 +79,32 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         print("Idle CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
         print("Process tree RSS (MiB)", rss / 2**20)
         print("Process tree PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
+        for proc in [root, *root.children(recursive=True)]:
+            print(proc.name(), "PSS MiB", round(proc.memory_full_info().pss / 2**20, 1))
         subprocess.run(["xdotool", "mousemove", "95", "180", "click", "1"], check=True)
         time.sleep(1)
         screen(data / "settings.png", "Appearance")
+        if dark_header(data / "shell.png"):
+            raise RuntimeError("Unexpected fresh theme")
+        subprocess.run(["xdotool", "mousemove", "1054", "37", "click", "1"], check=True)
+        time.sleep(1)
+        conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+        try:
+            saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
+            if saved != ("dark", 1):
+                raise RuntimeError("No committed theme")
+        finally:
+            conn.close()
     finally:
-        if app.poll() is None:
-            os.killpg(app.pid, signal.SIGTERM)
-        app.wait(timeout=10)
+        stop(app)
+
+    # Reuse the profile after interrupting the application, including any WAL.
+    app = subprocess.Popen([*args, binary], start_new_session=True)
+    try:
+        time.sleep(4)
+        screen(data / "restart.png", "Your workspace")
+        if not dark_header(data / "restart.png"):
+            raise RuntimeError("Theme did not survive restart")
+        print("Offline theme persistence passed")
+    finally:
+        stop(app)
