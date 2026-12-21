@@ -10,13 +10,21 @@ The shell routes to metadata projections. src/features/library requests the curr
 
 Browser preview uses a volatile session capped at 15,000 entries for interaction testing. It never writes native records and has no placement content. Only desktop IPC exercises migrations, ownership and transactional persistence.
 
+## Canvas
+
+Opening a board imports src/canvas/start. React provides the surrounding controls. The engine owns input, the camera, a retained spatial grid, the renderer and one pending animation frame. Pointer movement never updates React state. Closing disposes observers, listeners, timers, buffers and contexts. Idle boards schedule no frames. World coordinates stay in double precision until after subtracting the camera center and clipping. A device pixel ratio change resizes buffers, capped at 4,096 pixels per axis and 8,388,608 total pixels.
+
+Query 160 CSS pixels beyond the viewport. Retain intersecting objects, exclude the previous complete rectangle from the next request, and discard obsolete pages. A cell index stores large objects separately. Exact culling and ascending (z, ID) order precede the batch. A 12,000-object cap bounds memory. If overscan saturates it, request the exact view once motion settles. A dense view shows the topmost subset with a zoom-in notice. Phase 4 will need to invalidate retained windows on placement edits.
+
+WebGL2 submits indexed quads in one draw. Small objects reduce to solid silhouettes. Canvas 2D handles unavailable or lost contexts while retaining the scene for restoration. Empty boards only draw the adaptive CSS grid. WebView2 and modern WKWebView both support WebGL2 subject to device and driver policy. No native GPU plugins or extended permissions. See [renderer comparison](performance.md#phase-3-canvas).
+
 ## Design for later phases
 
 Create the following modules when first used. Avoid empty adapters and feature dependencies today.
 
 - Stream assets into a private temporary file, enforce quotas, hash while copying, verify type, then rename on the same volume into content-addressed storage. Commit references transactionally. Reconcile orphan files after crashes and garbage collect only outside undo and backup retention. Back up using SQLite online backup with a pinned asset manifest, checksums and restore tests in a fresh directory.
 - Model undo as reversible user transactions with grouped edits and bounded history. Debounce autosave with a maximum dirty interval, flush on close, acknowledge commits and display failed saves. Recover committed revisions on restart. Journal pending long imports for resume or cleanup.
-- src/canvas owns transforms, picking and a retained scene outside React. Query SQLite R-tree by board and viewport plus overscan, refine with exact bounds and keep a small in-memory spatial index. Use zoom-dependent detail, batching, dirty regions and demand-driven frames. Use src/editor for one active DOM editor positioned in screen coordinates. Store versioned structured documents with stable references and derived text. Render inactive summaries only.
+- Use src/editor for one active DOM editor positioned in screen coordinates. Store versioned structured documents with stable references and derived text. Render inactive summaries only.
 - Persist graph edges relationally. Project bounded neighborhoods into an in-memory graph, lay out in src/workers, stream deltas and cluster dense areas. Maintain FTS5 on text changes transactionally with a rebuildable index. Limit ranked results, cancel stale queries and load bodies on demand.
 - Use Web Workers for CPU-heavy UI computation. Use the bounded Rust executor for short blocking jobs and isolate long decoding and indexing workloads as needed. Pass cancellation tokens, coalesce progress, check revision before commit and release worker, texture, URL and event resources on teardown. Isolate platform paths, dialogs, shortcuts and media behind narrow Rust commands.
 

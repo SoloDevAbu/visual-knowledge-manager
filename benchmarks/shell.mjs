@@ -5,11 +5,19 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let canvasGzip = 0;
 const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
-  .map((f) => readFileSync(f.parentPath + "/" + f.name));
+  .map((f) => {
+    const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^start-[\w-]+\.js$/.test(f.name)) canvasGzip += gzipSync(data).length;
+    return data;
+  });
 const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
+const shellGzip = gzip - canvasGzip;
+if (!canvasGzip || canvasGzip > 8 * 1024)
+  throw Error("Expected lazy canvas within 8 KiB gzip: " + canvasGzip);
 if (gzip > 100 * 1024)
   throw Error("Shell exceeds 100 KiB gzip budget: " + gzip);
 
@@ -50,8 +58,14 @@ try {
       };
     });
     process.stdout.write(
-      JSON.stringify({ bytes, gzip, chromium: browser.version(), ...timing }) +
-        "\n",
+      JSON.stringify({
+        bytes,
+        gzip,
+        shellGzip,
+        canvasGzip,
+        chromium: browser.version(),
+        ...timing,
+      }) + "\n",
     );
   } finally {
     await browser.close();

@@ -45,6 +45,9 @@ try {
               },
             };
           const r = JSON.parse(args.request);
+          if (r.op === "camera")
+            return { x: 0, y: 0, zoom: 1, grid: true, revision: 0 };
+          if (r.op === "viewport") return [];
           if (r.op === "save")
             return { ...r.preferences, revision: r.preferences.revision + 1 };
           if (r.op === "trail")
@@ -119,7 +122,7 @@ try {
             throw Error("Wrong workspace or unbounded results");
           start = performance.now();
           document.querySelector(".tile .open").click();
-          await time("open", start, ".board-area");
+          await time("open", start, ".surface[data-frame]");
           start = performance.now();
           document.querySelector("nav button").click();
           await time("close", start, ".tile");

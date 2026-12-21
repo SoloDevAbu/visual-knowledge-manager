@@ -125,7 +125,7 @@ fn upgrades_v2_with_live_selection_and_shared_content() {
  INSERT INTO placements VALUES(printf('%032x',6),printf('%032x',1),printf('%032x',2),printf('%032x',3),10,20,30,40,1,1,2,3);
  UPDATE preferences SET workspace=printf('%032x',1),board=printf('%032x',2),revision=8 WHERE key='theme';").unwrap();
     let db = Store::open(dir.path()).unwrap();
-    assert_eq!(version(&old), 3);
+    assert_eq!(version(&old), VERSION);
     let p = db.preferences().unwrap();
     assert_eq!(p.revision, 8);
     assert_eq!(p.theme, Theme::Dark);

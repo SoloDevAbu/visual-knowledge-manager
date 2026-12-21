@@ -31,7 +31,10 @@ try {
     .click();
   await expect(page.getByRole("heading", { name: "Blueprint" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(/^Local · v\d+\.\d+\.\d+$/);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.locator(".surface")).toHaveAttribute("data-saved", "1");
   await page.reload();
+  await expect(page.locator(".percentage")).toHaveText("125%");
   await expect(page.getByRole("heading", { name: "Blueprint" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Use light theme" }),

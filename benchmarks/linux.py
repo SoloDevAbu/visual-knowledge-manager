@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (3,):
+            if conn.execute("PRAGMA user_version").fetchone() != (4,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -111,6 +111,13 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
                                "WHERE p.key='theme' AND b.workspace=w.id").fetchone()
             if row != ("Studio", "Blueprint"):
                 raise RuntimeError("No committed selection")
+            subprocess.run(["xdotool", "mousemove", "655", "400", "click", "1",
+                            "key", "Right", "key", "equal", "key", "g"], check=True)
+            time.sleep(1)
+            camera = conn.execute("SELECT x,zoom,grid,revision FROM board_views "
+                                  "WHERE board=(SELECT board FROM preferences WHERE key='theme')").fetchone()
+            if camera != (60, 1.25, 0, 1):
+                raise RuntimeError(f"Expected a coalesced camera save, got {camera}")
         finally:
             conn.close()
     finally:
@@ -123,6 +130,24 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         screen(data / "restart.png", "Blueprint")
         if not dark_header(data / "restart.png"):
             raise RuntimeError("Theme did not survive restart")
-        print("Offline theme and selection persistence passed")
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
+                        "Visual Knowledge Manager", "windowfocus", "mousemove",
+                        "655", "400", "click", "1", "key", "Right"], check=True)
+        time.sleep(1)
+        conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+        try:
+            if conn.execute("SELECT x,zoom,grid,revision FROM board_views").fetchone() != (108, 1.25, 0, 2):
+                raise RuntimeError("Camera did not survive restart")
+        finally:
+            conn.close()
+        before, _ = snapshot(psutil.Process(app.pid))
+        start = time.monotonic()
+        time.sleep(15)
+        root = psutil.Process(app.pid)
+        after, rss = snapshot(root)
+        print("Idle board CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
+        print("Idle board RSS (MiB)", rss / 2**20)
+        print("Idle board PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
+        print("Offline theme, selection and camera persistence passed")
     finally:
         stop(app)

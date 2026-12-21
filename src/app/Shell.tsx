@@ -1,3 +1,4 @@
+import { Board } from "./Board";
 import {
   useEffect,
   useRef,
@@ -308,7 +309,7 @@ export function Shell() {
             <p className="muted">Loading…</p>
           ) : (
             <div
-              className="body"
+              className={current.kind === "board" ? "body board-body" : "body"}
               key={typeof route === "string" ? w + route : route.id}
             >
               <div
@@ -343,11 +344,7 @@ export function Shell() {
                 )}
               </div>
               {current.kind === "board" ? (
-                <div
-                  className="board-area"
-                  aria-label="Board workspace"
-                  role="region"
-                />
+                <Board board={current.id} workspace={w} />
               ) : (
                 <Content />
               )}
