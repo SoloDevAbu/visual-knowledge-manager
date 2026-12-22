@@ -49,6 +49,7 @@ function Status() {
 function shortcuts(e: KeyboardEvent) {
   if (
     e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLTextAreaElement ||
     e.target instanceof HTMLSelectElement
   )
     return;
@@ -139,6 +140,7 @@ export function Shell() {
         panel ||
         e.isComposing ||
         e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement ||
         (e.target instanceof HTMLElement && e.target.isContentEditable)
       )
@@ -344,7 +346,7 @@ export function Shell() {
                 )}
               </div>
               {current.kind === "board" ? (
-                <Board board={current.id} workspace={w} />
+                <Board key={current.id} board={current.id} workspace={w} />
               ) : (
                 <Content />
               )}

@@ -8,6 +8,7 @@ import type { BoardRef } from "../data/contracts";
 export function Board({ board, workspace }: BoardRef) {
   const root = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
+  const [tools, setTools] = useState<React.ReactNode>();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -21,7 +22,10 @@ export function Board({ board, workspace }: BoardRef) {
         });
     }
     async function start() {
-      const { mount, boardData } = await import("../canvas/start");
+      const [{ mount, boardData }, { attach }] = await Promise.all([
+        import("../canvas/start"),
+        import("../canvas/editing"),
+      ]);
       if (!live) return;
       const data = boardData(
         { workspace, board },
@@ -35,6 +39,8 @@ export function Board({ board, workspace }: BoardRef) {
         camera,
         useTheme.getState().prefs.theme === "dark",
         failure,
+        attach,
+        setTools,
       );
       setReady(true);
     }
@@ -64,10 +70,11 @@ export function Board({ board, workspace }: BoardRef) {
         tabIndex={0}
         role="application"
         aria-label="Board canvas"
-        aria-description="Drag to pan. Arrow keys move, plus and minus zoom, F fits content, 0 resets and G toggles the grid."
+        aria-description="Double click to add a note. Space and drag to pan. Arrow keys move, plus and minus zoom, F fits content, 0 resets and G toggles the grid."
       >
         <div className="drawing" aria-hidden="true" />
       </div>
+      {ready && tools}
       {!ready && !error && <span className="canvas-note">Opening canvas…</span>}
       <span className="density" hidden>
         Dense view · Zoom in for more detail

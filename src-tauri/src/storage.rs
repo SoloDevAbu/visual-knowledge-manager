@@ -1,4 +1,5 @@
 pub mod canvas;
+pub mod edits;
 pub mod organization;
 mod preferences;
 mod records;
@@ -19,16 +20,17 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 4;
+pub const VERSION: i64 = 5;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; VERSION as usize] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
     include_str!("storage/002.sql"),
     include_str!("storage/003.sql"),
     include_str!("storage/004.sql"),
+    include_str!("storage/005.sql"),
 ];
 
-pub struct Store(Connection);
+pub struct Store(Connection, Option<edits::Pending>);
 
 fn connect(path: &Path, write: bool) -> Result<Connection> {
     // macOS temporary directories can be reached via a /var symlink.
@@ -164,7 +166,7 @@ impl Store {
         if mode != "wal" {
             return Err(Error::Disk);
         }
-        Ok(Self(db))
+        Ok(Self(db, None))
     }
 
     pub fn reader(root: &Path) -> Result<Self> {
@@ -172,7 +174,7 @@ impl Store {
         if version(&db)? != VERSION {
             return Err(Error::Damaged);
         }
-        Ok(Self(db))
+        Ok(Self(db, None))
     }
 
     pub fn diagnostics(&self, cancel: Arc<AtomicBool>) -> Result<()> {

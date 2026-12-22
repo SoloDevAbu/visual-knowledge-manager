@@ -6,11 +6,15 @@ export function canvasFixture({
   count,
   pitch,
   software = false,
+  editing = false,
+  zoom = 1,
   offset = 0,
 }: {
   count: number;
   pitch: number;
   software?: boolean;
+  editing?: boolean;
+  zoom?: number;
   offset?: number;
 }) {
   if (software) {
@@ -49,8 +53,9 @@ export function canvasFixture({
     y: offset,
     grid: true,
     revision: 0,
-    zoom: 1,
+    zoom,
   };
+  const changed = new Map<string, Shape>();
   Object.assign(globalThis, {
     isTauri: true,
     __TAURI_INTERNALS__: {
@@ -67,6 +72,18 @@ export function canvasFixture({
           };
         const r = JSON.parse(args.request);
         switch (r.op) {
+          case "edit": {
+            if (!editing || r.gesture.edits.length !== 1) throw "invalid";
+            const p = r.gesture.edits[0];
+            if ((changed.get(p.id)?.revision ?? 1) !== p.revision)
+              throw "conflict";
+            changed.set(p.id, {
+              ...p,
+              revision: p.revision + 1,
+              card: p.card ?? { title: "Idea", text: "Sample", revision: 1 },
+            });
+            return null;
+          }
           case "save":
             return { ...r.preferences, revision: r.preferences.revision + 1 };
           case "camera":
@@ -119,15 +136,25 @@ export function canvasFixture({
                   y + height >= e.top
                 )
                   continue;
-                results.push({
-                  id: String(i),
-                  item: String(i),
-                  x,
-                  y,
-                  width,
-                  height,
-                  z: i,
-                });
+                results.push(
+                  changed.get(String(i)) ?? {
+                    id: String(i),
+                    item: String(i),
+                    x,
+                    y,
+                    width,
+                    height,
+                    z: i,
+                    revision: 1,
+                    ...(editing
+                      ? {
+                          style: 2,
+                          color: i % 6,
+                          card: { title: "Idea", text: "Sample", revision: 1 },
+                        }
+                      : {}),
+                  },
+                );
                 if (results.length === limit) return results;
               }
             }

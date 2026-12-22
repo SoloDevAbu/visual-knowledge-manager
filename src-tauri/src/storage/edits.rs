@@ -1,0 +1,265 @@
+//! Stage one bounded gesture on the existing writer. No transaction or database
+//! lock survives an IPC call. A missing or superseded chunk cannot commit.
+use super::{
+    canvas::{decode, BoardRef, Shape, PROJECTION},
+    Store,
+};
+use crate::{
+    domain::{ensure, title_ok, valid_id, valid_revision, MAX_BATCH},
+    error::{Error, Result},
+};
+use rusqlite::{params, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Card {
+    pub title: String,
+    pub text: String,
+    pub revision: i64,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    pub id: String,
+    pub item: String,
+    pub revision: i64,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub z: i32,
+    pub style: u8,
+    pub color: u8,
+    pub cluster: Option<String>,
+    pub remove: bool,
+    pub card: Option<Card>,
+    pub restore: Option<i64>,
+    pub item_revision: Option<i64>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gesture {
+    pub token: String,
+    pub offset: usize,
+    pub total: usize,
+    pub edits: Vec<Edit>,
+}
+pub(super) struct Pending {
+    target: BoardRef,
+    gesture: Gesture,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stack {
+    pub ascending: bool,
+    pub after: Option<(i32, String)>,
+    pub cluster: Option<String>,
+}
+impl Edit {
+    fn validate(&self) -> Result<()> {
+        ensure(
+            valid_id(&self.id)
+                && valid_id(&self.item)
+                && valid_revision(self.revision)
+                && self.item_revision.is_none_or(valid_revision)
+                && self.cluster.as_deref().is_none_or(valid_id)
+                && self.style <= 2
+                && self.color <= 5
+                && [self.x, self.y, self.width, self.height]
+                    .iter()
+                    .all(|v| v.abs() <= 1e12)
+                && self.width > 0.
+                && self.height > 0.
+                && (self.style == 0 || (self.width >= 96. && self.height >= 56.))
+                && self
+                    .restore
+                    .is_none_or(|v| valid_revision(v) && self.revision == 0 && v > 0),
+        )?;
+        if self.remove {
+            ensure(self.revision > 0 && self.card.is_none())?;
+        }
+        if let Some(c) = &self.card {
+            ensure(
+                self.style > 0
+                    && valid_revision(c.revision)
+                    && (self.revision == 0) == (c.revision == 0)
+                    && title_ok(&c.title)
+                    && c.text.len() <= 1500
+                    && !c
+                        .text
+                        .chars()
+                        .any(|ch| ch.is_control() && !matches!(ch, '\t' | '\n')),
+            )?;
+        }
+        Ok(())
+    }
+    fn write(&self, db: &rusqlite::Connection, t: &BoardRef, now: i64) -> Result<()> {
+        let Self {
+            id,
+            item,
+            revision,
+            x,
+            y,
+            width,
+            height,
+            z,
+            style,
+            color,
+            cluster,
+            ..
+        } = self;
+        let BoardRef { workspace, board } = t;
+        if let Some(c) = &self.card {
+            if c.revision == 0 {
+                let sql = "INSERT INTO items(id,workspace,title,content,format_version,created_at,updated_at,revision)
+                           VALUES(?1,?2,?3,?4,1,?5,?5,1)";
+                db.prepare_cached(sql)?
+                    .execute(params![item, workspace, c.title, c.text, now])?;
+            } else {
+                let sql = "UPDATE items SET title=?3,content=?4,updated_at=?5,revision=revision+1
+                           WHERE id=?1 AND workspace=?2 AND revision=?6";
+                if db
+                    .prepare_cached(sql)?
+                    .execute(params![item, workspace, c.title, c.text, now, c.revision])?
+                    != 1
+                {
+                    return Err(Error::Conflict);
+                }
+            }
+        } else if let Some(expected) = self.item_revision {
+            if !db
+                .prepare_cached("SELECT 1 FROM items WHERE id=?1 AND workspace=?2 AND revision=?3")?
+                .exists(params![item, workspace, expected])?
+            {
+                return Err(Error::Conflict);
+            }
+        }
+        let n = if self.remove {
+            let sql = "DELETE FROM placements WHERE id=?1 AND workspace=?2 AND board=?3 AND item=?4 AND revision=?5";
+            db.prepare_cached(sql)?
+                .execute(params![id, workspace, board, item, revision])?
+        } else if *revision == 0 {
+            let sql = "INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,style,color,cluster,created_at,updated_at,revision)
+                       VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,?14)";
+            db.prepare_cached(sql)?.execute(params![
+                id,
+                workspace,
+                board,
+                item,
+                x,
+                y,
+                width,
+                height,
+                z,
+                style,
+                color,
+                cluster,
+                now,
+                self.restore.unwrap_or(0) + 1
+            ])?
+        } else {
+            let sql = "UPDATE placements SET x=?5,y=?6,width=?7,height=?8,z=?9,style=?10,color=?11,cluster=?12,
+                       updated_at=?13,revision=revision+1 WHERE id=?1 AND workspace=?2 AND board=?3 AND item=?4 AND revision=?14";
+            db.prepare_cached(sql)?.execute(params![
+                id, workspace, board, item, x, y, width, height, z, style, color, cluster, now,
+                revision
+            ])?
+        };
+        if n != 1 {
+            return Err(Error::Conflict);
+        }
+        Ok(())
+    }
+}
+impl Store {
+    pub fn edit(&mut self, target: BoardRef, chunk: Gesture) -> Result<()> {
+        target.validate()?;
+        ensure(
+            valid_id(&chunk.token)
+                && (1..=12000).contains(&chunk.total)
+                && (1..=MAX_BATCH).contains(&chunk.edits.len())
+                && chunk.offset <= chunk.total
+                && chunk.offset + chunk.edits.len() <= chunk.total,
+        )?;
+        for e in &chunk.edits {
+            e.validate()?;
+        }
+        if chunk.offset == 0 {
+            self.1 = None;
+        }
+        let mut gesture = chunk;
+        if gesture.offset > 0 {
+            let pending = self.1.take().ok_or(Error::Conflict)?;
+            if pending.target.board != target.board
+                || pending.target.workspace != target.workspace
+                || pending.gesture.token != gesture.token
+                || pending.gesture.total != gesture.total
+                || pending.gesture.edits.len() != gesture.offset
+            {
+                return Err(Error::Conflict);
+            }
+            let mut previous = pending.gesture;
+            previous.edits.append(&mut gesture.edits);
+            gesture = previous;
+        }
+        if gesture.edits.len() != gesture.total {
+            self.1 = Some(Pending { target, gesture });
+            return Ok(());
+        }
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let now: i64 = tx.query_row(
+            "SELECT CAST(unixepoch('subsec')*1000 AS INTEGER)",
+            [],
+            |r| r.get(0),
+        )?;
+        let mut ids = std::collections::HashSet::new();
+        for edit in &gesture.edits {
+            ensure(ids.insert(&edit.id))?;
+            edit.write(&tx, &target, now)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+    pub fn stack(&self, target: &BoardRef, q: &Stack) -> Result<Vec<Shape>> {
+        target.validate()?;
+        ensure(
+            q.cluster.as_deref().is_none_or(valid_id)
+                && q.after.as_ref().is_none_or(|(_, id)| valid_id(id)),
+        )?;
+        let (dir, cmp) = if q.ascending {
+            ("ASC", ">")
+        } else {
+            ("DESC", "<")
+        };
+        let cluster = if q.cluster.is_some() {
+            "AND p.cluster=?3"
+        } else {
+            ""
+        };
+        let cursor = if q.after.is_some() {
+            format!("AND (p.z,p.id){cmp}(?4,?5)")
+        } else {
+            String::new()
+        };
+        let sql = format!(
+            "SELECT {PROJECTION} FROM placements p JOIN items i ON i.id=p.item
+     WHERE p.board=?1 AND p.workspace=?2 {cluster} {cursor} ORDER BY p.z {dir},p.id {dir} LIMIT ?6"
+        );
+        let mut stmt = self.0.prepare_cached(&sql)?;
+        let rows = stmt.query_map(
+            params![
+                target.board,
+                target.workspace,
+                q.cluster,
+                q.after.as_ref().map(|a| a.0),
+                q.after.as_ref().map(|a| &a.1),
+                100
+            ],
+            decode,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}

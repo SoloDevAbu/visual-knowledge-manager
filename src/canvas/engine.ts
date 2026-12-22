@@ -4,26 +4,21 @@ import {
   viewport,
   zoomAt,
   type Camera,
-  type Page,
   type Point,
-  type Rect,
-  type Shape,
 } from "./geometry";
 import { renderer } from "./renderer";
 import { WindowLoader } from "./scene";
 
-export interface CanvasData {
-  read(): Promise<Camera>;
-  save(camera: Camera): Promise<void>;
-  viewport(q: Page): Promise<Shape[]>;
-  extent(): Promise<Rect | null>;
-}
+import type { Data } from "./commands";
+import type { attach } from "./editing";
 export function mount(
   root: HTMLElement,
-  data: CanvasData,
+  data: Data,
   initial: Camera,
   dark: boolean,
   fail: (error: unknown) => void,
+  editing: typeof attach,
+  ui: (node: React.ReactNode) => void,
   overscan = 160,
 ) {
   const surface = root.querySelector<HTMLElement>(".surface")!;
@@ -48,13 +43,25 @@ export function mount(
   }
   const view = new WindowLoader((q) => data.viewport(q), schedule, fail);
   const output = renderer(host, schedule);
+  const editor = editing({
+    surface,
+    data,
+    view,
+    signal: events.signal,
+    ui,
+    schedule,
+    fail,
+    state: () => ({ c, size, dark }),
+    pan: (dx, dy) => move(pan(c, dx, dy)),
+    panning: () => !!drag,
+  });
   function paint() {
     frame = 0;
     if (!size.width || !size.height || disposed) return;
     const start = performance.now();
     const bounds = viewport(c, size);
     view.update(bounds, viewport(c, size, overscan));
-    const shapes = view.scene.visible(bounds);
+    const shapes = editor.base(view.scene.visible(bounds));
     const spacing = 24 * 2 ** -Math.floor(Math.log2(c.zoom));
     const step = spacing * c.zoom;
     surface.style.backgroundSize = step + "px " + step + "px";
@@ -73,6 +80,7 @@ export function mount(
     if (percent.textContent !== label + "%") percent.textContent = label + "%";
     density.hidden = !view.limited;
     output.draw(shapes, c, size, dark);
+    editor.paint(shapes);
     // Per-frame instrumentation is constant space and excludes GPU completion.
     surface.dataset.visible = String(shapes.length);
     surface.dataset.retained = String(view.scene.size);
@@ -317,6 +325,7 @@ export function mount(
       flush();
       release();
       events.abort();
+      editor.dispose();
       dpi.removeEventListener("change", resolution);
       observer.disconnect();
       cancelAnimationFrame(frame);

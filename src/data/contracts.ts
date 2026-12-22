@@ -1,4 +1,11 @@
-import type { Camera, Page as Viewport, Rect, Shape } from "../canvas/geometry";
+import type {
+  Edit,
+  Stack,
+  Camera,
+  Page as Viewport,
+  Rect,
+  Shape,
+} from "../canvas/geometry";
 export type BoardRef = { workspace: string; board: string };
 import type { Browse, Place, Mutation, NodeRef } from "./organization";
 export type Layout = {
@@ -85,6 +92,14 @@ export type StorageCode =
   | "worker"
   | "denied";
 export type Operations = {
+  edit: [
+    {
+      target: BoardRef;
+      gesture: { token: string; offset: number; total: number; edits: Edit[] };
+    },
+    null,
+  ];
+  stack: [{ target: BoardRef; query: Stack }, Shape[]];
   camera: [{ target: BoardRef }, Camera];
   saveCamera: [{ target: BoardRef; camera: Camera }, number];
   viewport: [{ target: BoardRef; query: Viewport }, Shape[]];

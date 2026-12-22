@@ -224,6 +224,33 @@ fn run(n: usize) {
             times[times.len() * 95 / 100] as f64 / 1000.
         );
     }
+    let mut commits = Vec::new();
+    for i in 1..=100 {
+        let mut e = card_edit(10, i);
+        e.item = id(3);
+        e.style = 0;
+        e.x = if i % 2 == 0 { 0. } else { -1000. };
+        e.width = 40.;
+        e.height = 30.;
+        e.y = 0.;
+        e.z = 3;
+        let start = Instant::now();
+        db.edit(target(2), edits(0, 1, vec![e])).unwrap();
+        commits.push(start.elapsed().as_nanos());
+        assert_eq!(
+            reader
+                .viewport(&target(2), &window(-1000., 0., 10.))
+                .unwrap()
+                .len(),
+            (i % 2) as usize
+        );
+    }
+    commits.sort_unstable();
+    println!(
+        "stored={n} transactional move/reverse p50/p95 us {:.1}/{:.1}",
+        commits[49] as f64 / 1000.,
+        commits[94] as f64 / 1000.
+    );
 }
 #[test]
 fn paging() {
@@ -235,4 +262,182 @@ fn spatial() {
     for n in [1000, 10000, 100000] {
         run(n)
     }
+}
+
+use visual_knowledge_manager::storage::edits::{Card, Edit, Gesture, Stack};
+fn card_edit(n: usize, revision: i64) -> Edit {
+    Edit {
+        id: id(n),
+        item: id(1000000 + n),
+        x: 5.,
+        y: 5.,
+        width: 180.,
+        height: 100.,
+        revision,
+        z: n as i32,
+        color: 3,
+        style: 2,
+        cluster: Some(id(71)),
+        remove: false,
+        restore: None,
+        item_revision: None,
+        card: (revision == 0).then(|| Card {
+            title: "Plan".into(),
+            text: "Keep me".into(),
+            revision: 0,
+        }),
+    }
+}
+fn edits(offset: usize, total: usize, edits: Vec<Edit>) -> Gesture {
+    Gesture {
+        token: id(70),
+        offset,
+        total,
+        edits,
+    }
+}
+#[test]
+fn atomic_gestures_conflicts_shared_items_and_reopen() {
+    let (dir, mut db) = setup();
+    let t = target(2);
+    let stack = Stack {
+        ascending: true,
+        cluster: Some(id(71)),
+        after: None,
+    };
+    db.edit(
+        target(2),
+        edits(0, 101, (10..110).map(|n| card_edit(n, 0)).collect()),
+    )
+    .unwrap();
+    assert!(db.stack(&t, &stack).unwrap().is_empty());
+    db.edit(target(2), edits(100, 101, vec![card_edit(110, 0)]))
+        .unwrap();
+    let rows = db.stack(&t, &stack).unwrap();
+    assert_eq!(rows.len(), 100);
+    assert_eq!(rows[0].card.as_ref().unwrap().text, "Keep me");
+    assert_eq!(rows[0].color, 3);
+    assert_eq!(
+        db.stack(
+            &t,
+            &Stack {
+                after: Some((109, id(109))),
+                ..stack
+            }
+        )
+        .unwrap()[0]
+            .id,
+        id(110)
+    );
+    let mut edit = card_edit(10, 1);
+    edit.card = Some(Card {
+        title: "Changed".into(),
+        text: "New".into(),
+        revision: 1,
+    });
+    edit.x = 500.;
+    db.edit(target(2), edits(0, 2, vec![edit])).unwrap();
+    let mut other = Store::open(dir.path()).unwrap();
+    other
+        .edit(target(2), edits(0, 1, vec![card_edit(11, 1)]))
+        .unwrap();
+    assert_eq!(
+        db.edit(target(2), edits(1, 2, vec![card_edit(11, 1)])),
+        Err(Error::Conflict)
+    );
+    assert!(db.viewport(&t, &window(500., 0., 20.)).unwrap().is_empty());
+    let mut edit = card_edit(10, 1);
+    edit.x = 500.;
+    edit.width = 300.;
+    edit.cluster = None;
+    db.edit(target(2), edits(0, 1, vec![edit])).unwrap();
+    drop(db);
+    let mut db = Store::open(dir.path()).unwrap();
+    let a = db.viewport(&t, &window(799., 0., 20.)).unwrap();
+    assert_eq!(a[0].revision, 2);
+    assert_eq!(a[0].card.as_ref().unwrap().text, "Keep me");
+    let mut delete = card_edit(10, 2);
+    delete.remove = true;
+    db.edit(target(2), edits(0, 1, vec![delete])).unwrap();
+    assert!(db.viewport(&t, &window(500., 0., 20.)).unwrap().is_empty());
+    assert!(db.get(Kind::Item, &id(1000010)).is_ok());
+    let mut restore = card_edit(10, 0);
+    restore.card = None;
+    restore.restore = Some(2);
+    db.edit(target(2), edits(0, 1, vec![restore])).unwrap();
+    assert_eq!(db.get(Kind::Placement, &id(10)).unwrap().revision, 3);
+    let mut wrong = target(2);
+    wrong.workspace = id(999);
+    assert!(db.edit(wrong, edits(0, 1, vec![card_edit(10, 3)])).is_err());
+    let mut edit = card_edit(10, 3);
+    edit.card = Some(Card {
+        title: "Test".into(),
+        text: "Lost?".into(),
+        revision: 2,
+    });
+    assert_eq!(
+        db.edit(target(2), edits(0, 1, vec![edit])),
+        Err(Error::Conflict)
+    );
+}
+#[test]
+fn reject_invalid_and_incomplete_gestures() {
+    let (dir, mut db) = setup();
+    let mut bad = card_edit(10, 0);
+    bad.width = 95.;
+    assert_eq!(
+        db.edit(target(2), edits(0, 1, vec![bad])),
+        Err(Error::Invalid)
+    );
+    let mut bad = card_edit(10, 0);
+    bad.card.as_mut().unwrap().text = "ø".repeat(751);
+    assert_eq!(
+        db.edit(target(2), edits(0, 1, vec![bad])),
+        Err(Error::Invalid)
+    );
+    for total in [0, 12001] {
+        assert_eq!(
+            db.edit(target(2), edits(0, total, vec![card_edit(10, 0)])),
+            Err(Error::Invalid)
+        );
+    }
+    db.edit(target(2), edits(0, 2, vec![card_edit(10, 0)]))
+        .unwrap();
+    drop(db);
+    let mut db = Store::open(dir.path()).unwrap();
+    assert_eq!(
+        db.edit(target(2), edits(1, 2, vec![card_edit(11, 0)])),
+        Err(Error::Conflict)
+    );
+    assert!(db.get(Kind::Item, &id(1000010)).is_err());
+}
+#[test]
+fn schema_four_migrates_existing_views_and_spatial_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = Connection::open(dir.path().join(FILE)).unwrap();
+    conn.execute_batch("CREATE TABLE preferences(key TEXT PRIMARY KEY,value TEXT NOT NULL);")
+        .unwrap();
+    for migration in [
+        include_str!("../src/storage/002.sql"),
+        include_str!("../src/storage/003.sql"),
+        include_str!("../src/storage/004.sql"),
+    ] {
+        conn.execute_batch(migration).unwrap();
+    }
+    conn.execute_batch("PRAGMA user_version=4;
+ INSERT INTO workspaces(id,title,created_at,updated_at,revision) VALUES(printf('%032x',1),'w',1,1,1);
+ INSERT INTO boards(id,workspace,title,created_at,updated_at,revision) VALUES(printf('%032x',2),printf('%032x',1),'b',1,1,1);
+ INSERT INTO items VALUES(printf('%032x',3),printf('%032x',1),'private',1,'legacy',1,1,1);
+ INSERT INTO placements VALUES(printf('%032x',4),printf('%032x',1),printf('%032x',2),printf('%032x',3),10,20,30,40,2,1,1,1);
+ UPDATE board_views SET zoom=2.5;").unwrap();
+    let db = Store::open(dir.path()).unwrap();
+    assert_eq!(db.camera(&target(2)).unwrap().zoom, 2.5);
+    let rows = db.viewport(&target(2), &window(10., 20., 3.)).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].card.is_none());
+    assert_eq!(rows[0].style, 0);
+    assert!(dir.path().read_dir().unwrap().flatten().any(|f| f
+        .file_name()
+        .to_string_lossy()
+        .ends_with(".v4.backup.sqlite3")));
 }

@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (4,):
+            if conn.execute("PRAGMA user_version").fetchone() != (5,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -118,6 +118,25 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
                                   "WHERE board=(SELECT board FROM preferences WHERE key='theme')").fetchone()
             if camera != (60, 1.25, 0, 1):
                 raise RuntimeError(f"Expected a coalesced camera save, got {camera}")
+            subprocess.run(["xdotool", "mousemove", "470", "340", "click", "--repeat", "2", "--delay", "80", "1"], check=True)
+            time.sleep(.6)
+            subprocess.run(["xdotool", "type", "Offline note"], check=True)
+            subprocess.run(["xdotool", "key", "Tab"], check=True)
+            subprocess.run(["xdotool", "type", "Persistent body"], check=True)
+            subprocess.run(["xdotool", "key", "ctrl+Return"], check=True)
+            time.sleep(1)
+            created = conn.execute("SELECT i.title,i.content,p.style FROM placements p JOIN items i ON p.item=i.id").fetchall()
+            if created != [("Offline note","Persistent body",2)]:
+                raise RuntimeError("Card was not committed before restart")
+            original = conn.execute("SELECT x FROM placements").fetchone()[0]
+            subprocess.run(["xdotool", "mousemove", "470", "340", "click", "1", "key", "Right"], check=True)
+            time.sleep(.7)
+            if conn.execute("SELECT x,revision FROM placements").fetchone() != (original+1, 2):
+                raise RuntimeError("No committed nudge")
+            subprocess.run(["xdotool", "key", "ctrl+z"], check=True)
+            time.sleep(.7)
+            if conn.execute("SELECT x,revision FROM placements").fetchone() != (original, 3):
+                raise RuntimeError("No committed undo")
         finally:
             conn.close()
     finally:
@@ -128,6 +147,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
     try:
         time.sleep(4)
         screen(data / "restart.png", "Blueprint")
+        screen(data / "note.png", "Offline note")
         if not dark_header(data / "restart.png"):
             raise RuntimeError("Theme did not survive restart")
         subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
@@ -148,6 +168,6 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         print("Idle board CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
         print("Idle board RSS (MiB)", rss / 2**20)
         print("Idle board PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
-        print("Offline theme, selection and camera persistence passed")
+        print("Offline theme, selection, card, undo and camera persistence passed")
     finally:
         stop(app)
