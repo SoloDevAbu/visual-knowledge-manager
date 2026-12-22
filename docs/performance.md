@@ -154,3 +154,38 @@ Same Linux x64 release smoke method with a fresh offline profile. One sample per
 | Launch to nonempty DB, ms |         1,574 |         1,445 |                  — |
 
 Summed RSS exceeds the 200 MB target. CPU and startup vary on shared machines, and the database proxy excludes time to first paint. The Linux binary measured 10,860,688 bytes. Production assets totaled 298,263 bytes, 94,837 gzip (+7,224 from 87,613). The shell accounts for 89,842 gzip and the lazy canvas 4,995. The original 100 KiB gate still covers **all** assets. An additional 8 KiB limit on the engine chunk allows about 3 KiB of headroom while catching larger renderer additions. Measure hardware frame pacing and memory separately on WebView2 and WKWebView.
+
+## Phase 4 editing
+
+Run `npm run build && npm run bench`, then `node benchmarks/canvas.mjs` and `node benchmarks/editing.mjs`. From src-tauri run `cargo test --locked --release --test canvas spatial -- --ignored --exact --nocapture`. The manual performance workflow runs these alongside older suites. No shared-runner timing threshold.
+
+Production assets measured 328,402 raw bytes and 107,600 gzip (+12,763 vs Phase 3). The shell rose from 89,842 to 90,133 gzip. Shell plus engine still has the 100 KiB gate and engine chunks together cost 6,765 of 8,192 bytes. Editing JS and CSS are 10,702 bytes gzip. A separate 12 KiB gate allows about 1.5 KiB growth for the toolbar, gestures, history and text layer. Both modules are requested only on board open. The benchmark fails if loaded at startup. Unknown assets count toward the shell.
+
+### Interaction measurements
+
+Linux x64, headless Chromium 156, 1100 × 720, software rendering, synthetic IPC. Measure 60 animation intervals after eight drag warmups and 30 nudge/undo pairs per case. Input is dispatched pointer movement through the next preview animation callback, excluding physical display latency. Ack measures JS through the fixture response, excluding real storage. Times show median / p95 in ms. Missed estimates 60 Hz refresh slots. Heap is post-GC JS MB before interaction, after cycles and after leaving the board.
+
+|  Stored | Visible | Renderer             |     Frame |       Input |       Ack | Missed |            Heap MB |
+| ------: | ------: | -------------------- | --------: | ----------: | --------: | -----: | -----------------: |
+|   1,000 |      20 | Canvas 2D            | 50 / 66.7 | 48.4 / 62.9 | 0.7 / 1.2 |    118 | 3.35 / 3.95 / 4.10 |
+|  10,000 |      24 | Canvas 2D            | 50 / 66.8 | 50.4 / 59.3 | 0.7 / 1.1 |    119 | 3.32 / 3.96 / 4.10 |
+| 100,000 |      35 | SwiftShader          | 50 / 66.7 | 47.5 / 75.2 | 0.8 / 1.0 |    116 | 3.47 / 4.09 / 4.24 |
+| 100,000 |   3,312 | SwiftShader, 9% zoom | 50 / 50.1 | 43.9 / 55.7 | 0.7 / 1.3 |     99 | 4.83 / 5.44 / 4.24 |
+
+No static batch rebuilds or commits during steady drag, no idle base frames and no canvas nodes after exit. History survives board switches. Short samples cannot rule out leaks. The dense sample uses silhouette detail. Real hardware, long sessions and dense readable text still need measurement.
+
+The Phase 3 pan/zoom benchmark with 2,970–3,672 visible and 7,623 retained measured 49.9 / 66.6 ms on SwiftShader vs 50 / 66.6 previously. JS submission remained 0.9 / 1.1 ms. Estimated misses were 201 vs 213 over 120 intervals. Forced Canvas 2D slowed from 66.7 / 100 to 83.3 / 133.3 ms. Shared cloud load varied. Neither backend met the 16.7 ms target here. Profile composition, text masking and fallback cost on devices before drawing hardware conclusions.
+
+### Native storage and idle resources
+
+Linux release SQLite timings in µs, median / p95. Each dataset includes 100 alternating moves and reversals with exact index checks. These measure actual single-placement transactions outside the IPC and UI layers. Dense queries page up to 100 hits at a time, stopping at 12,000 retained.
+
+|  Stored | Nine-hit query |    Dense page | Move or reverse |
+| ------: | -------------: | ------------: | --------------: |
+|   1,000 |    56.8 / 80.4 | 123.7 / 163.7 |   280.8 / 432.0 |
+|  10,000 |    58.3 / 75.4 | 142.7 / 190.2 |   185.1 / 515.5 |
+| 100,000 |   64.7 / 108.6 | 167.0 / 317.7 |   266.9 / 966.7 |
+
+Phase 3 at 100,000 measured 50.8 / 84.7 µs for nine hits and 126.7 / 335.5 µs for dense pages. Phase 4 projects additional fields and joins items for cards. The native scale fixture uses existing legacy placements.
+
+A Linux offline WebKitGTK software run with a single card initially allocated WebGL and reached 338.7 MiB summed RSS / 244.5 MiB PSS. Starting card-only scenes with Canvas 2D reduced that to 263.9 / 172.1 MiB with 0.27% idle CPU. Promotion to WebGL is one-way after 32 visible cards, an initial heuristic for device testing. The same run measured 252.5 / 162.8 MiB and 0.20% in the shell. Phase 3 measured 252.5 / 163.1 MiB and 0.07% for the shell and 254.0 / 163.6 MiB and 0.40% on an empty board. RSS remains above target. These process-tree measures include shared pages in RSS and apportion them in PSS.

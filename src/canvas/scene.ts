@@ -7,15 +7,15 @@ import {
 } from "./geometry";
 
 export const capacity = 12000;
-const order = (a: Shape, b: Shape) =>
+export const order = (a: Shape, b: Shape) =>
   a.z - b.z || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // Register a shape in a few nearby cells, or once in the large-object
 // bucket. Coordinates are local to the retained window, even far from zero.
 export class Scene {
   private objects = new Map<string, Shape>();
-  private cells = new Map<number, Shape[]>();
-  private large: Shape[] = [];
+  private cells = new Map<number, Set<Shape>>();
+  private large = new Set<Shape>();
   private cell = 1;
   private left = 0;
   private top = 0;
@@ -24,7 +24,13 @@ export class Scene {
       x1 = Math.floor((r.right - this.left) / this.cell);
     const y0 = Math.floor((r.top - this.top) / this.cell),
       y1 = Math.floor((r.bottom - this.top) / this.cell);
-    if (x1 - x0 > 16 || y1 - y0 > 16) return false;
+    if (
+      x1 - x0 > 16 ||
+      y1 - y0 > 16 ||
+      !Number.isSafeInteger(x1) ||
+      !Number.isSafeInteger(y1)
+    )
+      return false;
     for (let x = x0; x <= x1; x++)
       for (let y = y0; y <= y1; y++) fn(x * 128 + y);
     return true;
@@ -34,7 +40,7 @@ export class Scene {
   }
   reset(r: Rect) {
     this.cells.clear();
-    this.large = [];
+    this.large.clear();
     this.left = r.left;
     this.top = r.top;
     this.cell = Math.max(0.001, r.right - r.left, r.bottom - r.top) / 12;
@@ -45,7 +51,7 @@ export class Scene {
   }
   private index(p: Shape) {
     if (p.width > this.cell * 2 || p.height > this.cell * 2) {
-      this.large.push(p);
+      this.large.add(p);
       return;
     }
     this.visit(
@@ -53,17 +59,61 @@ export class Scene {
       (key) => {
         let bin = this.cells.get(key);
         if (!bin) {
-          bin = [];
+          bin = new Set();
           this.cells.set(key, bin);
         }
-        bin.push(p);
+        bin.add(p);
       },
     );
   }
+  remove(id: string) {
+    const p = this.objects.get(id);
+    if (!p) return;
+    this.objects.delete(id);
+    if (!this.large.delete(p))
+      this.visit(
+        { left: p.x, top: p.y, right: p.x + p.width, bottom: p.y + p.height },
+        (key) => {
+          const bin = this.cells.get(key);
+          bin?.delete(p);
+          if (!bin?.size) this.cells.delete(key);
+        },
+      );
+  }
+  hit(x: number, y: number) {
+    const point = { left: x, right: x, top: y, bottom: y };
+    let highest: Shape | undefined;
+    function check(p: Shape) {
+      if (intersects(point, p) && (!highest || order(p, highest) > 0))
+        highest = p;
+    }
+    this.visit(point, (key) => this.cells.get(key)?.forEach(check));
+    this.large.forEach(check);
+    return highest;
+  }
   add(p: Shape) {
-    if (this.objects.has(p.id) || this.size === capacity) return;
+    this.remove(p.id);
+    if (this.size === capacity) return;
     this.objects.set(p.id, p);
     this.index(p);
+  }
+  nearby(r: Rect, skip: Set<string>) {
+    const found = new Set<Shape>();
+    function scan(bin: Iterable<Shape>) {
+      for (const p of bin) {
+        if (found.size >= 256) break;
+        if (!skip.has(p.id) && intersects(r, p)) found.add(p);
+      }
+    }
+    if (
+      this.visit(r, (key) => {
+        const bin = this.cells.get(key);
+        if (bin) scan(bin);
+      })
+    )
+      scan(this.large);
+    else scan(this.objects.values());
+    return Array.from(found);
   }
   visible(r: Rect) {
     const found = new Set<Shape>();
@@ -78,7 +128,7 @@ export class Scene {
   clear() {
     this.objects.clear();
     this.cells.clear();
-    this.large = [];
+    this.large.clear();
   }
 }
 
@@ -164,6 +214,19 @@ export class WindowLoader {
       this.running = false;
       if (this.next && !this.stopped) void this.load();
     }
+  }
+  patch(ids: string[], next: Shape[]) {
+    clearTimeout(this.refinement);
+    for (const id of ids) this.scene.remove(id);
+    for (const p of next)
+      if (this.active && intersects(this.active, p)) this.scene.add(p);
+    // Invalidate a partial page chain. A complete window can be patched in place.
+    if (this.running || this.limited || this.scene.size === capacity) {
+      this.filled = undefined;
+      this.active = undefined;
+      this.next = undefined;
+    }
+    this.redraw();
   }
   dispose() {
     clearTimeout(this.refinement);

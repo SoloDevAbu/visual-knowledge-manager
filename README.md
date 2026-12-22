@@ -1,6 +1,6 @@
 # Visual Knowledge Manager
 
-Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Phase 3 adds an infinite canvas with a saved view for each board. No account or network connection is required at runtime. Placement editing starts in Phase 4.
+Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Arrange plain text and note cards on an infinite canvas with a saved view for each board. No account or network connection is required at runtime.
 
 With [platform prerequisites](docs/development.md) installed, run `npm ci` and `npm run desktop`. For the browser shell alone, use `npm run dev`. Browser preview starts empty and discards changes on reload.
 
@@ -8,7 +8,17 @@ Create a workspace, then use **New board** or **New project**. Drag a board to a
 
 Use Ctrl on Windows or Cmd on macOS with N for a board, Shift+N for a folder, and B for the sidebar. Use arrows, Enter, F2, Shift+F10 and Escape to navigate, open, rename, manage and cancel. Commit inline renames with Enter.
 
-On a board, drag with the primary or middle mouse button to pan. Space + drag also works. Zoom around the pointer with the wheel or pinch. Use two-finger scrolling to pan. Focus the canvas for arrows (Shift moves farther), +/−, 0 to reset, F to fit and G to toggle dots. Trackpad detection is approximate because webviews expose wheel deltas without a device type.
+On a board, pan with Space + drag or the middle mouse button. Zoom around the pointer with the wheel or pinch. Use two-finger scrolling to pan. Focus the canvas for arrows (Shift moves farther, selection nudges a card), +/−, 0 to reset, F to fit and G to toggle dots. Trackpad detection is approximate because webviews expose wheel deltas without a device type.
+
+### Editing a board
+
+- Double-click empty space for a note, or use the text or note button at the top. Double-click a card to edit. Save with Ctrl/Cmd+Enter in the text area.
+- Click, Shift-click or drag an empty area to select. Drag the selection or its eight handles. Shift constrains proportions. Use Alt/Option to bypass smart guides and optional grid snapping. Escape cancels a gesture or clears selection.
+- Use arrows to move 1 unit or Shift+arrows for 10. Right-click or use **Arrange and more** to align, distribute or change layers. Delete or Backspace removes placements.
+- With Ctrl/Cmd use A to select all, G to group, Shift+G to ungroup, D to duplicate, X/C/V to cut, copy or paste, Z to undo and Shift+Z to redo. Ctrl+Y also redoes. Text fields keep their normal shortcuts.
+- Card copies have independent text. Duplicating a whole board shares its underlying items. The internal clipboard stays within one workspace. Session history is limited to four recent boards. See [storage limits](docs/storage.md#schema-5).
+
+[Editing in light mode](docs/screenshots/editing-light.png) · [Editing in dark mode](docs/screenshots/editing-dark.png)
 
 [Light canvas](docs/screenshots/canvas-light.png) · [Dark canvas](docs/screenshots/canvas-dark.png) · [Synthetic rendering fixture](docs/screenshots/canvas-fixture.png)
 

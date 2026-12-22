@@ -4,6 +4,7 @@ use crate::{
     domain::*,
     error::{Error, Result},
     storage::canvas::{BoardRef, Camera, Viewport},
+    storage::edits::{Gesture, Stack},
     storage::organization::{Browse, Kind as NodeKind, Mutation},
     storage::Store,
 };
@@ -37,6 +38,14 @@ type Log = Arc<Mutex<VecDeque<Error>>>;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Edit {
+        target: BoardRef,
+        gesture: Gesture,
+    },
+    Stack {
+        target: BoardRef,
+        query: Stack,
+    },
     Camera {
         target: BoardRef,
     },
@@ -246,11 +255,19 @@ impl Workers {
             request,
             Request::Organize { .. }
                 | Request::Save { .. }
+                | Request::Edit { .. }
                 | Request::SaveCamera { .. }
                 | Request::Reset { .. }
                 | Request::Apply { .. }
         );
         let job: Job = match request {
+            Request::Edit { target, gesture } => Box::new(move |db| {
+                db.edit(target, gesture)?;
+                Ok(Value::Null)
+            }),
+            Request::Stack { target, query } => {
+                Box::new(move |db| response(db.stack(&target, &query)?))
+            }
             Request::Camera { target } => Box::new(move |db| response(db.camera(&target)?)),
             Request::Extent { target } => Box::new(move |db| response(db.extent(&target)?)),
             Request::SaveCamera { target, camera } => {

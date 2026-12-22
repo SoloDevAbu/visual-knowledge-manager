@@ -1,5 +1,8 @@
 // An empty, volatile browser session. No browser storage or native content.
 import type { Browse, Mutation, NodeRef, Place } from "./organization";
+import type { Shape } from "../canvas/geometry";
+import { newId } from "./storage";
+export const previewCards = new Map<string, Map<string, Shape>>();
 const nodes = new Map<string, Place>();
 const members = new Map<string, Set<string>>();
 let seq = 0;
@@ -115,6 +118,15 @@ export const preview = {
         n.favorite = a.value;
         break;
       case "duplicate":
+        if (previewCards.has(id)) {
+          if (previewCards.size >= 64) throw "busy";
+          const copy = new Map<string, Shape>();
+          for (const p of previewCards.get(id)!.values()) {
+            const key = newId();
+            copy.set(key, { ...p, id: key, revision: 1 });
+          }
+          previewCards.set(a.copy, copy);
+        }
         nodes.set(a.copy, {
           ...old,
           id: a.copy,
@@ -145,6 +157,7 @@ export const preview = {
         members.delete(id);
         members.forEach((s) => s.delete(id));
         nodes.delete(id);
+        previewCards.delete(id);
         return;
       case "move": {
         const path = ancestors(a.parent);

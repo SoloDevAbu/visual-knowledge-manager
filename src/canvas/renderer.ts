@@ -1,13 +1,41 @@
 import { screen, type Camera, type Shape, type Size } from "./geometry";
 import { capacity } from "./scene";
 
+const light = [
+  "#ffffff",
+  "#ddf6e9",
+  "#deeffe",
+  "#ede7ff",
+  "#fff0c8",
+  "#ffe4e7",
+];
+const night = [
+  "#262e30",
+  "#163e34",
+  "#203949",
+  "#36304f",
+  "#44381f",
+  "#482c37",
+];
+export const palette = (dark: boolean) => (dark ? night : light);
+function rgb(values: string[]) {
+  return new Float32Array(
+    values.flatMap((hex) =>
+      [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255),
+    ),
+  );
+}
+const swatches = [rgb(light), rgb(night)];
 const vertex = `#version 300 es
 layout(location=0) in vec4 box;
+layout(location=1) in float tint;
+flat out float swatch;
 uniform vec2 viewport;
 out vec2 local;
 flat out vec2 size;
 void main(){
  vec2 corner=vec2(gl_VertexID & 1,(gl_VertexID >> 1) & 1);
+ swatch=tint;
  size=box.zw;
  local=corner*size;
  vec2 screen=(box.xy+local)/viewport;
@@ -17,12 +45,23 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 local;
 flat in vec2 size;
+flat in float swatch;
+uniform vec3 colors[6];
 uniform bool dark;
 out vec4 color;
 void main(){
  vec3 edge=dark?vec3(.39,.75,.64):vec3(.17,.53,.45);
  vec3 face=dark?vec3(.15,.26,.24):vec3(.87,.95,.92);
  vec2 pad=min(local,size-local);
+ if(swatch>=0.){
+   vec3 fill=colors[int(swatch)];
+   float radius=min(8.,min(size.x,size.y)*.25);
+   float d=length(max(vec2(radius)-pad,0.));
+   if(d>radius) discard;
+   vec3 line=dark?vec3(.33,.38,.39):vec3(.75,.80,.79);
+   color=vec4(d>radius-1.?line:fill,1.);
+   return;
+ }
  bool detail=min(size.x,size.y)>=14.;
  if(detail){
    float d=length(max(vec2(4.)-pad,0.));
@@ -67,11 +106,14 @@ function batch(gl: WebGL2RenderingContext) {
   }
   gl.useProgram(program);
   const size = gl.getUniformLocation(program, "viewport");
+  const colors = gl.getUniformLocation(program, "colors[0]");
   const theme = gl.getUniformLocation(program, "dark");
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, capacity * 64, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, capacity * 80, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
   // Four vertices per box fit in 16-bit indices. Reuse the same two
   // triangles across frames and submit one draw for the whole scene.
   const elements = new Uint16Array(capacity * 6);
@@ -94,8 +136,9 @@ function batch(gl: WebGL2RenderingContext) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!count) return;
       gl.uniform2f(size, s.width, s.height);
+      gl.uniform3fv(colors, swatches[Number(dark)]!);
       gl.uniform1i(theme, Number(dark));
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * 16);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * 20);
       gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
     },
   };
@@ -145,8 +188,16 @@ export function renderer(host: HTMLElement, redraw: () => void) {
   return {
     draw(shapes: Shape[], c: Camera, s: Size, dark: boolean) {
       // Empty boards use only the CSS grid. Don't allocate a GPU surface for them.
-      if (!initialized) {
-        if (!shapes.length) return;
+      // A GL context can dominate an otherwise small board. Use the existing
+      // 2D path for the first few cards and promote once without oscillation.
+      if (!initialized && shapes.length <= 32 && shapes.every((p) => p.style)) {
+        if (!ctx) {
+          if (!shapes.length) return;
+          ctx = cpu.getContext("2d");
+          host.dataset.renderer = "2d";
+          host.replaceChildren(cpu);
+        }
+      } else if (!initialized) {
         initialized = true;
         try {
           gl = gpu.getContext("webgl2", {
@@ -190,7 +241,17 @@ export function renderer(host: HTMLElement, redraw: () => void) {
           1,
           Math.min(s.height + 8, pos.y + p.height * c.zoom) - y,
         );
+        const tint = p.style || p.color ? (p.color ?? 0) : -1;
         if (ctx) {
+          if (tint >= 0) {
+            ctx.fillStyle = palette(dark)[tint]!;
+            ctx.strokeStyle = dark ? "#ffffff35" : "#21302d38";
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, Math.min(8, w / 4, h / 4));
+            ctx.fill();
+            ctx.stroke();
+            continue;
+          }
           ctx.fillStyle = edge;
           ctx.fillRect(x, y, w, h);
           if (Math.min(w, h) >= 14) {
@@ -198,16 +259,17 @@ export function renderer(host: HTMLElement, redraw: () => void) {
             ctx.fillRect(x + 3, y + 1, w - 4, h - 2);
           }
         } else {
-          boxes ??= new Float32Array(capacity * 16);
+          boxes ??= new Float32Array(capacity * 20);
           for (let i = 0; i < 4; i++) {
             boxes[count++] = x;
             boxes[count++] = y;
             boxes[count++] = w;
             boxes[count++] = h;
+            boxes[count++] = tint;
           }
         }
       }
-      if (boxes) hardware?.paint(boxes, count / 16, s, dark);
+      if (boxes) hardware?.paint(boxes, count / 20, s, dark);
     },
     dispose() {
       gpu.removeEventListener("webglcontextlost", lost);

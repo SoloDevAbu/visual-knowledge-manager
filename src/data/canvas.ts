@@ -1,10 +1,21 @@
 import { request } from "../native/initialize";
-import { origin, type Camera, type Page } from "../canvas/geometry";
+import {
+  origin,
+  type Camera,
+  type Page,
+  type Shape,
+  type Edit,
+  type Stack,
+  intersects,
+} from "../canvas/geometry";
+import { newId } from "./storage";
 import type { BoardRef } from "./contracts";
 
 // A rapid A -> B -> A switch must observe the last queued A acknowledgement.
 const pending = new Map<string, Promise<void>>();
 const session = new Map<string, Camera>();
+let writing: Promise<void> = Promise.resolve();
+import { previewCards as preview } from "./preview";
 export function boardData(target: BoardRef, native: boolean) {
   const id = target.board;
   let revision = 0;
@@ -22,9 +33,75 @@ export function boardData(target: BoardRef, native: boolean) {
       }
     }
   }
+  function rows(query: Stack) {
+    const dir = query.ascending ? 1 : -1;
+    const cursor = query.after;
+    return [...(preview.get(id)?.values() ?? [])]
+      .filter(
+        (p) =>
+          (!query.cluster || p.cluster === query.cluster) &&
+          (!cursor || dir * (p.z - cursor[0] || compare(p.id, cursor[1])) > 0),
+      )
+      .sort((a, b) => dir * (a.z - b.z || compare(a.id, b.id)));
+  }
+  function compare(a: string, b: string) {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  async function commitEdit(edits: Edit[], next: Shape[]) {
+    if (native) {
+      const token = newId();
+      // Even fully escaped card bodies fit below the request ceiling.
+      for (let offset = 0; offset < edits.length; offset += 50) {
+        await request("edit", {
+          target,
+          gesture: {
+            token,
+            offset,
+            total: edits.length,
+            edits: edits.slice(offset, offset + 50),
+          },
+        });
+      }
+    } else {
+      const map = preview.get(id) ?? new Map<string, Shape>();
+      for (const e of edits) {
+        const current = map.get(e.id);
+        if (
+          (current?.revision ?? 0) !== e.revision ||
+          (current?.card &&
+            current.card.revision !== (e.item_revision ?? e.card?.revision))
+        )
+          throw "conflict";
+      }
+      if (!preview.has(id) && preview.size >= 64) throw "busy";
+      if (map.size + edits.filter((e) => !e.revision).length > 12000)
+        throw "busy";
+      for (const e of edits) if (e.remove) map.delete(e.id);
+      for (const p of next) map.set(p.id, p);
+      preview.set(id, map);
+      if (edits.some((e) => e.card && e.revision)) {
+        const updates = new Map(next.map((p) => [p.item, p.card]));
+        for (const other of preview.values())
+          for (const p of other.values()) {
+            const card = updates.get(p.item);
+            if (card) other.set(p.id, { ...p, card });
+          }
+      }
+    }
+  }
   return {
+    target,
+    stack: (query: Stack) =>
+      native
+        ? request("stack", { target, query })
+        : Promise.resolve(rows(query).slice(0, 100)),
+    submit(edits: Edit[], next: Shape[]) {
+      const job = writing.then(() => commitEdit(edits, next));
+      writing = job.catch(() => {});
+      return job;
+    },
     async read() {
-      await pending.get(id);
+      await Promise.all([pending.get(id), writing]);
       const c = native
         ? await request("camera", { target })
         : (session.get(id) ?? origin);
@@ -46,8 +123,32 @@ export function boardData(target: BoardRef, native: boolean) {
       return flight;
     },
     viewport: (query: Page) =>
-      native ? request("viewport", { target, query }) : Promise.resolve([]),
+      native
+        ? request("viewport", { target, query })
+        : Promise.resolve(
+            rows({ ascending: false, after: query.after })
+              .filter(
+                (p) =>
+                  intersects(query.bounds, p) &&
+                  (!query.exclude || !intersects(query.exclude, p)),
+              )
+              .slice(0, query.limit),
+          ),
     extent: () =>
-      native ? request("extent", { target }) : Promise.resolve(null),
+      native
+        ? request("extent", { target })
+        : Promise.resolve(
+            rows({ ascending: true }).reduce<
+              import("../canvas/geometry").Rect | null
+            >(
+              (b, p) => ({
+                left: Math.min(b?.left ?? Infinity, p.x),
+                top: Math.min(b?.top ?? Infinity, p.y),
+                right: Math.max(b?.right ?? -Infinity, p.x + p.width),
+                bottom: Math.max(b?.bottom ?? -Infinity, p.y + p.height),
+              }),
+              null,
+            ),
+          ),
   };
 }

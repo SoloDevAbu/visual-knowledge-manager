@@ -5,21 +5,29 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
-let canvasGzip = 0;
+let canvasGzip = 0,
+  editingGzip = 0;
 const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
-    if (/^start-[\w-]+\.js$/.test(f.name)) canvasGzip += gzipSync(data).length;
+    if (/^editing-[\w-]+\.(js|css)$/.test(f.name))
+      editingGzip += gzipSync(data).length;
+    if (/^(start|renderer)-[\w-]+\.js$/.test(f.name))
+      canvasGzip += gzipSync(data).length;
     return data;
   });
 const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
-const shellGzip = gzip - canvasGzip;
+const shellGzip = gzip - canvasGzip - editingGzip;
 if (!canvasGzip || canvasGzip > 8 * 1024)
   throw Error("Expected lazy canvas within 8 KiB gzip: " + canvasGzip);
-if (gzip > 100 * 1024)
-  throw Error("Shell exceeds 100 KiB gzip budget: " + gzip);
+if (!editingGzip || editingGzip > 12 * 1024)
+  throw Error("Lazy editor exceeds 12 KiB gzip: " + editingGzip);
+if (shellGzip + canvasGzip > 100 * 1024)
+  throw Error(
+    "Shell and engine exceed 100 KiB gzip budget: " + (shellGzip + canvasGzip),
+  );
 
 const server = await preview({
   preview: { host: "127.0.0.1", port: 4174, strictPort: true },
@@ -35,6 +43,14 @@ try {
       .getByRole("status")
       .filter({ hasText: "Browser preview" })
       .waitFor();
+    if (
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .some((e) => /assets\/(start|renderer|editing)-/.test(e.name)),
+      )
+    )
+      throw Error("Canvas loaded on startup");
     const timing = await page.evaluate(async () => {
       const samples = [];
       const start = performance.now();
@@ -63,6 +79,7 @@ try {
         gzip,
         shellGzip,
         canvasGzip,
+        editingGzip,
         chromium: browser.version(),
         ...timing,
       }) + "\n",

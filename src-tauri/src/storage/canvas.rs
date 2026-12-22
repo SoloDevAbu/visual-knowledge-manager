@@ -57,9 +57,42 @@ pub struct Shape {
     pub width: f64,
     pub height: f64,
     pub z: i32,
+    pub revision: i64,
+    pub style: u8,
+    pub color: u8,
+    pub cluster: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card: Option<super::edits::Card>,
+}
+pub(super) const PROJECTION:&str="p.id,p.item,p.x,p.y,p.width,p.height,p.z,p.revision,p.style,p.color,p.cluster,
+ CASE WHEN p.style>0 THEN i.title END,CASE WHEN p.style>0 THEN substr(i.content,1,1500) END,i.revision,
+ CASE WHEN p.style>0 THEN length(CAST(i.content AS BLOB)) END";
+pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
+    Ok(Shape {
+        id: r.get(0)?,
+        item: r.get(1)?,
+        x: r.get(2)?,
+        y: r.get(3)?,
+        width: r.get(4)?,
+        height: r.get(5)?,
+        z: r.get(6)?,
+        revision: r.get(7)?,
+        style: r.get(8)?,
+        color: r.get(9)?,
+        cluster: r.get(10)?,
+        card: if r.get::<_, Option<i64>>(14)?.is_some_and(|n| n <= 1500) {
+            Some(super::edits::Card {
+                title: r.get(11)?,
+                text: r.get(12)?,
+                revision: r.get(13)?,
+            })
+        } else {
+            None
+        },
+    })
 }
 impl BoardRef {
-    fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self) -> Result<()> {
         ensure(valid_id(&self.board) && valid_id(&self.workspace))
     }
 }
@@ -155,10 +188,11 @@ impl Store {
             ))?
             .exists(params![number, b.left, b.top, b.right, b.bottom])?;
         let from = if dense {
-            "FROM placements p INDEXED BY placement_stack WHERE 1".to_string()
+            "FROM placements p INDEXED BY placement_stack LEFT JOIN items i ON p.style>0 AND i.id=p.item WHERE 1"
+                .to_string()
         } else {
             format!(
-                "FROM placement_bounds r CROSS JOIN placement_keys k CROSS JOIN placements p
+                "FROM placement_bounds r CROSS JOIN placement_keys k CROSS JOIN placements p LEFT JOIN items i ON p.style>0 AND i.id=p.item
                 WHERE {CANDIDATES} AND k.number=r.number AND p.id=k.id"
             )
         };
@@ -169,7 +203,7 @@ impl Store {
             ""
         };
         let sql = format!(
-            "SELECT p.id,p.item,p.x,p.y,p.width,p.height,p.z {from}
+            "SELECT {PROJECTION} {from}
  AND p.board=?6 AND p.x<=?4 AND p.x+p.width>=?2 AND p.y<=?5 AND p.y+p.height>=?3
  AND (?7 OR p.x>?10 OR p.x+p.width<?8 OR p.y>?11 OR p.y+p.height<?9)
  {cursor} ORDER BY p.z DESC,p.id DESC LIMIT ?14"
@@ -192,17 +226,7 @@ impl Store {
                 q.after.as_ref().map(|c| &c.1),
                 q.limit
             ],
-            |r| {
-                Ok(Shape {
-                    id: r.get(0)?,
-                    item: r.get(1)?,
-                    x: r.get(2)?,
-                    y: r.get(3)?,
-                    width: r.get(4)?,
-                    height: r.get(5)?,
-                    z: r.get(6)?,
-                })
-            },
+            decode,
         )?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

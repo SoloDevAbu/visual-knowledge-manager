@@ -390,8 +390,8 @@ impl Store {
                     // A fixed statement pair, no placement list crosses IPC.
                     tx.execute("INSERT INTO boards(id,title,workspace,parent,icon,color,created_at,updated_at,revision)
                    SELECT ?2,?3,workspace,parent,icon,color,?4,?4,1 FROM boards WHERE id=?1",params![id,copy,title,now])?;
-                    tx.execute("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,created_at,updated_at,revision)
-                   SELECT lower(hex(randomblob(16))),workspace,?2,item,x,y,width,height,z,?3,?3,1 FROM placements WHERE board=?1",params![id,copy,now])?;
+                    tx.execute("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,style,color,cluster,created_at,updated_at,revision)
+                   SELECT lower(hex(randomblob(16))),workspace,?2,item,x,y,width,height,z,style,color,cluster,?3,?3,1 FROM placements WHERE board=?1",params![id,copy,now])?;
                 }
                 Delete {} => {
                     match kind {

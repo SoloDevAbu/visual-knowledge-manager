@@ -1,7 +1,28 @@
 export type Point = { x: number; y: number };
 export type Camera = Point & { zoom: number; grid: boolean; revision: number };
 export type Size = { width: number; height: number };
-export type Shape = Point & Size & { id: string; item: string; z: number };
+export type Card = { title: string; text: string; revision: number };
+export type Shape = Point &
+  Size & {
+    id: string;
+    item: string;
+    z: number;
+    revision?: number;
+    style?: number;
+    color?: number;
+    cluster?: string | null;
+    card?: Card;
+  };
+export type Edit = Shape & {
+  remove: boolean;
+  restore?: number;
+  item_revision?: number;
+};
+export type Stack = {
+  ascending: boolean;
+  after?: [number, string];
+  cluster?: string;
+};
 export type Rect = { left: number; top: number; right: number; bottom: number };
 export type Page = {
   bounds: Rect;
