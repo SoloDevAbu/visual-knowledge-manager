@@ -37,6 +37,15 @@ md.core.ruler.after("inline", "blocks", (s) => {
   let rows = 0,
     cols = 0;
   for (const [i, t] of s.tokens.entries()) {
+    if (t.type === "ordered_list_open" && t.attrGet("start") !== null)
+      throw Error("Start numbered lists at 1 before converting.");
+    if (
+      t.children?.some(
+        (child) =>
+          child.type === "link_open" && child.attrGet("title") !== null,
+      )
+    )
+      throw Error("Move link titles into the link text before converting.");
     if (t.type === "list_item_open") {
       const first = s.tokens[i + 2]?.children?.[0];
       const m =
@@ -144,7 +153,8 @@ const writer = new MarkdownSerializer(
         fence + (n.attrs.language === "plain" ? "" : n.attrs.language) + "\n",
       );
       s.text(n.textContent, false);
-      s.write("\n" + fence);
+      s.write("\n");
+      s.write(fence);
       s.closeBlock(n);
     },
     reference(s, n) {
@@ -153,23 +163,35 @@ const writer = new MarkdownSerializer(
       );
     },
     table(s, n) {
+      // Flatten merged cells only in the simplified export. Keep the
+      // original grid coordinates so a subsequent parse retains every cell.
+      const grid: string[][] = Array.from({ length: n.childCount }, () => []);
+      const align: string[] = [];
       n.forEach((row, _, i) => {
-        const cols: string[] = [],
-          align: string[] = [];
+        const cols = grid[i]!;
+        let col = 0;
         row.forEach((cell) => {
-          cols.push(
-            writer.serialize(cell).replaceAll("|", "\\|").replaceAll("\n", " "),
-          );
-          align.push(
-            cell.attrs.align === "center"
-              ? ":---:"
-              : cell.attrs.align === "right"
-                ? "---:"
-                : "---",
-          );
+          while (cols[col] !== undefined) col++;
+          for (let y = i; y < i + cell.attrs.rowspan; y++)
+            for (let x = col; x < col + cell.attrs.colspan; x++)
+              grid[y]![x] = "";
+          cols[col] = writer
+            .serialize(cell)
+            .replaceAll("|", "\\|")
+            .replaceAll("\n", " ");
+          if (!i)
+            align[col] =
+              cell.attrs.align === "center"
+                ? ":---:"
+                : cell.attrs.align === "right"
+                  ? "---:"
+                  : "---";
         });
         s.write("| " + cols.join(" | ") + " |\n");
-        if (!i) s.write("| " + align.join(" | ") + " |\n");
+        if (!i)
+          s.write(
+            "| " + cols.map((_, x) => align[x] ?? "---").join(" | ") + " |\n",
+          );
       });
       s.closeBlock(n);
     },

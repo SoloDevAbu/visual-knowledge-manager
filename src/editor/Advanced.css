@@ -161,6 +161,9 @@
   min-width: 48px;
   padding: 5px 8px;
 }
+.ProseMirror th[data-align="left"] {
+  text-align: left;
+}
 .rich-note .ProseMirror th {
   background: var(--hover);
   font-weight: 600;

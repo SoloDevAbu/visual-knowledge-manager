@@ -16,4 +16,4 @@ Phase 3 starts from the dedicated board view, loading placements by viewport and
 
 For the Phase 4.1 audit, profile frame presentation and graphics memory on WebView2 and Apple Silicon WKWebView. Check the small-scene promotion threshold, long edit sessions, shared item conflicts, very dense groups, cap feedback and keyboard/IME accessibility before expanding card content.
 
-Phase 5 adds structured notes, local formatting, autosave and session history. Phase 6 can extend the schema and paste rules for Markdown, tables, checklists and code blocks after validating migration, native input and document limits. Keep previews lightweight.
+Phase 5 adds structured notes, local formatting, autosave and session history. Phase 6 extends the same editor with Markdown, tasks, tables, offline code highlighting and stable note references. Before Phase 7, repeat native input and clipboard checks on physical devices and keep future media bytes out of note JSON and canvas projections.

@@ -282,3 +282,32 @@ An initial shared-host pass overlapping other jobs measured 49.9/66.7 ms for den
 | Forced 2D group of 1,000         |       66.6/83.3 | 50.1/66.8 |
 
 Dense 2D p95 worsened even with similar submission time (0.7/1 → 0.7/0.9 ms). Group drag measured 18 text widths on each build. WebGL group input to callback measured 59/66.7 → 57.3/67.9 ms. Shared software rendering remains variable and misses 16.7 ms. Verify on physical WebView2 and WKWebView hardware before drawing speed conclusions.
+
+## Phase 6 advanced notes
+
+Repeat the Phase 5 build, shell benchmark and `node benchmarks/notes.mjs` on Linux. The existing manual workflow runs the notes benchmark. Same Chromium version, viewport, ASCII fixtures and units as Phase 5. Median/p95 in milliseconds from the final local run.
+
+| Text bytes |  Typing | Formatting | Node save serialization |
+| ---------: | ------: | ---------: | ----------------------: |
+|      1,024 | 0.5/1.2 |    0.6/1.1 |             0.045/0.086 |
+|     16,384 | 0.6/1.2 |    0.4/0.6 |             0.098/0.153 |
+|    122,880 | 2.3/5.0 |    0.6/0.8 |             0.154/1.272 |
+
+At 120 KiB, Phase 5 p95 was 5.3/0.7/0.216 ms respectively. The first Phase 6 pass measured 5.8/1.0/0.508. Both show higher formatting and serialization costs, with substantial shared-host variation. Typing remained below the 16 ms processing target in both. Serialization includes reference checks and runs at save time. A 400-cell Markdown table with 25,000 code characters took 2.204/11.474 ms to parse and 0.497/2.067 ms to serialize over 30 Node samples. This excludes DOM layout and highlighting. These timings do not measure physical input-to-display latency.
+
+First editor observed after 851 ms including interaction and locator wait (Phase 5 817). Save feedback took 786–793 ms including debounce. Over 36 reopens, open took 46.4/71.8 ms (previously 37.8/57.3), close 13.6/21.5 ms. Editor count returned to zero. Post-GC JS heap at 0/12/24/36 cycles measured 6.47/6.45/6.55/6.59 MB. Longer device sessions still need profiling.
+
+Linux WebKitGTK offline smoke on the implementation build before final Markdown and table styling refinements measured 1,395 ms to nonempty DB, up from 1,254 ms. After relaunch with a saved task, summed RSS was 264.2 MiB (previously 264.5), PSS 170.8 MiB (172.6), sampled idle CPU 0.00% of one core over 15 seconds (0.07%). RSS remains above target. This sample excludes an active editor.
+
+| Gzip bytes             | Phase 5 | Phase 6 | Gate                |
+| ---------------------- | ------: | ------: | ------------------- |
+| Shell                  |  90,307 |  90,586 | 100 KiB with engine |
+| Engine                 |   7,258 |   7,297 | 8 KiB               |
+| Editing                |  12,042 |  12,091 | 12 KiB              |
+| Rich note              |  87,318 |  97,690 | 96 KiB              |
+| Markdown               |       — |  47,327 | 50 KiB              |
+| Table commands and CSS |       — |  11,587 | 13 KiB              |
+| Syntax and 11 grammars |       — |  30,492 | 32 KiB              |
+| Total                  | 196,925 | 297,070 |                     |
+
+The initial shell grew 279 bytes. Startup requests none of the editor modules. The base editor includes the extended schema, typing rules and menus. Separate limits allow 1–4 KiB headroom over the measured parser and serializer, table plugins and syntax dependencies. All grammars count against the gate even though each loads separately. CI checks chunk counts, compression and initial requests. Further features should split out of the rich note chunk.

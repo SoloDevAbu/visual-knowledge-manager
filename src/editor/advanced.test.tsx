@@ -15,11 +15,11 @@ it("round trips supported Markdown including tasks, fences, references and GFM t
     "---",
     "```rust\nfn main() {}\n```",
     "[[Alpha|" + id + "]]",
-    "| A | B |\n| --- | :---: |\n| 1 | 2 |",
+    "| A | B |\n| --- | :---: |\n| 1 \\| sea | 2 |",
   ].join("\n\n");
   const doc = parseMarkdown(text);
   expect(plainText(doc)).toBe(
-    "海\nbold italic strike x link\n[x] one\n[ ] two\nquote\n---\nfn main() {}\n[[Alpha]]\nA\nB\n1\n2",
+    "海\nbold italic strike x link\n[x] one\n[ ] two\nquote\n---\nfn main() {}\n[[Alpha]]\nA\nB\n1 | sea\n2",
   );
   const result = markdown(doc);
   expect(parseMarkdown(result.text).toJSON()).toEqual(doc.toJSON());
@@ -44,6 +44,10 @@ it("detects non-representable markup before conversion and keeps unsafe syntax i
     parseMarkdown("| A | B |\n| --- | --- |\n| a | b | hidden |"),
   ).toThrow(/number of cells/);
   expect(() => parseMarkdown("#### unsupported")).toThrow();
+  expect(() => parseMarkdown("5. offset")).toThrow(/Start numbered/);
+  expect(() => parseMarkdown('[link](https://example.test "title")')).toThrow(
+    /link titles/,
+  );
   expect(() => parseMarkdown("x".repeat(205000))).toThrow();
 });
 it("checks rectangular table limits and nesting before dispatch", () => {
@@ -88,4 +92,26 @@ it("loads local syntax grammars and falls back for large or unknown blocks", asy
   }
   expect(await tokens("unknown", "var a")).toEqual([]);
   expect(await tokens("rust", "let ".repeat(6100))).toEqual([]);
+});
+
+it("preserves nested fences and retains text in simplified merged tables", () => {
+  const quote = parseMarkdown("> ```js\n> const x = 1\n> ```");
+  expect(markdown(quote).exact).toBe(true);
+  const header = schema.node(
+    "table_header",
+    { colspan: 2 },
+    schema.node("paragraph", null, schema.text("Both")),
+  );
+  const body = table(1, 2, [["one", "two"]]);
+  const doc = schema.node(
+    "doc",
+    null,
+    schema.node("table", null, [
+      schema.node("table_row", null, header),
+      body.firstChild!,
+    ]),
+  );
+  const result = markdown(doc);
+  expect(result.exact).toBe(false);
+  expect(parseMarkdown(result.text).textContent).toBe("Bothonetwo");
 });
