@@ -19,6 +19,14 @@ if webkit.exists():
                  webkit, lib / webkit.name])
 
 
+def check_note(conn):
+    import json
+    version, body, plain = conn.execute("SELECT format_version,document,plain_text FROM note_documents").fetchone()
+    first = json.loads(body)["content"][0]["content"][0]
+    if version != 2 or plain != "Persistent body" or first.get("marks") != [{"type": "strong"}]:
+        raise RuntimeError("Rich note formatting or derived text lost")
+
+
 def snapshot(root):
     processes = [root, *root.children(recursive=True)]
     ticks = rss = 0
@@ -104,7 +112,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (5,):
+            if conn.execute("PRAGMA user_version").fetchone() != (6,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -133,13 +141,14 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             subprocess.run(["xdotool", "mousemove", "470", "340", "click", "--repeat", "2", "--delay", "80", "1"], check=True)
             time.sleep(.6)
             subprocess.run(["xdotool", "type", "Offline note"], check=True)
-            subprocess.run(["xdotool", "key", "Tab"], check=True)
+            subprocess.run(["xdotool", "key", "Tab", "ctrl+b"], check=True)
             subprocess.run(["xdotool", "type", "Persistent body"], check=True)
             subprocess.run(["xdotool", "key", "ctrl+Return"], check=True)
             time.sleep(1)
             created = conn.execute("SELECT i.title,i.content,p.style FROM placements p JOIN items i ON p.item=i.id").fetchall()
             if created != [("Offline note","Persistent body",2)]:
                 raise RuntimeError("Card was not committed before restart")
+            check_note(conn)
             original = conn.execute("SELECT x FROM placements").fetchone()[0]
             subprocess.run(["xdotool", "mousemove", "470", "340", "click", "1", "key", "Right"], check=True)
             time.sleep(.7)
@@ -168,6 +177,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         time.sleep(1)
         conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
         try:
+            check_note(conn)
             if conn.execute("SELECT x,zoom,grid,revision FROM board_views").fetchone() != (108, 1.25, 0, 2):
                 raise RuntimeError("Camera did not survive restart")
         finally:

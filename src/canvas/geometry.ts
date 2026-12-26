@@ -1,7 +1,14 @@
 export type Point = { x: number; y: number };
 export type Camera = Point & { zoom: number; grid: boolean; revision: number };
 export type Size = { width: number; height: number };
-export type Card = { title: string; text: string; revision: number };
+export type DocumentJSON = { type: "doc"; content: unknown[] };
+export type Card = {
+  rich?: boolean;
+  document?: DocumentJSON;
+  title: string;
+  text: string;
+  revision: number;
+};
 export type Shape = Point &
   Size & {
     id: string;

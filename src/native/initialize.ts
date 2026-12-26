@@ -15,3 +15,7 @@ export async function request<K extends keyof Operations>(
     throw new RangeError("Request too large");
   return invoke<Operations[K][1]>("storage", { request });
 }
+
+export function editing(active: boolean, quit = false) {
+  return invoke<void>("editing", { active, quit });
+}
