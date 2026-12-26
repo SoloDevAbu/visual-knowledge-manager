@@ -24,6 +24,12 @@ test("offline card commands, grouping, history and native text shortcuts", async
   context,
 }) => {
   const surface = await start(page);
+  // Resolve only the locally bundled editor assets while Chrome is offline,
+  // as the desktop asset protocol does without a network connection.
+  await page.route(
+    /^http:\/\/127\.0\.0\.1:4173\/assets\/RichNote-[\w-]+\.(css|js)$/,
+    (r) => r.fulfill({ path: "dist" + new URL(r.request().url()).pathname }),
+  );
   await context.setOffline(true);
   await add(page, 200, 230, "Research");
   await button(page, "Sky").click();
@@ -56,17 +62,17 @@ test("offline card commands, grouping, history and native text shortcuts", async
   const text = page.getByLabel("Card text");
   await text.press("Control+a");
   await text.press("Backspace");
-  await expect(text).toHaveValue("");
+  await expect(text).toHaveText("");
   await text.fill("Revised");
   await button(page, "Save").click();
   await surface.press("Control+z");
   await button(page, "Edit card").click();
-  await expect(text).toHaveValue("Ideas for Research");
+  await expect(text).toHaveText("Ideas for Research");
   await text.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await surface.press("Control+y");
   await button(page, "Edit card").click();
-  await expect(text).toHaveValue("Revised");
+  await expect(text).toHaveText("Revised");
 });
 test("marquee, move, resize, cancel, layering and independent board histories", async ({
   page,
@@ -100,7 +106,7 @@ test("marquee, move, resize, cancel, layering and independent board histories", 
   await button(page, "Send to back").click();
   await surface.dblclick({ position: { x: 510, y: 240 } });
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("One");
-  await button(page, "Cancel").click();
+  await button(page, "Close note").click();
   await drag(630, 318, 700, 368);
   await expect(surface).toHaveAttribute("data-edits", "5");
   await surface.press("Escape");
@@ -193,6 +199,17 @@ test("a rejected native mutation leaves the original selection and no undo comma
   const r = (await area.boundingBox())!;
   await page.mouse.click(r.x + r.width / 2 + 30, r.y + r.height / 2 + 30);
   await expect(area).toHaveAttribute("data-selected", "1");
+  await area.press("Enter");
+  const draft = page.getByLabel("Card text");
+  await draft.fill("Preserve my draft");
+  await button(page, "Overview").click();
+  await expect(page.locator(".note-footer")).toContainText("Save failed");
+  await button(page, "Retry").click();
+  await expect(button(page, "Save as copy")).toBeVisible();
+  await expect(draft).toHaveText("Preserve my draft");
+  await draft.press("Escape");
+  await button(page, "Discard").click();
+  await expect(draft).toHaveCount(0);
   await area.press("ArrowDown");
   await expect(page.getByRole("alert")).toContainText(
     "Changes were made elsewhere",
@@ -201,5 +218,109 @@ test("a rejected native mutation leaves the original selection and no undo comma
   await expect(area).toHaveAttribute("data-selected", "1");
   await button(page, "Reload view").click();
   await expect(area).toHaveAttribute("data-selected", "0");
+  await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("rich formatting, sanitized paste, canvas history, duplication and board navigation", async ({
+  page,
+}) => {
+  const area = await start(page);
+  expect(
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((e) => e.name.includes("RichNote-")),
+    ),
+  ).toBe(false);
+  await button(page, "Note card").click();
+  const title = page.getByLabel("Title", { exact: true }),
+    body = page.getByLabel("Card text");
+  await title.fill("観察");
+  await title.press("Tab");
+  await expect(body).toBeFocused();
+  await page.keyboard.insertText("海 🌊");
+  await body.press("Control+a");
+  for (const key of ["b", "i", "u"]) await body.press("Control+" + key);
+  await expect(body.locator("strong em u")).toHaveText("海 🌊");
+  await body.press("Control+z");
+  await expect(body.locator("u")).toHaveCount(0);
+  await body.press("Control+Shift+z");
+  await expect(button(page, "Underline")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByLabel("Text style").selectOption("h2");
+  await page.getByLabel("Alignment").selectOption("right");
+  await page.getByLabel("Text color").selectOption("blue");
+  await expect(
+    body.locator("h2[data-align=right] [data-tone=blue]"),
+  ).toHaveText("海 🌊");
+  await body.press("Control+k");
+  const url = page.getByLabel("Link URL");
+  await url.fill("javascript:x");
+  await url.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("HTTP");
+  await url.fill("https://example.test");
+  await url.press("Enter");
+  await expect(body.locator("a")).toHaveAttribute(
+    "href",
+    "https://example.test/",
+  );
+  await expect(page.locator(".note-footer")).toContainText("Saved");
+  await body.press("Control+Enter");
+  await expect(body).toHaveCount(0);
+  await area.press("Control+d");
+  await expect(area).toHaveAttribute("data-visible", "2");
+  await area.press("Enter");
+  await expect(body.locator("h2 a")).toHaveText("海 🌊");
+  await body.press("Control+a");
+  await body.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/html",
+      '<p><mark>local</mark><img src="https://example.test/x" onerror="alert(1)"><a href="javascript:x"> text</a><script>bad()</script></p>',
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(body.locator("mark")).toHaveText("local");
+  await expect(body.locator("img,a,script")).toHaveCount(0);
+  await button(page, "Overview").click();
+  await expect(body).toHaveCount(0);
+  await button(page, "Planning").click();
+  await expect(area).toHaveAttribute("data-visible", "2");
+  await area.press("Control+z");
+  await expect(area).toHaveAttribute("data-selected", "1");
+  await area.press("Enter");
+  await expect(body.locator("a")).toHaveText("海 🌊");
+  await body.press("Escape");
+  await area.press("Control+y");
+  await area.press("Enter");
+  await expect(body.locator("mark")).toHaveText("local");
+});
+
+test("one editor stays anchored and unsaved changes require confirmation", async ({
+  page,
+}) => {
+  const area = await start(page);
+  await area.dblclick({ position: { x: 120, y: 140 } });
+  const body = page.getByLabel("Card text");
+  await expect(body).toHaveCount(1);
+  await page.setViewportSize({ width: 880, height: 600 });
+  const rect = (await page.getByRole("dialog").boundingBox())!;
+  expect(rect.x + rect.width).toBeLessThan(880);
+  await body.fill("Keep draft");
+  await body.press("Escape");
+  await expect(button(page, "Keep editing")).toBeVisible();
+  await button(page, "Keep editing").click();
+  await expect(body).toHaveText("Keep draft");
+  await body.press("Escape");
+  await button(page, "Discard").click();
+  await expect(body).toHaveCount(0);
   await expect(button(page, "Undo")).toBeDisabled();
 });

@@ -1,5 +1,6 @@
 import type {
   Edit,
+  DocumentJSON,
   Stack,
   Camera,
   Page as Viewport,
@@ -92,6 +93,7 @@ export type StorageCode =
   | "worker"
   | "denied";
 export type Operations = {
+  note: [{ target: BoardRef; item: string; revision: number }, DocumentJSON];
   edit: [
     {
       target: BoardRef;

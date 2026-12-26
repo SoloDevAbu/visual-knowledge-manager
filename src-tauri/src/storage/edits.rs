@@ -18,6 +18,10 @@ const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct Card {
     pub title: String,
     pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rich: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<serde_json::Value>,
     pub revision: i64,
 }
 #[derive(Debug, Deserialize, Serialize)]
@@ -52,6 +56,7 @@ pub struct Gesture {
 }
 pub(super) struct Pending {
     received: Instant,
+    body_bytes: usize,
     target: BoardRef,
     gesture: Gesture,
 }
@@ -90,6 +95,8 @@ impl Edit {
         if let Some(c) = &self.card {
             ensure(
                 self.style > 0
+                    && c.rich == c.document.is_some()
+                    && (!c.rich || self.style == 2)
                     && valid_revision(c.revision)
                     && (self.revision == 0) == (c.revision == 0)
                     && title_ok(&c.title)
@@ -134,6 +141,17 @@ impl Edit {
                 {
                     return Err(Error::Conflict);
                 }
+            }
+            if let Some(doc) = &c.document {
+                let (json, text) = super::notes::encode(doc, &c.text)?;
+                db.prepare_cached("INSERT INTO note_documents(item,format_version,document,plain_text)
+                VALUES(?1,2,?2,?3) ON CONFLICT(item) DO UPDATE SET document=excluded.document,plain_text=excluded.plain_text")?.execute(params![item,json,text])?;
+            } else if c.revision > 0
+                && db
+                    .prepare_cached("SELECT 1 FROM note_documents WHERE item=?1")?
+                    .exists([item])?
+            {
+                return Err(Error::Conflict);
             }
         } else if let Some(expected) = self.item_revision {
             if !db
@@ -208,8 +226,13 @@ impl Store {
                 && chunk.offset <= chunk.total
                 && chunk.offset + chunk.edits.len() <= chunk.total,
         )?;
+        let mut body_bytes = 0;
         for e in &chunk.edits {
             e.validate()?;
+            if let Some(doc) = e.card.as_ref().and_then(|c| c.document.as_ref()) {
+                body_bytes += doc.to_string().len();
+                ensure(body_bytes <= 200 * 1024)?;
+            }
         }
         let mut gesture = chunk;
         if gesture.offset > 0 {
@@ -224,6 +247,8 @@ impl Store {
             {
                 return Err(Error::Conflict);
             }
+            body_bytes += pending.body_bytes;
+            ensure(body_bytes <= 200 * 1024)?;
             let mut previous = pending.gesture;
             previous.edits.append(&mut gesture.edits);
             gesture = previous;
@@ -233,6 +258,7 @@ impl Store {
                 target,
                 gesture,
                 received: Instant::now(),
+                body_bytes,
             });
             return Ok(());
         }
@@ -319,6 +345,7 @@ fn expired_staging_drops_without_another_edit() {
     let mut db = Store::open(dir.path()).unwrap();
     assert_eq!(db.pending_timeout(), None);
     db.1 = Some(Pending {
+        body_bytes: 0,
         received: Instant::now(),
         target: BoardRef {
             workspace: "a".repeat(32),

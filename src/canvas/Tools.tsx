@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { lazy, Suspense, useRef, useEffect, useState } from "react";
 import {
   MousePointer2,
   StickyNote,
@@ -17,7 +17,21 @@ import { palette } from "./renderer";
 import { colors } from "./overlay";
 import "./editing.css";
 
-export type Draft = { style: number; at: Point; shape?: Shape };
+import type { View } from "./overlay";
+import type { Data } from "./commands";
+const RichNote = lazy(() => import("../editor/RichNote"));
+export type Draft = {
+  style: number;
+  at: Point;
+  shape?: Shape;
+  data: Data;
+  view: () => View;
+  position?: () => void;
+  track: (fn?: () => void) => void;
+  loaded: (p: Shape) => void;
+  close: () => void;
+  save: (card: Card, independent?: boolean) => Promise<void>;
+};
 type Props = {
   count: number;
   grouped: boolean;
@@ -41,7 +55,7 @@ function Form({
 }: Required<Pick<Props, "draft" | "run" | "busy" | "notice">>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
-  const note = draft.style === 2;
+
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -59,9 +73,7 @@ function Form({
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
-          const title =
-            String(form.get("title") ?? "").trim() ||
-            (note ? "Untitled" : "Text");
+          const title = draft.shape?.card?.title ?? "Text";
           const text = String(form.get("text"));
           const size = (s: string) => new TextEncoder().encode(s).length;
           if (size(title) > 256 || size(text) > 1500) {
@@ -77,22 +89,11 @@ function Form({
           });
         }}
       >
-        <h2>
-          {draft.shape ? "Edit" : "New"} {note ? "note" : "text card"}
-        </h2>
-        {note && (
-          <input
-            aria-label="Title"
-            autoFocus
-            placeholder="Untitled"
-            name="title"
-            defaultValue={draft.shape?.card?.title}
-          />
-        )}
+        <h2>{draft.shape ? "Edit" : "New"} text card</h2>
         <textarea
           aria-label="Card text"
           name="text"
-          autoFocus={!note}
+          autoFocus
           placeholder="Write something…"
           rows={6}
           defaultValue={draft.shape?.card?.text}
@@ -188,6 +189,12 @@ export function Tools(props: Props) {
     grouped,
     editable,
   } = props;
+  if (draft?.style === 2)
+    return (
+      <Suspense fallback={<span className="canvas-note">Opening note…</span>}>
+        <RichNote draft={draft} close={draft.close} />
+      </Suspense>
+    );
   const keys: (keyof typeof actions)[] = count
     ? [
         "copy",

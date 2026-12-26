@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State, WebviewWindow};
 use visual_knowledge_manager::{
     error::{Error, Result},
@@ -34,8 +35,28 @@ async fn storage(
         .await
 }
 
+// A normal window close or macOS Quit must wait for the active note's
+// final acknowledged transaction. No extra IPC event/window permissions.
+#[tauri::command]
+fn editing(
+    window: WebviewWindow,
+    active: bool,
+    quit: bool,
+    guard: State<'_, AtomicBool>,
+) -> Result<()> {
+    if window.label() != "main" || (active && quit) {
+        return Err(Error::Denied);
+    }
+    guard.store(active, Ordering::Release);
+    if quit {
+        window.app_handle().exit(0);
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
+        .manage(AtomicBool::new(false))
         .setup(|app| {
             let workers = app
                 .path()
@@ -45,10 +66,24 @@ fn main() {
             app.manage(workers);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![initialize, storage])
+        .invoke_handler(tauri::generate_handler![initialize, storage, editing])
         .build(tauri::generate_context!())
         .expect("Desktop runtime failed")
         .run(|app, event| {
+            if app.state::<AtomicBool>().load(Ordering::Acquire) {
+                match &event {
+                    tauri::RunEvent::WindowEvent {
+                        event: tauri::WindowEvent::CloseRequested { api, .. },
+                        ..
+                    } => api.prevent_close(),
+                    tauri::RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
+                    _ => return,
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("window.dispatchEvent(new Event('vkm-close'))");
+                }
+                return;
+            }
             if let tauri::RunEvent::Exit = event {
                 if let Ok(workers) = app.state::<Managed>().inner() {
                     workers.shutdown()

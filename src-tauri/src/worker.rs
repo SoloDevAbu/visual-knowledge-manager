@@ -38,6 +38,11 @@ type Log = Arc<Mutex<VecDeque<Error>>>;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Note {
+        target: BoardRef,
+        item: String,
+        revision: i64,
+    },
     Edit {
         target: BoardRef,
         gesture: Gesture,
@@ -275,6 +280,11 @@ impl Workers {
                 | Request::Apply { .. }
         );
         let job: Job = match request {
+            Request::Note {
+                target,
+                item,
+                revision,
+            } => Box::new(move |db| response(db.note(&target, &item, revision)?)),
             Request::Edit { target, gesture } => Box::new(move |db| {
                 db.edit(target, gesture)?;
                 Ok(Value::Null)

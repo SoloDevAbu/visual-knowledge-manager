@@ -5,12 +5,15 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
-let canvasGzip = 0,
+let richGzip = 0,
+  canvasGzip = 0,
   editingGzip = 0;
 const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^RichNote-[\w-]+\.(js|css)$/.test(f.name))
+      richGzip += gzipSync(data).length;
     if (/^editing-[\w-]+\.(js|css)$/.test(f.name))
       editingGzip += gzipSync(data).length;
     if (/^(start|renderer)-[\w-]+\.js$/.test(f.name))
@@ -19,7 +22,9 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   });
 const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
-const shellGzip = gzip - canvasGzip - editingGzip;
+const shellGzip = gzip - canvasGzip - editingGzip - richGzip;
+if (!richGzip || richGzip > 96 * 1024)
+  throw Error("Rich editor exceeds 96 KiB gzip: " + richGzip);
 if (!canvasGzip || canvasGzip > 8 * 1024)
   throw Error("Expected lazy canvas within 8 KiB gzip: " + canvasGzip);
 if (!editingGzip || editingGzip > 12 * 1024)
@@ -47,7 +52,9 @@ try {
       await page.evaluate(() =>
         performance
           .getEntriesByType("resource")
-          .some((e) => /assets\/(start|renderer|editing)-/.test(e.name)),
+          .some((e) =>
+            /assets\/(start|renderer|editing|RichNote)-/.test(e.name),
+          ),
       )
     )
       throw Error("Canvas loaded on startup");
@@ -80,6 +87,7 @@ try {
         shellGzip,
         canvasGzip,
         editingGzip,
+        richGzip,
         chromium: browser.version(),
         ...timing,
       }) + "\n",

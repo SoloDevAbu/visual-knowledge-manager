@@ -153,6 +153,7 @@ export function copy(workspace: string, selected: Shape[]) {
           (!p.card ||
             ![1, 2].includes(p.style ?? 0) ||
             !p.card.title.trim() ||
+            (p.card.rich && !p.card.document) ||
             encoder.encode(p.card.text).length > 1500)),
     )
   )
