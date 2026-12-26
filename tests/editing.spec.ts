@@ -324,3 +324,110 @@ test("one editor stays anchored and unsaved changes require confirmation", async
   await expect(body).toHaveCount(0);
   await expect(button(page, "Undo")).toBeDisabled();
 });
+
+test("list and quote controls, link editing and editor cleanup across autosaves", async ({
+  page,
+}) => {
+  const area = await start(page);
+  await button(page, "Note card").click();
+  const body = page.getByLabel("Card text");
+  await body.fill("First");
+  await button(page, "Bulleted list").click();
+  await expect(body.locator("ul li")).toHaveText("First");
+  await body.press("End");
+  await body.press("Enter");
+  await page.keyboard.insertText("Second");
+  await button(page, "Numbered list").click();
+  await expect(body.locator("ol li")).toHaveCount(2);
+  await button(page, "Numbered list").click();
+  await button(page, "Blockquote").click();
+  await expect(body.locator("blockquote")).toHaveText("Second");
+  await body.press("Home");
+  await body.press("Shift+End");
+  for (const name of ["Highlight", "Inline code", "Strikethrough"])
+    await button(page, name).click();
+  await expect(body.locator("s code mark")).toHaveText("Second");
+  await button(page, "Clear formatting").click();
+  await expect(body.locator("mark,code,s")).toHaveCount(0);
+  await button(page, "Link").click();
+  const url = page.getByLabel("Link URL");
+  await url.fill("https://example.test/1");
+  await button(page, "Apply link").click();
+  await body.locator("a").click();
+  await expect(url).toHaveValue("https://example.test/1");
+  await url.fill("https://example.test/2");
+  await url.press("Enter");
+  await expect(body.locator("a")).toHaveAttribute(
+    "href",
+    "https://example.test/2",
+  );
+  await expect(page.locator(".note-footer")).toContainText("Saved");
+  await page.getByLabel("Title", { exact: true }).fill("Session");
+  await expect(page.locator(".note-footer")).toContainText("Saved");
+  await body.press("Control+Enter");
+  await expect(body).toHaveCount(0);
+  await area.press("Control+z");
+  await expect(area).toHaveAttribute("data-visible", "0");
+  await area.press("Control+y");
+  await area.press("Enter");
+  await expect(body.locator("ol li")).toHaveText("First");
+  await expect(body.locator("blockquote a")).toHaveAttribute(
+    "href",
+    "https://example.test/2",
+  );
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    "Session",
+  );
+});
+
+test("native close protocol waits for an acknowledged write", async ({
+  page,
+}) => {
+  const { canvasFixture } = await import("./canvasFixture");
+  await page.addInitScript(canvasFixture, {
+    count: 100,
+    pitch: 150,
+    editing: true,
+  });
+  await page.addInitScript(() => {
+    window.addEventListener("DOMContentLoaded", () => {
+      type Bridge = {
+        invoke: (
+          cmd: string,
+          args: { request: string; active: boolean; quit: boolean },
+        ) => Promise<unknown>;
+      };
+      const w = window as unknown as {
+        __TAURI_INTERNALS__: Bridge;
+        release: () => void;
+        quit?: boolean;
+      };
+      const bridge = w.__TAURI_INTERNALS__,
+        invoke = bridge.invoke;
+      bridge.invoke = async (cmd, args) => {
+        if (cmd === "editing" && !args.active) w.quit = args.quit;
+        if (cmd === "storage" && JSON.parse(args.request).op === "edit")
+          await new Promise<void>((resolve) => {
+            w.release = resolve;
+          });
+        return invoke(cmd, args);
+      };
+    });
+  });
+  await page.goto("/");
+  const area = page.locator(".surface");
+  await expect(area).toHaveAttribute("data-visible", /^[1-9]/);
+  const r = (await area.boundingBox())!;
+  await page.mouse.dblclick(r.x + r.width / 2 + 30, r.y + r.height / 2 + 30);
+  const body = page.getByLabel("Card text");
+  await body.fill("last input");
+  await page.evaluate(() => window.dispatchEvent(new Event("vkm-close")));
+  await expect(page.locator(".note-footer")).toContainText("Saving");
+  expect(
+    await page.evaluate(() => Reflect.get(window, "quit")),
+  ).toBeUndefined();
+  await page.waitForFunction(() => !!Reflect.get(window, "release"));
+  await page.evaluate(() => Reflect.get(window, "release")());
+  await expect(body).toHaveCount(0);
+  expect(await page.evaluate(() => Reflect.get(window, "quit"))).toBe(true);
+});

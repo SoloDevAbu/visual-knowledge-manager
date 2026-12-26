@@ -1,6 +1,6 @@
 # Visual Knowledge Manager
 
-Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Arrange plain text and note cards on an infinite canvas with a saved view for each board. No account or network connection is required at runtime.
+Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Arrange plain text cards and rich notes on an infinite canvas with a saved view for each board. No account or network connection is required at runtime.
 
 With [platform prerequisites](docs/development.md) installed, run `npm ci` and `npm run desktop`. For the browser shell alone, use `npm run dev`. Browser preview starts empty and discards changes on reload.
 
@@ -9,6 +9,12 @@ Create a workspace, then use **New board** or **New project**. Drag a board to a
 Use Ctrl on Windows or Cmd on macOS with N for a board, Shift+N for a folder, and B for the sidebar. Use arrows, Enter, F2, Shift+F10 and Escape to navigate, open, rename, manage and cancel. Commit inline renames with Enter.
 
 On a board, pan with Space + drag or the middle mouse button. Zoom around the pointer with the wheel or pinch. Use two-finger scrolling to pan. Focus the canvas for arrows (Shift moves farther, selection nudges a card), +/−, 0 to reset, F to fit and G to toggle dots. Trackpad detection is approximate because webviews expose wheel deltas without a device type.
+
+### Rich notes
+
+Double-click an empty spot or choose **Note card**. Tab from the title into the body. Double-click an existing note or select it and press Enter. Use Ctrl/Cmd with B, I, U, E, K or Shift+X for bold, italic, underline, inline code, links or strike. The toolbar adds headings, lists, quotes, alignment, color and highlights. Links are editable without contacting their destinations.
+
+Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pending changes. For edits already saved, close and use board Undo to reverse the session. A failed save keeps the editor open. Retry, save an independent copy or copy the text out before quitting. [Light theme](docs/screenshots/notes-light.png) · [Dark theme](docs/screenshots/notes-dark.png)
 
 ### Editing a board
 

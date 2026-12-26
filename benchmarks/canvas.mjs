@@ -1,4 +1,4 @@
-/* global document,requestAnimationFrame,WheelEvent */
+/* global performance,document,requestAnimationFrame,WheelEvent */
 import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
@@ -17,15 +17,20 @@ try {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   try {
-    for (const [count, pitch, software] of [
+    for (const [count, pitch, software, rich = false] of [
       [1000, 84, false],
       [10000, 32, false],
       [100000, 84, false],
       [100000, 12, false],
       [100000, 12, true],
+      [1000, 180, false, true],
+      [10000, 180, false, true],
+      [100000, 180, false, true],
+      [100000, 180, true, true],
     ]) {
       const tracing = process.argv.includes("--trace");
-      if (tracing && pitch !== 12) continue;
+      if ((tracing || process.argv.includes("--dense")) && pitch !== 12)
+        continue;
       const page = await browser.newPage({
         viewport: { width: 1100, height: 720 },
       });
@@ -33,6 +38,9 @@ try {
         count,
         pitch,
         software,
+        rich,
+        editing: rich,
+        zoom: rich ? 0.55 : 1,
         offset: 1e11,
       });
       const cdp = await page.context().newCDPSession(page);
@@ -57,6 +65,15 @@ try {
         await page.close();
         continue;
       }
+      if (
+        rich &&
+        (await page.evaluate(() =>
+          performance
+            .getEntriesByType("resource")
+            .some((e) => e.name.includes("RichNote-")),
+        ))
+      )
+        throw Error("Editor loaded for inactive previews");
       const initial = await heap();
       const result = await page.evaluate(async () => {
         const el = document.querySelector(".surface");
@@ -132,6 +149,7 @@ try {
           chromium: browser.version(),
           count,
           pitch,
+          rich,
           ...result,
           initial,
           reopened,

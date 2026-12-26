@@ -715,3 +715,35 @@ fn rejects_unsafe_or_unbounded_documents_atomically() {
     );
     assert_eq!(db.extent(&target(2)).unwrap(), None);
 }
+
+#[test]
+#[ignore = "manual structured note storage benchmark"]
+fn note_latency() {
+    for length in [1024, 16384, 120 * 1024] {
+        let (_dir, mut db) = setup();
+        let mut reads = vec![];
+        let mut writes = vec![];
+        let key = id(1000010);
+        for revision in 0..55 {
+            let text = if revision % 2 == 0 { "a" } else { "b" }.repeat(length);
+            let change = rich(10, revision, &text);
+            let now = Instant::now();
+            db.edit(target(2), edits(0, 1, vec![change])).unwrap();
+            let elapsed = now.elapsed().as_micros();
+            let now = Instant::now();
+            let doc = db.note(&target(2), &key, revision + 1).unwrap();
+            let read = now.elapsed().as_micros();
+            assert_eq!(doc["content"][0]["content"][0]["text"], text);
+            if revision >= 5 {
+                writes.push(elapsed);
+                reads.push(read);
+            }
+        }
+        reads.sort_unstable();
+        writes.sort_unstable();
+        println!(
+            "{length} text bytes, p50/p95 us write {}/{} read {}/{}",
+            writes[24], writes[47], reads[24], reads[47]
+        );
+    }
+}
