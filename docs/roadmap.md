@@ -15,3 +15,5 @@ Each phase retains offline functionality, expands regression tests and benchmark
 Phase 3 starts from the dedicated board view, loading placements by viewport and keeping the renderer separate from library navigation. Phase 4 adds element creation and manipulation, selection, snapping, grouping, clipboard operations and undo/redo.
 
 For the Phase 4.1 audit, profile frame presentation and graphics memory on WebView2 and Apple Silicon WKWebView. Check the small-scene promotion threshold, long edit sessions, shared item conflicts, very dense groups, cap feedback and keyboard/IME accessibility before expanding card content.
+
+Phase 5 adds structured notes, local formatting, autosave and session history. Phase 6 can extend the schema and paste rules for Markdown, tables, checklists and code blocks after validating migration, native input and document limits. Keep previews lightweight.

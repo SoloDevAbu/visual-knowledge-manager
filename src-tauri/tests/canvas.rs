@@ -285,6 +285,8 @@ fn card_edit(n: usize, revision: i64) -> Edit {
         restore: None,
         item_revision: None,
         card: (revision == 0).then(|| Card {
+            rich: false,
+            document: None,
             title: "Plan".into(),
             text: "Keep me".into(),
             revision: 0,
@@ -335,6 +337,8 @@ fn atomic_gestures_conflicts_shared_items_and_reopen() {
     );
     let mut edit = card_edit(10, 1);
     edit.card = Some(Card {
+        rich: false,
+        document: None,
         title: "Changed".into(),
         text: "New".into(),
         revision: 1,
@@ -375,6 +379,8 @@ fn atomic_gestures_conflicts_shared_items_and_reopen() {
     assert!(db.edit(wrong, edits(0, 1, vec![card_edit(10, 3)])).is_err());
     let mut edit = card_edit(10, 3);
     edit.card = Some(Card {
+        rich: false,
+        document: None,
         title: "Test".into(),
         text: "Lost?".into(),
         revision: 2,
@@ -591,4 +597,153 @@ fn group_cost() {
         db.viewport(&target(2), &window(0., 0., 10.)).unwrap()[0].revision,
         61
     );
+}
+
+fn rich(n: usize, revision: i64, text: &str) -> Edit {
+    let mut edit = card_edit(n, revision);
+    edit.card = Some(Card {
+        title: "日本語".into(),
+        text: text.chars().take(320).collect(),
+        revision,
+        rich: true,
+        document: Some(serde_json::json!({
+          "type":"doc","content":[{"type":"paragraph","attrs":{"align":"center"},
+              "content":[{"type":"text","text":text,"marks":[{"type":"strong"},{"type":"color","attrs":{"tone":"jade"}}]}]}]
+        })),
+    });
+    edit.stationary = revision > 0;
+    edit
+}
+#[test]
+fn legacy_note_upgrade_shared_projection_and_restart() {
+    let (dir, mut db) = setup();
+    let item = id(1000010);
+    db.edit(target(2), edits(0, 1, vec![card_edit(10, 0)]))
+        .unwrap();
+    drop(db);
+    Connection::open(dir.path().join(FILE))
+        .unwrap()
+        .execute_batch("DROP TABLE note_documents; PRAGMA user_version=5;")
+        .unwrap();
+    let mut db = Store::open(dir.path()).unwrap();
+    assert!(std::fs::read_dir(dir.path()).unwrap().any(|p| p
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .ends_with("v5.backup.sqlite3")));
+    let q = window(0., 0., 100.);
+    let legacy = db
+        .viewport(&target(2), &q)
+        .unwrap()
+        .pop()
+        .unwrap()
+        .card
+        .unwrap();
+    assert_eq!(legacy.text, "Keep me");
+    assert!(!legacy.rich);
+    db.organize(&Mutation {
+        workspace: id(1),
+        kind: NodeKind::Board,
+        id: id(2),
+        expected: 1,
+        action: Action::Duplicate {
+            copy: id(8),
+            title: "Also here".into(),
+        },
+    })
+    .unwrap();
+    let body = "🪴".repeat(40000);
+    let change = rich(10, 1, &body);
+    let doc = change.card.as_ref().unwrap().document.clone().unwrap();
+    db.edit(target(2), edits(0, 1, vec![change])).unwrap();
+    drop(db);
+    let mut db = Store::open(dir.path()).unwrap();
+    for t in [target(2), target(8)] {
+        let row = db.viewport(&t, &q).unwrap().pop().unwrap();
+        let card = row.card.unwrap();
+        assert_eq!(card.text, "🪴".repeat(320));
+        assert!(card.document.is_none() && card.rich);
+        assert_eq!(db.note(&t, &item, 2).unwrap(), doc);
+        assert_eq!(db.note(&t, &item, 1), Err(Error::Conflict));
+        if t.board == id(8) {
+            let mut stale = rich(10, 1, "stale");
+            stale.id = row.id;
+            assert_eq!(db.edit(t, edits(0, 1, vec![stale])), Err(Error::Conflict));
+        }
+    }
+    assert!(db.note(&target(77), &item, 2).is_err());
+    let sql = Connection::open(dir.path().join(FILE)).unwrap();
+    assert_eq!(
+        sql.query_row("SELECT plain_text FROM note_documents", [], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        body
+    );
+}
+#[test]
+fn rejects_unsafe_or_unbounded_documents_atomically() {
+    let (_dir, mut db) = setup();
+    for url in [
+        "javascript:alert(1)",
+        "file:///private",
+        "https://me:pwd@host",
+        "data:text/html,x",
+    ] {
+        let mut e = rich(11, 0, "unsafe");
+        e.card.as_mut().unwrap().document.as_mut().unwrap()["content"][0]["content"][0]["marks"] =
+            serde_json::json!([{"type":"link","attrs":{"href":url}}]);
+        assert_eq!(
+            db.edit(target(2), edits(0, 2, vec![rich(10, 0, "safe"), e])),
+            Err(Error::Invalid)
+        );
+        assert!(db.get(Kind::Item, &id(1000010)).is_err());
+    }
+    let mut mismatch = rich(11, 0, "real");
+    mismatch.card.as_mut().unwrap().text = "spoof".into();
+    for e in [mismatch, rich(11, 0, &"🪴".repeat(41000))] {
+        assert_eq!(
+            db.edit(target(2), edits(0, 1, vec![e])),
+            Err(Error::Invalid)
+        );
+    }
+    let large = "x".repeat(110000);
+    db.edit(target(2), edits(0, 2, vec![rich(10, 0, &large)]))
+        .unwrap();
+    assert_eq!(
+        db.edit(target(2), edits(1, 2, vec![rich(11, 0, &large)])),
+        Err(Error::Invalid)
+    );
+    assert_eq!(db.extent(&target(2)).unwrap(), None);
+}
+
+#[test]
+#[ignore = "manual structured note storage benchmark"]
+fn note_latency() {
+    for length in [1024, 16384, 120 * 1024] {
+        let (_dir, mut db) = setup();
+        let mut reads = vec![];
+        let mut writes = vec![];
+        let key = id(1000010);
+        for revision in 0..55 {
+            let text = if revision % 2 == 0 { "a" } else { "b" }.repeat(length);
+            let change = rich(10, revision, &text);
+            let now = Instant::now();
+            db.edit(target(2), edits(0, 1, vec![change])).unwrap();
+            let elapsed = now.elapsed().as_micros();
+            let now = Instant::now();
+            let doc = db.note(&target(2), &key, revision + 1).unwrap();
+            let read = now.elapsed().as_micros();
+            assert_eq!(doc["content"][0]["content"][0]["text"], text);
+            if revision >= 5 {
+                writes.push(elapsed);
+                reads.push(read);
+            }
+        }
+        reads.sort_unstable();
+        writes.sort_unstable();
+        println!(
+            "{length} text bytes, p50/p95 us write {}/{} read {}/{}",
+            writes[24], writes[47], reads[24], reads[47]
+        );
+    }
 }

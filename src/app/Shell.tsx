@@ -1,3 +1,4 @@
+import { defer } from "./leave";
 import { Board } from "./Board";
 import {
   useEffect,
@@ -110,10 +111,12 @@ export function Shell() {
   const settings = route === "settings";
   const ready = status === "Browser preview" || status.startsWith("Local");
   function show(p?: Panel) {
+    if (p && defer(() => show(p))) return;
     fail("");
     open(p);
   }
   function go(r: Route) {
+    if (defer(() => go(r))) return;
     navigation.current++;
     show();
     if (typeof r === "string") {
@@ -164,6 +167,7 @@ export function Shell() {
     return () => window.removeEventListener("keydown", key);
   });
   const change: Controller["change"] = async (n, action) => {
+    if (defer(() => void change(n, action))) return;
     const origin = navigation.current;
     try {
       await mutate({ ...refOf(n), expected: n.revision, action });

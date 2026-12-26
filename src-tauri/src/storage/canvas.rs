@@ -66,7 +66,8 @@ pub struct Shape {
 }
 pub(super) const PROJECTION:&str="p.id,p.item,p.x,p.y,p.width,p.height,p.z,p.revision,p.style,p.color,p.cluster,
  CASE WHEN p.style>0 THEN i.title END,CASE WHEN p.style>0 THEN substr(i.content,1,1500) END,i.revision,
- CASE WHEN p.style>0 THEN length(CAST(i.content AS BLOB)) END";
+ CASE WHEN p.style>0 THEN length(CAST(i.content AS BLOB)) END,
+ CASE WHEN p.style=2 THEN EXISTS(SELECT 1 FROM note_documents d WHERE d.item=p.item) ELSE 0 END";
 pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
     Ok(Shape {
         id: r.get(0)?,
@@ -84,6 +85,8 @@ pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
             Some(super::edits::Card {
                 title: r.get(11)?,
                 text: r.get(12)?,
+                rich: r.get(15)?,
+                document: None,
                 revision: r.get(13)?,
             })
         } else {

@@ -276,7 +276,17 @@ export function attach({
     surface.dataset.commit = String(performance.now() - t);
     surface.dataset.edits = String(Number(surface.dataset.edits ?? 0) + 1);
     const { ids: changed, next, selection } = result;
+    if (result.content && next[0]) view.scene.refreshCard(next[0]);
     view.patch(changed, next);
+    if (typeof command === "object" && command.session) {
+      const row = next[0]!;
+      select(
+        row.cluster
+          ? selected.map((p) => (p.id === row.id ? row : p))
+          : next.slice(),
+      );
+      return next[0];
+    }
     const keep = selection && new Set(selection);
     const refreshed = keep ? next.filter((p) => keep.has(p.id)) : next.slice();
     if (refreshed.length === 1 && refreshed[0]?.cluster) {
@@ -286,7 +296,7 @@ export function attach({
     } else select(refreshed);
     draft = undefined;
   }
-  async function execute(task: () => Promise<void>) {
+  async function execute(task: () => Promise<unknown>) {
     if (busy || !alive()) return;
     busy = true;
     notice = "";
@@ -300,8 +310,59 @@ export function attach({
       update();
     }
   }
+  function open(at: Point, style: number, shape?: Shape) {
+    let session = Symbol();
+    const d: Draft = {
+      at,
+      style,
+      shape,
+      view: state,
+      data,
+      close: cancel,
+      track: (fn) => {
+        d.position = fn;
+      },
+      loaded: (p) => {
+        d.shape = p;
+      },
+      async save(card, independent = false) {
+        if (!alive() || draft !== d) throw "cancelled";
+        const prev = independent ? undefined : d.shape;
+        const token = independent ? Symbol() : session;
+        const row = prev
+          ? { ...prev, card: { ...card, revision: prev.card!.revision } }
+          : {
+              id: newId(),
+              item: newId(),
+              revision: 0,
+              x: at.x - 120,
+              y: at.y - 78,
+              width: 240,
+              height: 156,
+              z: await edge(data, 1),
+              style,
+              color: 4,
+              card: { ...card, revision: 0 },
+            };
+        const saved = await apply({
+          before: prev ? [prev] : [],
+          after: [row],
+          content: !!prev,
+          session: token,
+        });
+        if (!saved) throw "cancelled";
+        session = token;
+        d.shape = {
+          ...saved,
+          card: { ...saved.card!, document: card.document },
+        };
+      },
+    };
+    draft = d;
+    update();
+  }
   function run(name: string, card?: Card) {
-    if (busy || gesture || panning()) return;
+    if (busy || gesture || (panning() && name !== "cancel")) return;
     const point = menu && at(screenPoint(menu));
     menu = undefined;
     notice = "";
@@ -321,12 +382,11 @@ export function attach({
     const first = selected[0];
     if (name === "text" || name === "note" || name === "edit") {
       if (name === "edit" && (!first?.card || selected.length !== 1)) return;
-      draft = {
-        style: name === "edit" ? first!.style! : name === "note" ? 2 : 1,
-        at: center,
-        shape: name === "edit" ? first : undefined,
-      };
-      update();
+      open(
+        center,
+        name === "edit" ? first!.style! : name === "note" ? 2 : 1,
+        name === "edit" ? first : undefined,
+      );
       return;
     }
     const ticket = ++serial;
@@ -386,7 +446,9 @@ export function attach({
       }
       if (name === "paste" || name === "duplicate") {
         const clip =
-          name === "paste" ? currentClip(workspace) : copy(workspace, selected);
+          name === "paste"
+            ? currentClip(workspace)
+            : copy(workspace, await data.hydrate(selected));
         const z = await edge(data, clip.rows.length);
         if (live())
           await apply({
@@ -398,7 +460,11 @@ export function attach({
       }
       if (!first) return;
       const before = selected;
-      if (name === "copy" || name === "cut") remember(copy(workspace, before));
+      if (name === "copy" || name === "cut") {
+        const clip = copy(workspace, await data.hydrate(before));
+        if (!live()) return;
+        remember(clip);
+      }
       if (name === "copy") return;
       if (name === "delete" || name === "cut") {
         await apply({ before, after: [] });
@@ -442,6 +508,7 @@ export function attach({
   surface.addEventListener(
     "pointerdown",
     (e) => {
+      if (draft && e.button === 1) return;
       if (gesture || busy || panning() || menu || draft) {
         e.stopImmediatePropagation();
         return;
@@ -581,12 +648,11 @@ export function attach({
   surface.addEventListener(
     "dblclick",
     (e) => {
-      if (busy || gesture) return;
+      if (busy || gesture || draft) return;
       const pos = screenPoint(e),
         p = hit(pos);
       if (space || (p && !p.card)) return;
-      draft = { at: at(pos), style: p?.style ?? 2, shape: p };
-      update();
+      if (!draft) open(at(pos), p?.style ?? 2, p);
     },
     options,
   );
@@ -594,7 +660,7 @@ export function attach({
     "contextmenu",
     (e) => {
       e.preventDefault();
-      if (busy || gesture) return;
+      if (busy || gesture || draft) return;
       const p = hit(screenPoint(e)),
         ticket = ++serial;
       void execute(async () => {
@@ -709,6 +775,7 @@ export function attach({
         : rows;
     },
     paint(rows: Shape[]) {
+      draft?.position?.();
       const v = state();
       if (lastTheme !== v.dark) {
         lastTheme = v.dark;

@@ -83,6 +83,10 @@ export class Scene {
         },
       );
   }
+  refreshCard(p: Shape) {
+    for (const row of Array.from(this.objects.values()))
+      if (row.item === p.item && row.card) this.add({ ...row, card: p.card });
+  }
   hit(x: number, y: number) {
     const point = { left: x, right: x, top: y, bottom: y };
     let highest: Shape | undefined;

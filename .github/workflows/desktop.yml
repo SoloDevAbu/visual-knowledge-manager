@@ -17,7 +17,7 @@ jobs:
           - os: windows-2025
             host: x86_64-pc-windows-msvc
             bundle: nsis
-          - os: macos-15
+          - os: macos-26
             host: aarch64-apple-darwin
             bundle: dmg
     runs-on: ${{ matrix.os }}

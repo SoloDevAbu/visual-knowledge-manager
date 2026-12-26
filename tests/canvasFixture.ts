@@ -6,6 +6,7 @@ export function canvasFixture({
   count,
   pitch,
   software = false,
+  rich = false,
   editing = false,
   grouped = false,
   zoom = 1,
@@ -14,6 +15,7 @@ export function canvasFixture({
   count: number;
   pitch: number;
   software?: boolean;
+  rich?: boolean;
   editing?: boolean;
   grouped?: boolean;
   zoom?: number;
@@ -59,11 +61,16 @@ export function canvasFixture({
   };
   const sample = {
     title: "Idea",
-    text: grouped
-      ? "A longer paragraph with words that wrap across multiple lines. ".repeat(
-          6,
-        )
-      : "Sample",
+    rich,
+    text: rich
+      ? "Read the tide charts before the coastal survey. "
+          .repeat(8)
+          .slice(0, 320)
+      : grouped
+        ? "A longer paragraph with words that wrap across multiple lines. ".repeat(
+            6,
+          )
+        : "Sample",
     revision: 1,
   };
   const changed = new Map<string, Shape>();
@@ -72,6 +79,7 @@ export function canvasFixture({
     chunks: 0,
     __TAURI_INTERNALS__: {
       async invoke(cmd: string, args: { request: string }) {
+        if (cmd === "editing") return null;
         if (cmd === "initialize")
           return {
             version: "fixture",

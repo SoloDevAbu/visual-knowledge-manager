@@ -5,6 +5,7 @@ export type Command = {
   before: Shape[];
   after: Shape[];
   content?: boolean;
+  session?: symbol;
   nudge?: boolean;
   selection?: string[];
 };
@@ -129,25 +130,45 @@ export class History {
       previous = this.past.at(-1);
     const merge =
       !branching &&
-      command.nudge &&
-      previous?.nudge &&
-      time - previous.time < 450 &&
-      before.length === previous.after.length &&
-      before.every((p, i) => p.id === previous.after[i]?.id);
+      previous &&
+      ((command.session && command.session === previous.session) ||
+        (command.nudge &&
+          previous?.nudge &&
+          time - previous.time < 450 &&
+          before.length === previous.after.length &&
+          before.every((p, i) => p.id === previous.after[i]?.id)));
 
     const entryBefore = merge ? previous.before : before;
+    const mergedContent = merge ? previous.content : content;
     const bytes = replay
       ? (command as Entry).bytes
-      : commandBytes({ ...command, before: entryBefore, after: next });
+      : commandBytes({
+          ...command,
+          content: mergedContent,
+          before: entryBefore,
+          after: next,
+        });
     if (bytes > limit)
       throw new Error(
         "Edit exceeds the 16 MiB history limit. Select fewer cards.",
       );
+    // Keep documents only in content history and the outgoing write.
+    // Neither the retained scene nor geometric commands need the body.
+    const projected = next.map((p) =>
+      p.card?.document ? { ...p, card: { ...p.card, document: undefined } } : p,
+    );
     this.busy = true;
     try {
-      await submit(edits, next);
+      await submit(edits, projected);
     } finally {
       this.busy = false;
+    }
+    if (content) {
+      // A referenced note may also be retained by another board. Its old
+      // commands cannot safely replay against the new shared item revision.
+      for (const [id, other] of histories)
+        if (other !== this && next.some((p) => other.items.has(p.item)))
+          histories.delete(id);
     }
     for (const p of next) {
       this.revisions.set(p.id, p.revision!);
@@ -165,6 +186,7 @@ export class History {
       }
       const entry = {
         ...command,
+        content: mergedContent,
         after: next,
         before: entryBefore,
         time,
@@ -192,7 +214,12 @@ export class History {
           if (!items.has(id)) this.items.delete(id);
       }
     }
-    return { ids: rows.map((p) => p.id), next, selection: command.selection };
+    return {
+      ids: rows.map((p) => p.id),
+      next: projected,
+      content,
+      selection: command.selection,
+    };
   }
 }
 const histories = new Map<string, History>();

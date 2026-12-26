@@ -232,3 +232,53 @@ No idle frame changes or mounted canvases after closing. Dense GL post-GC JS hea
 Production assets rose 107,600 → 108,600 gzip bytes. Shell 90,132, engine 6,958 and editing 11,510 remain within unchanged gates. No dependency changes.
 
 Linux WebKitGTK production binary, network namespace offline, 15 seconds idle per state. The shell measured 252.1 → 252.5 MiB summed RSS, 162.8 → 163.2 MiB PSS and 0.13 → 0.20% of one core. A new empty-board sample measured 273.6 / 182.6 MiB and 0.07% before restart. With one persisted card after restart, RSS measured 263.8 → 263.7 MiB and PSS 169.6 → 171.8 MiB. CPU rose from below tick resolution to 0.20%. RSS double-counts shared pages and remains over 200 MB. PSS apportions shared pages. The states span different process lifetimes and cannot isolate the cost of one card. Launch to nonempty DB measured 1,331 → 1,166 ms, excluding time to first paint. Binary size rose from 10,962,896 to 10,971,536 bytes. No Windows or macOS hardware inference.
+
+## Phase 5 rich notes
+
+Build once with `npm run build`. Run `npm run bench`, `node benchmarks/notes.mjs`, `node benchmarks/canvas.mjs` and `node benchmarks/editing.mjs` sequentially. For native storage run `cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture`. These stress samples are manual. Ordinary validation checks lazy loading, budgets and deterministic editor behavior.
+
+Gzip bytes per production asset, summed by category. The 96 KiB rich budget covers the editor, schema, sanitization, controls and CSS with about 11 KiB headroom. The existing 100 KiB combined shell and engine, 8 KiB engine and 12 KiB editing limits still apply. No editor network or initialization cost on startup or inactive board open.
+
+| Category       | Phase 4.1 | Phase 5 |
+| -------------- | --------: | ------: |
+| Shell          |    90,132 |  90,307 |
+| Canvas         |     6,958 |   7,258 |
+| Canvas editing |    11,510 |  12,042 |
+| Rich editor    |         — |  87,318 |
+| Total          |   108,600 | 196,925 |
+
+Linux x64, Chromium 156.0.8078.79, 1100 × 720, one long ASCII paragraph per sample. Milliseconds p50/p95. Typing captures 80 synthetic insertions including the observer microtask. Formatting toggles bold 20 times. Node times 100 serializations. Rust times 50 validated SQLite transactions and detail reads in release mode, excluding IPC. These processing times exclude physical input and display latency.
+
+| Text bytes |  Typing | Formatting |   Serialize | SQLite write | SQLite read |
+| ---------: | ------: | ---------: | ----------: | -----------: | ----------: |
+|      1,024 | 0.5/1.0 |    0.3/1.0 | 0.011/0.024 |  0.257/0.376 | 0.009/0.015 |
+|     16,384 | 0.6/1.4 |    0.3/0.5 | 0.022/0.041 |  0.439/1.247 | 0.038/0.055 |
+|    122,880 | 2.3/5.3 |    0.4/0.7 | 0.108/0.216 |  0.718/3.480 | 0.213/0.258 |
+
+Playwright observed the first lazy editor after 817 ms including double-click, load and locator wait. Saved appeared 780–831 ms after typing including debounce, preview acknowledgement and locator wait. Across 36 alternating reopens, open took 37.8/57.3 ms and close 11.4/24.5 ms. DOM editor count returned to zero each time. Post-GC JS heap at 0/12/24/36 cycles was 6.23/6.21/6.30/6.34 MB. This short test cannot rule out slow leaks. Browser preview uses volatile storage.
+
+### Inactive previews
+
+Software pan and zoom at 55% with 48–70 visible projections of 320 characters each, 120 intervals. Virtual storage serves intersecting rows only. No editor assets loaded. All samples became idle and released their canvases after ten reopens.
+
+|  Stored | Backend     |  Frame ms | JS including submission ms | Missed 60 Hz slots |
+| ------: | ----------- | --------: | -------------------------: | -----------------: |
+|   1,000 | SwiftShader |   50/66.7 |                    1.1/1.9 |                230 |
+|  10,000 | SwiftShader |   50/50.1 |                    1.1/1.6 |                195 |
+| 100,000 | SwiftShader | 49.9/50.1 |                    1.2/1.9 |                186 |
+| 100,000 | Forced 2D   | 66.6/66.7 |                    1.2/1.6 |                323 |
+
+The Linux offline WebKitGTK smoke measured 1,254 ms to a nonempty database (previously 1,166 ms, excludes paint). The shell measured 252.9 MiB summed RSS, 163.5 MiB PSS and 0.20% of a core. The empty board measured 274.0/182.9 MiB and 0.20%. With a saved bold note after restart, RSS rose 263.7 → 264.5 MiB, PSS 171.8 → 172.6 MiB and idle CPU fell 0.20 → 0.07% across 15 seconds. RSS double-counts shared pages and remains over target. PSS apportions them. These single samples cannot establish small differences or predict hardware performance on target platforms.
+
+### Paired regression check
+
+An initial shared-host pass overlapping other jobs measured 49.9/66.7 ms for dense WebGL and 133.4/233.3 ms for grouped WebGL drag. Rebuilt Phase 4.1 merge 201e6a5 against the same installed toolchain, then ran each pair sequentially without concurrent builds. Set AUDIT_DIST to the absolute baseline dist directory for the first run. Use `node benchmarks/canvas.mjs --dense` and `AUDIT_ONLY=1 node benchmarks/editing.mjs`. Same datasets as Phase 4.1.
+
+| Software frame ms p50/p95        | Phase 4.1 rerun |   Phase 5 |
+| -------------------------------- | --------------: | --------: |
+| Dense WebGL, 2,970–3,672 visible |         33.4/50 | 33.5/50.1 |
+| Dense forced 2D                  |       66.6/66.8 | 66.6/83.3 |
+| WebGL group of 1,000             |       66.6/66.7 | 50.1/66.8 |
+| Forced 2D group of 1,000         |       66.6/83.3 | 50.1/66.8 |
+
+Dense 2D p95 worsened even with similar submission time (0.7/1 → 0.7/0.9 ms). Group drag measured 18 text widths on each build. WebGL group input to callback measured 59/66.7 → 57.3/67.9 ms. Shared software rendering remains variable and misses 16.7 ms. Verify on physical WebView2 and WKWebView hardware before drawing speed conclusions.

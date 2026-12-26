@@ -4,6 +4,7 @@ import {
   type Camera,
   type Page,
   type Shape,
+  type DocumentJSON,
   type Edit,
   type Stack,
   intersects,
@@ -12,6 +13,7 @@ import { newId } from "./storage";
 import type { BoardRef } from "./contracts";
 
 // A rapid A -> B -> A switch must observe the last queued A acknowledgement.
+const documents = new Map<string, DocumentJSON>();
 const pending = new Map<string, Promise<void>>();
 const session = new Map<string, Camera>();
 let writing: Promise<void> = Promise.resolve();
@@ -51,7 +53,11 @@ export function boardData(target: BoardRef, native: boolean) {
     if (native) {
       const token = newId();
       // Even fully escaped card bodies fit below the request ceiling.
-      const step = edits.some((e) => e.card) ? 50 : 100;
+      const step = edits.some((e) => e.card?.document)
+        ? 1
+        : edits.some((e) => e.card)
+          ? 50
+          : 100;
       for (let offset = 0; offset < edits.length; offset += step) {
         await request("edit", {
           target,
@@ -77,6 +83,15 @@ export function boardData(target: BoardRef, native: boolean) {
       if (!preview.has(id) && preview.size >= 64) throw "busy";
       if (map.size + edits.filter((e) => !e.revision).length > 12000)
         throw "busy";
+      if (
+        documents.size +
+          edits.filter((e) => e.card?.document && !documents.has(e.item))
+            .length >
+        512
+      )
+        throw "busy";
+      for (const e of edits)
+        if (e.card?.document) documents.set(e.item, e.card.document);
       for (const e of edits) if (e.remove) map.delete(e.id);
       for (const p of next) map.set(p.id, p);
       preview.set(id, map);
@@ -92,6 +107,32 @@ export function boardData(target: BoardRef, native: boolean) {
   }
   return {
     target,
+    native,
+    async detail(p: Shape) {
+      const c = p.card;
+      if (!c?.rich || c.document) return p;
+      const document = native
+        ? await request("note", { target, item: p.item, revision: c.revision })
+        : documents.get(p.item);
+      if (!document) throw "missing";
+      return { ...p, card: { ...c, document } };
+    },
+    async hydrate(rows: Shape[]) {
+      const result = [];
+      let bytes = 0;
+      for (const p of rows) {
+        const row = await this.detail(p);
+        if (row.card?.document) {
+          bytes += new TextEncoder().encode(
+            JSON.stringify(row.card.document),
+          ).length;
+          if (bytes > 200 * 1024)
+            throw Error("Clipboard limit is 200 KiB. Select fewer cards.");
+        }
+        result.push(row);
+      }
+      return result;
+    },
     stack: (query: Stack) =>
       native
         ? request("stack", { target, query })

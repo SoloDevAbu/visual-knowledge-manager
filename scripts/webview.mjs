@@ -36,6 +36,8 @@ try {
   await page.getByRole("button", { name: "Note card" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Persistent note");
   await page.getByLabel("Card text").fill("Stored locally");
+  await page.getByLabel("Card text").press("Control+a");
+  await page.getByLabel("Card text").press("Control+b");
   await page.getByRole("button", { name: "Add card" }).click();
   const surface = page.locator(".surface");
   await expect(surface).toHaveAttribute("data-edits", "1");
@@ -53,7 +55,9 @@ try {
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   await surface.press("Control+a");
   await page.getByRole("button", { name: "Edit card" }).click();
-  await expect(page.getByLabel("Card text")).toHaveValue("Stored locally");
+  await expect(page.getByLabel("Card text").locator("strong")).toHaveText(
+    "Stored locally",
+  );
 } finally {
   await browser.close();
 }
