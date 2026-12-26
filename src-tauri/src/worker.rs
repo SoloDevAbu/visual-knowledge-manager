@@ -38,6 +38,11 @@ type Log = Arc<Mutex<VecDeque<Error>>>;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    References {
+        target: BoardRef,
+        query: String,
+        item: Option<String>,
+    },
     Note {
         target: BoardRef,
         item: String,
@@ -280,6 +285,11 @@ impl Workers {
                 | Request::Apply { .. }
         );
         let job: Job = match request {
+            Request::References {
+                target,
+                query,
+                item,
+            } => Box::new(move |db| response(db.references(&target, &query, item.as_deref())?)),
             Request::Note {
                 target,
                 item,

@@ -1,3 +1,7 @@
+import { Advanced, type Bridge } from "./Advanced";
+import { shortcuts } from "./actions";
+import { highlights } from "./highlight";
+import { validateTree } from "./blocks";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Bold,
@@ -72,12 +76,12 @@ function place(el: HTMLElement, d: Draft) {
     p ? { x: p.x + p.width / 2, y: p.y + p.height / 2 } : d.at,
   );
   const width = Math.min(
-    Math.max(520, (p?.width ?? 240) * c.zoom),
+    Math.max(590, (p?.width ?? 240) * c.zoom),
     720,
     size.width - 20,
   );
   const height = Math.min(
-    Math.max(346, (p?.height ?? 156) * c.zoom),
+    Math.max(486, (p?.height ?? 156) * c.zoom),
     560,
     size.height - 20,
   );
@@ -101,15 +105,19 @@ export default function RichNote({
     host = useRef<HTMLDivElement>(null),
     title = useRef<HTMLInputElement>(null);
   const view = useRef<EditorView | null>(null);
+  const bridge = useRef<Bridge | null>(null);
+  const [instance, setInstance] = useState<EditorView>();
   const paused = useRef(false);
   const actions = useRef<{
     finish: (explicit?: boolean) => Promise<boolean>;
+    changed: () => void;
     cancel: () => void;
     retry: (copy: boolean) => void;
     discard: () => void;
     resume: () => void;
     link: () => void;
   }>(null);
+  const [near, setNear] = useState(false);
   const [status, setStatus] = useState("Opening…"),
     [error, setError] = useState(""),
     [url, setUrl] = useState<string>(),
@@ -139,9 +147,10 @@ export default function RichNote({
     const saves = new Autosave(async (copy) => {
       if (!editor) throw "missing";
       const card = serialize(
-        editor.state.doc,
+        bridge.current?.read?.() ?? editor.state.doc,
         input.value,
         draft.shape?.card?.revision ?? 0,
+        (bytes) => setNear(bytes > 144 * 1024),
       );
       await draft.save(card, copy);
     }, report);
@@ -237,6 +246,7 @@ export default function RichNote({
     actions.current = {
       finish,
       resume,
+      changed,
       cancel,
       discard: () => {
         if (!saves.busy) void leave().catch((e) => report("Close failed", e));
@@ -306,13 +316,20 @@ export default function RichNote({
       if (p?.card)
         draft.loaded({
           ...p,
-          card: serialize(doc, p.card.title, p.card.revision),
+          card: p.card.document
+            ? p.card
+            : serialize(doc, p.card.title, p.card.revision),
         });
       editor = new EditorView(host.current!, {
         state: EditorState.create({
           schema,
           doc,
-          plugins: [history({ depth: 100 }), keymap(bindings(link))],
+          plugins: [
+            history({ depth: 100 }),
+            ...shortcuts(),
+            highlights(),
+            keymap(bindings(link)),
+          ],
         }),
         attributes: {
           role: "textbox",
@@ -321,16 +338,42 @@ export default function RichNote({
           dir: "auto",
         },
         transformPastedHTML: sanitize,
+        handleKeyDown: (_, e) => {
+          if (e.key === "Enter" && !e.shiftKey && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            void finish(true);
+            return true;
+          }
+          return false;
+        },
         handleDOMEvents: {
           paste: (_, e) => {
+            const html = e.clipboardData?.getData("text/html") ?? "";
             if (
-              (e.clipboardData?.getData("text/html").length ?? 0) >
-                512 * 1024 ||
+              html.length > 512 * 1024 ||
               (e.clipboardData?.getData("text/plain").length ?? 0) > 160 * 1024
             ) {
               e.preventDefault();
               setError("Paste a smaller selection.");
               return true;
+            }
+            if (/<t[dh]\b/i.test(html)) {
+              const template = document.createElement("template");
+              template.innerHTML = sanitize(html);
+              const cells = template.content.querySelectorAll("td,th");
+              if (
+                cells.length > 400 ||
+                Array.from(cells).some((c) =>
+                  ["colspan", "rowspan"].some((name, i) => {
+                    const n = Number(c.getAttribute(name) ?? 1);
+                    return !Number.isInteger(n) || n < 1 || n > (i ? 40 : 16);
+                  }),
+                )
+              ) {
+                e.preventDefault();
+                setError("Paste up to 40 rows, 16 columns and 400 cells.");
+                return true;
+              }
             }
             return false;
           },
@@ -360,12 +403,22 @@ export default function RichNote({
         },
         dispatchTransaction(tr) {
           if (!live()) return;
+          if (tr.docChanged) {
+            try {
+              validateTree(tr.doc);
+            } catch (e) {
+              setError((e as Error).message);
+              return;
+            }
+          }
           editor!.updateState(editor!.state.apply(tr));
-          if (tr.docChanged) changed();
+          if (tr.docChanged && !tr.getMeta("source")) changed();
+          bridge.current?.update?.();
           describe();
         },
       });
       view.current = editor;
+      setInstance(editor);
       describe();
       setReady(true);
       report(existing ? "Saved" : "New note");
@@ -420,6 +473,7 @@ export default function RichNote({
         } else if (
           (e.metaKey || e.ctrlKey) &&
           e.key === "Enter" &&
+          !e.shiftKey &&
           url === undefined
         ) {
           e.preventDefault();
@@ -449,6 +503,16 @@ export default function RichNote({
           <X />
         </button>
       </div>
+      {instance && (
+        <Advanced
+          v={instance}
+          draft={draft}
+          locked={locked}
+          bridge={bridge}
+          change={() => actions.current?.changed()}
+          finish={() => actions.current!.finish()}
+        />
+      )}
       <div className="note-scroll" ref={host} />
       <fieldset
         aria-label="Formatting"
@@ -578,6 +642,7 @@ export default function RichNote({
               {error ? <CloudOff /> : status === "Saved" ? <Check /> : null}
               {status}
             </span>
+            {near && !error && <span>Near 160 KiB. Split long notes.</span>}
             {error && <span role="alert">{error}</span>}
             {status === "Save failed" && (
               <>

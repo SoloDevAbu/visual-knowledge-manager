@@ -1,3 +1,4 @@
+import { connect } from "../app/leave";
 import { newId, storageMessage } from "../data/storage";
 import { order, capacity, type WindowLoader } from "./scene";
 import {
@@ -49,6 +50,7 @@ type Host = {
   fail: (e: unknown) => void;
   state: () => View;
   pan: (dx: number, dy: number) => void;
+  centerNote: (p: Shape) => void;
   panning: () => boolean;
 };
 type Gesture = {
@@ -76,6 +78,7 @@ export function attach({
   state,
   pan,
   panning,
+  centerNote,
   fail,
 }: Host) {
   const history = historyFor(data.target.board);
@@ -768,6 +771,15 @@ export function attach({
   );
   let lastTheme = state().dark;
   update();
+  connect(
+    data.target.board,
+    ({ shape: p }) => {
+      centerNote(p);
+      select(p.cluster ? [] : [p]);
+      open(p, 2, p);
+    },
+    signal,
+  );
   return {
     base(rows: Shape[]) {
       return gesture?.active && gesture.mode !== "marquee"

@@ -1,9 +1,10 @@
+import { extra, listItem, aligns, plainText, validateTree } from "./blocks";
 import { Schema, type Node as Doc, type NodeSpec } from "prosemirror-model";
 import DOMPurify from "dompurify";
 import type { Card, DocumentJSON } from "../canvas/geometry";
 
 export const tones = ["jade", "blue", "violet", "rose", "amber"];
-export const alignments = ["left", "center", "right", "justify"];
+export const alignments = aligns;
 export function safeURL(raw: string) {
   try {
     if (!/^https?:\/\/[^/?#]+/i.test(raw) || /[\s\\<>"]/.test(raw)) return;
@@ -21,6 +22,14 @@ export function sanitize(html: string) {
       "p",
       "div",
       "br",
+      "table",
+      "tbody",
+      "thead",
+      "tr",
+      "th",
+      "td",
+      "pre",
+      "hr",
       "h1",
       "h2",
       "h3",
@@ -41,8 +50,31 @@ export function sanitize(html: string) {
       "mark",
       "span",
     ],
-    ALLOWED_ATTR: ["href", "data-tone", "data-align"],
-    ADD_URI_SAFE_ATTR: ["data-tone", "data-align"],
+    ALLOWED_ATTR: [
+      "href",
+      "data-tone",
+      "data-align",
+      "data-note",
+      "data-language",
+      "data-wrap",
+      "data-numbers",
+      "data-checked",
+      "data-colwidth",
+      "colspan",
+      "rowspan",
+    ],
+    ADD_URI_SAFE_ATTR: [
+      "data-tone",
+      "data-align",
+      "data-note",
+      "data-language",
+      "data-wrap",
+      "data-numbers",
+      "data-checked",
+      "data-colwidth",
+      "colspan",
+      "rowspan",
+    ],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     ALLOWED_URI_REGEXP: /^https?:\/\//i,
@@ -50,7 +82,7 @@ export function sanitize(html: string) {
 }
 function block(heading: boolean): NodeSpec {
   return {
-    content: "text*",
+    content: "inline*",
     group: "block",
     attrs: heading
       ? { align: { default: "left" }, level: { default: 1 } }
@@ -92,12 +124,8 @@ export const schema = new Schema({
       parseDOM: [{ tag: "ol" }],
       toDOM: () => ["ol", 0],
     },
-    list_item: {
-      content: "paragraph block*",
-      defining: true,
-      parseDOM: [{ tag: "li" }],
-      toDOM: () => ["li", 0],
-    },
+    list_item: listItem,
+    ...extra,
     text: { group: "inline" },
   },
   marks: {
@@ -165,23 +193,31 @@ export function readDoc(card?: Card) {
           ),
       );
   doc.check();
+  validateTree(doc);
   return doc;
 }
 const size = (s: string) => new TextEncoder().encode(s).length;
-export function serialize(doc: Doc, title: string, revision: number): Card {
+export function serialize(
+  doc: Doc,
+  title: string,
+  revision: number,
+  usage?: (bytes: number) => void,
+): Card {
   title = title.trim() || "Untitled";
   if (size(title) > 256) throw Error("Shorten the title to 256 UTF-8 bytes.");
-  const lines: string[] = [];
+  validateTree(doc);
+  const refs = new Set<string>();
   doc.descendants((n) => {
-    if (n.isTextblock) lines.push(n.textContent);
+    if (n.type.name === "reference") refs.add(n.attrs.item);
   });
+  if (refs.size > 256) throw Error("Use at most 256 distinct note references.");
   const document: DocumentJSON = doc.toJSON();
-  if (size(JSON.stringify(document)) > 160 * 1024)
+  const bytes = size(JSON.stringify(document));
+  usage?.(bytes);
+  if (bytes > 160 * 1024)
     throw Error(
       "Note exceeds 160 KiB. Shorten it or copy text out before closing.",
     );
-  const text = Array.from(lines.join("\n").slice(0, 640))
-    .slice(0, 320)
-    .join("");
+  const text = Array.from(plainText(doc).slice(0, 640)).slice(0, 320).join("");
   return { rich: true, document, title, text, revision };
 }

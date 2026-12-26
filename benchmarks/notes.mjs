@@ -33,6 +33,41 @@ try {
       JSON.stringify({ length, nodeSerializeMs: stats(samples) }) + "\n",
     );
   }
+  const { parseMarkdown } = await modules.ssrLoadModule(
+    "/src/editor/markdown.ts",
+  );
+  const row = "| sample ".repeat(10) + "|";
+  const md = [
+    row,
+    "| --- ".repeat(10) + "|",
+    ...Array(39).fill(row),
+    "",
+    "```python",
+    "print(42)\n".repeat(2500),
+    "```",
+  ].join("\n");
+  const parse = [],
+    save = [];
+  for (let i = 0; i < 33; i++) {
+    const start = performance.now(),
+      doc = parseMarkdown(md),
+      middle = performance.now();
+    const card = serialize(doc, "Technical", 0);
+    if (i >= 3) {
+      parse.push(middle - start);
+      save.push(performance.now() - middle);
+    }
+    if (!card.text.includes("sample") || doc.firstChild.childCount !== 40)
+      throw Error("Missing cells");
+  }
+  process.stdout.write(
+    JSON.stringify({
+      cells: 400,
+      codeChars: 25000,
+      parseMs: stats(parse),
+      serializeMs: stats(save),
+    }) + "\n",
+  );
 } finally {
   await modules.close();
 }

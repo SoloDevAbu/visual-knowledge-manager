@@ -7,6 +7,7 @@ import type {
   Rect,
   Shape,
 } from "../canvas/geometry";
+export type Destination = { board: string; shape: Shape };
 export type BoardRef = { workspace: string; board: string };
 import type { Browse, Place, Mutation, NodeRef } from "./organization";
 export type Layout = {
@@ -93,6 +94,10 @@ export type StorageCode =
   | "worker"
   | "denied";
 export type Operations = {
+  references: [
+    { target: BoardRef; query: string; item?: string },
+    Destination[],
+  ];
   note: [{ target: BoardRef; item: string; revision: number }, DocumentJSON];
   edit: [
     {

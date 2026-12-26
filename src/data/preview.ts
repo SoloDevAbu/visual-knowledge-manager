@@ -21,6 +21,8 @@ function ancestors(parent?: string | null) {
   return path;
 }
 export const preview = {
+  owns: (workspace: string, id: string) =>
+    nodes.get(id)?.workspace === workspace,
   async trail({ workspace, id }: NodeRef) {
     const node = get(id);
     return id === workspace

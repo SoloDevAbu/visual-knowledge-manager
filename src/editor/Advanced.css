@@ -1,0 +1,230 @@
+.rich-note .note-title input {
+  margin-right: 118px;
+}
+.note-actions {
+  display: flex;
+  position: absolute;
+  top: 13px;
+  right: 48px;
+  gap: 3px;
+}
+.note-actions button,
+.block-controls button,
+.block-menu button,
+.block-controls select {
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--soft);
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.note-actions .lucide,
+.block-controls .lucide {
+  width: 16px;
+  height: 16px;
+}
+.block-controls {
+  display: flex;
+  order: 2;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.block-controls select {
+  background: var(--base);
+  text-transform: capitalize;
+}
+.block-controls button[aria-pressed="true"],
+.block-menu [data-current="true"] {
+  color: var(--accent);
+  background: var(--hover);
+}
+.block-menu {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: 4;
+  padding: 7px;
+  max-height: calc(100% - 112px);
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 32px #0c26252b;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(108px, 1fr));
+  width: min(305px, 95%);
+  font-size: 13px;
+}
+.block-menu button {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.block-menu :is(p, span, form) {
+  padding: 7px;
+  grid-column: 1/-1;
+}
+.block-menu label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.block-menu input,
+.block-menu textarea {
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 8px;
+  width: 80px;
+  margin: 3px;
+}
+.block-menu textarea {
+  width: 100%;
+  min-height: 100px;
+}
+.block-warning {
+  order: 3;
+  color: var(--danger);
+  font-size: 12px;
+}
+.rich-note:has(.md-source) :is(.note-scroll, .note-format, .note-link) {
+  display: none;
+}
+.md-source {
+  order: 2;
+  flex: 1;
+  min-height: 140px;
+  padding: 16px 20px;
+  outline: none;
+  resize: none;
+  border-block: 1px solid var(--line);
+  font: 14px/1.6 monospace;
+  white-space: pre-wrap;
+  background: var(--base);
+}
+.ProseMirror li[data-checked] {
+  list-style: none;
+  position: relative;
+}
+.ProseMirror li > button[role="checkbox"] {
+  position: absolute;
+  left: -1.4em;
+  top: 4px;
+  padding: 0;
+  min-height: 0;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  width: 16px;
+  height: 16px;
+  line-height: 12px;
+  display: grid;
+  place-items: center;
+}
+.ProseMirror li[data-checked="true"] > button:before {
+  content: "✓";
+}
+.ProseMirror li[data-checked="true"] > button {
+  background: var(--accent);
+  color: var(--paper);
+  border-color: transparent;
+}
+.ProseMirror li[data-checked="true"] > div > p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ProseMirror [data-note] {
+  padding: 1px 5px;
+  background: var(--hover);
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+.ProseMirror [data-note]::before {
+  content: "↗ ";
+  font-size: 0.85em;
+}
+.ProseMirror hr {
+  margin: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rich-note .ProseMirror :is(td, th) {
+  border: 1px solid var(--line);
+  min-width: 48px;
+  padding: 5px 8px;
+}
+.rich-note .ProseMirror th {
+  background: var(--hover);
+  font-weight: 600;
+}
+.rich-note .ProseMirror .column-resize-handle {
+  background: var(--accent);
+}
+.rich-note .ProseMirror td.selectedCell,
+.rich-note .ProseMirror th.selectedCell {
+  outline: 1px solid var(--accent);
+}
+.ProseMirror pre {
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 2;
+  margin: 8px 0;
+}
+.ProseMirror pre[data-wrap="true"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ProseMirror pre code {
+  background: none;
+  padding: 0;
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+}
+.ProseMirror .line-number:before {
+  content: attr(data-line);
+  display: inline-block;
+  min-width: 3ch;
+  margin-right: 14px;
+  user-select: none;
+  color: var(--muted);
+  text-align: right;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-literal {
+  color: light-dark(#8c349e, #dba6f9);
+}
+.hljs-string,
+.hljs-attr,
+.hljs-regexp {
+  color: light-dark(#147452, #78d5a6);
+}
+.hljs-title,
+.hljs-name,
+.hljs-variable,
+.hljs-type {
+  color: light-dark(#145aa2, #90c8ff);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-meta {
+  color: light-dark(#ac4b14, #ffa971);
+}
+.hljs-comment {
+  color: var(--muted);
+  font-style: italic;
+}

@@ -623,7 +623,7 @@ fn legacy_note_upgrade_shared_projection_and_restart() {
     drop(db);
     Connection::open(dir.path().join(FILE))
         .unwrap()
-        .execute_batch("DROP TABLE note_documents; PRAGMA user_version=5;")
+        .execute_batch("DROP INDEX note_locations; DROP INDEX note_titles; DROP TABLE note_documents; PRAGMA user_version=5;")
         .unwrap();
     let mut db = Store::open(dir.path()).unwrap();
     assert!(std::fs::read_dir(dir.path()).unwrap().any(|p| p
@@ -746,4 +746,138 @@ fn note_latency() {
             writes[24], writes[47], reads[24], reads[47]
         );
     }
+}
+
+fn technical(reference: usize) -> serde_json::Value {
+    use serde_json::json;
+    let paragraph = |s: &str| json!({"type":"paragraph","attrs":{"align":"left"},"content":[{"type":"text","text":s}]});
+    json!({"type":"doc","content":[
+        {"type":"bullet_list","content":[{"type":"list_item","attrs":{"checked":true},"content":[paragraph("Done"),
+        {"type":"bullet_list","content":[{"type":"list_item","attrs":{"checked":false},"content":[paragraph("Next")]}]}]}]},
+        {"type":"horizontal_rule"},
+        {"type":"code_block","attrs":{"language":"rust","wrap":true,"numbers":false},"content":[{"type":"text","text":"fn demo() {}"}]},
+        {"type":"table","content":[{"type":"table_row","content":[{"type":"table_header","attrs":{"colspan":2,"rowspan":1,"colwidth":[90,120],"align":"right"},"content":[paragraph("風")]}]}]},
+        {"type":"paragraph","attrs":{"align":"left"},"content":[{"type":"reference","attrs":{"item":id(reference),"label":"Plan"}}]}
+    ]})
+}
+
+const TECHNICAL: &str = "[x] Done\n[ ] Next\n---\nfn demo() {}\n風\n[[Plan]]";
+
+#[test]
+fn v6_to_v7_keeps_original_documents_and_resolves_shared_targets_after_rename() {
+    let (dir, mut db) = setup();
+    db.edit(target(2), edits(0, 1, vec![rich(10, 0, "Before")]))
+        .unwrap();
+    let old = db.note(&target(2), &id(1000010), 1).unwrap();
+    drop(db);
+    let conn = Connection::open(dir.path().join(FILE)).unwrap();
+    conn.execute_batch("ALTER TABLE note_documents RENAME TO original; DROP INDEX note_locations; DROP INDEX note_titles;").unwrap();
+    conn.execute_batch(include_str!("../src/storage/006.sql"))
+        .unwrap();
+    conn.execute_batch("INSERT INTO note_documents SELECT item,2,document,plain_text FROM original; DROP TABLE original; PRAGMA user_version=6;").unwrap();
+    drop(conn);
+    let mut db = Store::open(dir.path()).unwrap();
+    assert_eq!(db.note(&target(2), &id(1000010), 1).unwrap(), old);
+    assert!(std::fs::read_dir(dir.path()).unwrap().any(|p| p
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .ends_with("v6.backup.sqlite3")));
+    let mut edit = rich(11, 0, TECHNICAL);
+    edit.card.as_mut().unwrap().document = Some(technical(1000010));
+    db.edit(target(2), edits(0, 1, vec![edit])).unwrap();
+    db.organize(&Mutation {
+        workspace: id(1),
+        kind: NodeKind::Board,
+        id: id(2),
+        expected: 1,
+        action: Action::Duplicate {
+            copy: id(8),
+            title: "Copy".into(),
+        },
+    })
+    .unwrap();
+    let mut rename = rich(10, 1, "After");
+    rename.card.as_mut().unwrap().title = "Renamed".into();
+    db.edit(target(2), edits(0, 1, vec![rename])).unwrap();
+    drop(db);
+    let db = Store::open(dir.path()).unwrap();
+    let hit = db.references(&target(8), "ren", None).unwrap();
+    assert_eq!(hit.len(), 1);
+    assert_eq!(hit[0].board, id(8));
+    assert_eq!(
+        db.references(&target(2), "", Some(&id(1000010))).unwrap()[0]
+            .shape
+            .card
+            .as_ref()
+            .unwrap()
+            .title,
+        "Renamed"
+    );
+    assert!(db.references(&target(2), "%", None).unwrap().is_empty());
+    assert!(db
+        .references(
+            &BoardRef {
+                workspace: id(99),
+                board: id(2)
+            },
+            "",
+            Some(&id(1000010))
+        )
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        db.note(&target(8), &id(1000011), 1).unwrap(),
+        technical(1000010)
+    );
+    let conn = Connection::open(dir.path().join(FILE)).unwrap();
+    let row: (usize, String) = conn
+        .query_row(
+            "SELECT format_version,plain_text FROM note_documents WHERE item=?1",
+            [id(1000011)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(row, (3, TECHNICAL.to_owned()));
+}
+
+#[test]
+fn rejects_foreign_references_invalid_tables_and_code_attributes() {
+    let (_dir, mut db) = setup();
+    db.apply(&[
+        workspace(60),
+        put(
+            61,
+            Fields::Item {
+                workspace: id(60),
+                title: "Private".into(),
+                format_version: 1,
+                content: Some("secret".into()),
+            },
+        ),
+    ])
+    .unwrap();
+    use serde_json::json;
+    let cell = "/content/3/content/0/content/0/attrs/";
+    for (pointer, value) in [
+        (format!("{cell}colspan"), json!(17)),
+        (format!("{cell}rowspan"), json!(2)),
+        (format!("{cell}colwidth"), json!([1, 0])),
+        (format!("{cell}align"), json!("unknown")),
+        ("/content/2/attrs/language".into(), json!("script>")),
+        ("/content/2/attrs/wrap".into(), json!("true")),
+        ("/content/0/content/0/attrs/checked".into(), json!(1)),
+        ("/content/4/content/0/attrs/item".into(), json!(id(61))),
+    ] {
+        let mut change = rich(10, 0, TECHNICAL);
+        let mut doc = technical(3);
+        *doc.pointer_mut(&pointer).unwrap() = value;
+        change.card.as_mut().unwrap().document = Some(doc);
+        assert_eq!(
+            db.edit(target(2), edits(0, 1, vec![change])),
+            Err(Error::Invalid),
+            "{pointer}"
+        );
+    }
+    assert!(db.get(Kind::Item, &id(1000010)).is_err());
 }
