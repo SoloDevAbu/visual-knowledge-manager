@@ -9,13 +9,15 @@ import { backingSize, palette } from "./renderer";
 import { bounds, handles, type Guides } from "./transforms";
 
 export const colors = ["Paper", "Mint", "Sky", "Lavender", "Honey", "Rose"];
-export function layer(surface: HTMLElement) {
+export function layer(surface: HTMLElement, front = false) {
   const canvas = document.createElement("canvas");
   canvas.className = "ink";
   canvas.ariaHidden = "true";
   let active = false;
+  let previous: Rect | undefined;
+  if (front) canvas.dataset.feedback = "";
   return {
-    begin(size: Size, needed: boolean) {
+    begin(size: Size, needed: boolean, dirty?: Rect) {
       if (!needed) {
         if (active) {
           canvas.remove();
@@ -25,7 +27,7 @@ export function layer(surface: HTMLElement) {
         return;
       }
       if (!active) {
-        surface.append(canvas);
+        surface.insertBefore(canvas, surface.querySelector("[data-feedback]"));
         active = true;
       }
       const px = backingSize(size, devicePixelRatio);
@@ -40,7 +42,16 @@ export function layer(surface: HTMLElement) {
         0,
         0,
       );
-      ctx.clearRect(0, 0, size.width, size.height);
+      // Include handles, outlines and antialiasing. Guides and label
+      // passes cover the whole surface. Resizing clears the bitmap.
+      if (previous) {
+        const x = Math.max(0, previous.left - 8),
+          y = Math.max(0, previous.top - 8);
+        const w = Math.min(size.width, previous.right + 8) - x,
+          h = Math.min(size.height, previous.bottom + 8) - y;
+        if (w > 0 && h > 0) ctx.clearRect(x, y, w, h);
+      } else ctx.clearRect(0, 0, size.width, size.height);
+      previous = dirty;
       return ctx;
     },
     dispose() {
@@ -55,15 +66,64 @@ export function rect(r: Rect, { c, size }: View) {
     b = screen(c, size, { x: r.right, y: r.bottom });
   return { left: a.x, top: a.y, right: b.x, bottom: b.y };
 }
+export function textLayout() {
+  const cache = new Map<
+    string,
+    {
+      width: number;
+      height: number;
+      note: boolean;
+      text: string;
+      lines: string[];
+    }
+  >();
+  return (ctx: CanvasRenderingContext2D, p: Shape, note: boolean) => {
+    const { width, height } = p,
+      text = p.card!.text,
+      old = cache.get(p.id);
+    if (
+      old &&
+      old.width === width &&
+      old.height === height &&
+      old.note === note &&
+      old.text === text
+    )
+      return old.lines;
+    const lines: string[] = [];
+    let baseline = note ? 56 : 31;
+    for (const paragraph of text.split("\n")) {
+      if (baseline > p.height + 6) break;
+      let line = "";
+      for (const word of paragraph.split(" ")) {
+        if (line && ctx.measureText(line + word).width > p.width - 32) {
+          lines.push(line);
+          baseline += 21;
+          line = "";
+          if (baseline > p.height + 6) break;
+        }
+        line += word + " ";
+      }
+      lines.push(line);
+      baseline += 21;
+    }
+
+    if (cache.size >= 512) cache.delete(cache.keys().next().value!);
+    cache.set(p.id, { width, height, note, text, lines });
+    return lines;
+  };
+}
 export function cards(
+  layout: ReturnType<typeof textLayout>,
   ctx: CanvasRenderingContext2D,
   rows: Shape[],
   { c, size, dark }: View,
   preview = false,
+  start = 0,
 ) {
   const zoom = c.zoom,
     colors = palette(dark);
-  for (const p of rows) {
+  for (let i = start; i < rows.length; i++) {
+    const p = rows[i]!;
     const { x, y } = screen(c, size, p),
       w = p.width * zoom,
       h = p.height * zoom;
@@ -99,18 +159,7 @@ export function cards(
     ctx.fillStyle = dark ? "#e2eae7" : "#31403d";
     ctx.font = note ? "14px system-ui" : "16px system-ui";
     let baseline = note ? 56 : 31;
-    for (const paragraph of p.card.text.split("\n")) {
-      if (baseline > p.height + 6) break;
-      let line = "";
-      for (const word of paragraph.split(" ")) {
-        if (line && ctx.measureText(line + word).width > p.width - 32) {
-          ctx.fillText(line, 16, baseline);
-          baseline += 21;
-          line = "";
-          if (baseline > p.height + 6) break;
-        }
-        line += word + " ";
-      }
+    for (const line of layout(ctx, p, note)) {
       ctx.fillText(line, 16, baseline);
       baseline += 21;
     }
@@ -123,6 +172,7 @@ export function outline(
   selected: Shape[],
   marquee: Rect | undefined,
   g: Guides,
+  extent: Rect,
 ) {
   const color = v.dark ? "#66dfc1" : "#097965";
   ctx.strokeStyle = color;
@@ -144,7 +194,7 @@ export function outline(
       ctx.lineWidth = 1;
       for (const p of selected) box(bounds([p]), false);
     }
-    const r = box(bounds(selected), false);
+    const r = box(extent, false);
     ctx.fillStyle = v.dark ? "#15191a" : "#fff";
     for (const [x, y] of Object.values(handles(r))) {
       ctx.fillRect(x! - 4, y! - 4, 8, 8);

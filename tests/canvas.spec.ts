@@ -112,6 +112,21 @@ test("software fallback culls, fits, resizes and sleeps when idle", async ({
 test("WebGL2 draws an indexed batch and recovers after context loss", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const allocate = gl.bufferData;
+    Object.defineProperty(gl, "bufferData", {
+      value: function (...args: unknown[]) {
+        if (args[0] === gl.ARRAY_BUFFER) {
+          document.documentElement.dataset.allocation = String(args[1]);
+          document.documentElement.dataset.growth = String(
+            1 + Number(document.documentElement.dataset.growth ?? 0),
+          );
+        }
+        return Reflect.apply(allocate, this, args);
+      },
+    });
+  });
   await page.addInitScript(canvasFixture, { count: 1000, pitch: 40 });
   await page.goto("/");
   const drawing = page.locator(".drawing");
@@ -125,6 +140,20 @@ test("WebGL2 draws an indexed batch and recovers after context loss", async ({
   );
   test.skip(!supported, "WebGL2 loss extension unavailable");
   await expect(drawing).toHaveAttribute("data-renderer", "webgl2");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-allocation", /^[1-9]/);
+  expect(Number(await root.getAttribute("data-allocation"))).toBeLessThan(
+    12000 * 80,
+  );
+  const surface = page.locator(".surface");
+  await expect(surface).toHaveAttribute("data-visible", /^[1-9]\d{2}$/);
+  // Zooming in after the window fills cannot require a larger vertex slab.
+  await page.waitForTimeout(250);
+  const growth = await root.getAttribute("data-growth");
+  const frames = await surface.getAttribute("data-frame");
+  await surface.press("+");
+  await expect(surface).not.toHaveAttribute("data-frame", frames!);
+  await expect(root).toHaveAttribute("data-growth", growth!);
   const handle = await drawing.locator("canvas").elementHandle();
   const ext = await handle!.evaluateHandle((n: HTMLCanvasElement) => {
     const gl = n.getContext("webgl2")!;

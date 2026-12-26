@@ -28,7 +28,21 @@ export function handles({ left: l, right: r, top: t, bottom: b }: Rect) {
     w: [l, y],
   };
 }
-export function translate(rows: Shape[], dx: number, dy: number) {
+export function translate(
+  rows: Shape[],
+  dx: number,
+  dy: number,
+  scratch?: Shape[],
+) {
+  if (scratch) {
+    for (let i = 0; i < rows.length; i++) {
+      const p = rows[i]!,
+        out = scratch[i]!;
+      out.x = p.x + dx;
+      out.y = p.y + dy;
+    }
+    return scratch;
+  }
   return rows.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
 }
 export function resize(

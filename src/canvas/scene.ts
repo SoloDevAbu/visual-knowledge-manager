@@ -13,6 +13,7 @@ export const order = (a: Shape, b: Shape) =>
 // Register a shape in a few nearby cells, or once in the large-object
 // bucket. Coordinates are local to the retained window, even far from zero.
 export class Scene {
+  private sorted?: Shape[];
   private objects = new Map<string, Shape>();
   private cells = new Map<number, Set<Shape>>();
   private large = new Set<Shape>();
@@ -39,6 +40,7 @@ export class Scene {
     return this.objects.size;
   }
   reset(r: Rect) {
+    this.sorted = undefined;
     this.cells.clear();
     this.large.clear();
     this.left = r.left;
@@ -69,6 +71,7 @@ export class Scene {
   remove(id: string) {
     const p = this.objects.get(id);
     if (!p) return;
+    this.sorted = undefined;
     this.objects.delete(id);
     if (!this.large.delete(p))
       this.visit(
@@ -94,6 +97,7 @@ export class Scene {
   add(p: Shape) {
     this.remove(p.id);
     if (this.size === capacity) return;
+    this.sorted = undefined;
     this.objects.set(p.id, p);
     this.index(p);
   }
@@ -116,6 +120,15 @@ export class Scene {
     return Array.from(found);
   }
   visible(r: Rect) {
+    // Most pans cover much of the retained window. Filter a cached stack
+    // directly there and keep the cell path for small subregions.
+    if (
+      r.right - r.left >= this.cell * 4 ||
+      r.bottom - r.top >= this.cell * 4
+    ) {
+      this.sorted ??= Array.from(this.objects.values()).sort(order);
+      return this.sorted.filter((p) => intersects(r, p));
+    }
     const found = new Set<Shape>();
     const check = (p: Shape) => {
       if (intersects(r, p)) found.add(p);
@@ -126,6 +139,7 @@ export class Scene {
     return Array.from(found).sort(order);
   }
   clear() {
+    this.sorted = undefined;
     this.objects.clear();
     this.cells.clear();
     this.large.clear();
@@ -194,7 +208,10 @@ export class WindowLoader {
           for (const p of page) this.scene.add(p);
           this.redraw();
           if (this.scene.size === capacity) {
-            this.limited = true;
+            // Retained rows may be below newer rows omitted by the cap.
+            // Refill in global stack order once, without an exclusion.
+            if (exclude) this.next = bounds;
+            else this.limited = true;
             break;
           }
           if (page.length < query.limit) {
@@ -206,7 +223,7 @@ export class WindowLoader {
         }
       }
     } catch (e) {
-      if (!this.stopped && !this.next) {
+      if (!this.stopped && this.active && !this.next) {
         this.active = undefined;
         this.fail(e);
       }

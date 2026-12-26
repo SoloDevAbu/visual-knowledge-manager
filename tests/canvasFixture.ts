@@ -7,6 +7,7 @@ export function canvasFixture({
   pitch,
   software = false,
   editing = false,
+  grouped = false,
   zoom = 1,
   offset = 0,
 }: {
@@ -14,6 +15,7 @@ export function canvasFixture({
   pitch: number;
   software?: boolean;
   editing?: boolean;
+  grouped?: boolean;
   zoom?: number;
   offset?: number;
 }) {
@@ -55,9 +57,19 @@ export function canvasFixture({
     revision: 0,
     zoom,
   };
+  const sample = {
+    title: "Idea",
+    text: grouped
+      ? "A longer paragraph with words that wrap across multiple lines. ".repeat(
+          6,
+        )
+      : "Sample",
+    revision: 1,
+  };
   const changed = new Map<string, Shape>();
   Object.assign(globalThis, {
     isTauri: true,
+    chunks: 0,
     __TAURI_INTERNALS__: {
       async invoke(cmd: string, args: { request: string }) {
         if (cmd === "initialize")
@@ -73,15 +85,18 @@ export function canvasFixture({
         const r = JSON.parse(args.request);
         switch (r.op) {
           case "edit": {
-            if (!editing || r.gesture.edits.length !== 1) throw "invalid";
-            const p = r.gesture.edits[0];
-            if ((changed.get(p.id)?.revision ?? 1) !== p.revision)
-              throw "conflict";
-            changed.set(p.id, {
-              ...p,
-              revision: p.revision + 1,
-              card: p.card ?? { title: "Idea", text: "Sample", revision: 1 },
-            });
+            (globalThis as unknown as { chunks: number }).chunks++;
+            if (!editing || (!grouped && r.gesture.edits.length !== 1))
+              throw "invalid";
+            for (const p of r.gesture.edits) {
+              if ((changed.get(p.id)?.revision ?? 1) !== p.revision)
+                throw "conflict";
+              changed.set(p.id, {
+                ...p,
+                revision: p.revision + 1,
+                card: p.card ?? { ...sample },
+              });
+            }
             return null;
           }
           case "save":
@@ -102,7 +117,19 @@ export function canvasFixture({
             return r.kind === "board" ? [workspace, board] : [workspace];
           case "browse":
             return r.query.scope === "children" ? [board] : [];
+          case "stack":
           case "viewport": {
+            if (r.op === "stack") {
+              if (!grouped || r.query.cluster !== "group")
+                throw Error("Unexpected stack query");
+              r.query.bounds = {
+                left,
+                top,
+                right: left + columns * pitch,
+                bottom: top + rows * pitch,
+              };
+              r.query.limit = 100;
+            }
             const { bounds: b, exclude: e, after, limit }: Page = r.query;
             const results: Shape[] = [];
             const start = after ? after[0] - 1 : count - 1;
@@ -148,9 +175,10 @@ export function canvasFixture({
                     revision: 1,
                     ...(editing
                       ? {
+                          cluster: grouped ? "group" : null,
                           style: 2,
                           color: i % 6,
-                          card: { title: "Idea", text: "Sample", revision: 1 },
+                          card: { ...sample },
                         }
                       : {}),
                   },

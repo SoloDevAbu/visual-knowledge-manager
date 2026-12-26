@@ -8,7 +8,14 @@ import {
   type Card,
 } from "./geometry";
 import { Tools, type Draft } from "./Tools";
-import { cards, layer as overlay, rect, outline, type View } from "./overlay";
+import {
+  textLayout,
+  cards,
+  layer as overlay,
+  rect,
+  outline,
+  type View,
+} from "./overlay";
 import {
   collect,
   expand,
@@ -54,6 +61,7 @@ type Gesture = {
   shift: boolean;
   alt: boolean;
   active: boolean;
+  released?: boolean;
   before: Shape[];
   single?: Shape;
   ready: Promise<void>;
@@ -72,7 +80,8 @@ export function attach({
 }: Host) {
   const history = historyFor(data.target.board);
   const labels = overlay(surface),
-    feedback = overlay(surface);
+    feedback = overlay(surface, true),
+    layout = textLayout();
   const alive = () => !signal.aborted;
   const workspace = data.target.workspace;
   const options = { signal };
@@ -177,7 +186,7 @@ export function attach({
     raf = 0;
     const v = state(),
       g = gesture;
-    if (g?.active) {
+    if (g?.active && !g.released) {
       const speed = (x: number, max: number) =>
         Math.min(16, Math.max(0, 30 - x)) -
         Math.min(16, Math.max(0, 30 + x - max));
@@ -189,13 +198,17 @@ export function attach({
       }
       compute(g);
     }
+    const extent = marquee ?? (preview ? bounds(preview) : selectionBounds);
     const ctx = feedback.begin(
       v.size,
       !!(selected.length || marquee || preview),
+      extent && guides.x === undefined && guides.y === undefined
+        ? rect(extent, v)
+        : undefined,
     );
     if (ctx) {
-      if (preview) cards(ctx, preview, v, true);
-      outline(ctx, v, preview ?? selected, marquee, guides);
+      if (preview) cards(layout, ctx, preview, v, true);
+      outline(ctx, v, preview ?? selected, marquee, guides, extent);
     }
   }
   function compute(g: Gesture) {
@@ -230,7 +243,7 @@ export function attach({
     preview =
       g.mode === "resize"
         ? resize(selected, r, g.handle, adj.x, adj.y, g.shift)
-        : translate(selected, adj.x, adj.y);
+        : translate(selected, adj.x, adj.y, preview);
   }
   function reset() {
     const g = gesture;
@@ -410,6 +423,10 @@ export function attach({
   function selectHit(p: Shape, shift: boolean, live: () => boolean) {
     const toggle = (rows: Shape[]) => {
       if (!live()) return;
+      if (!rows.some((q) => q.id === p.id && q.revision === p.revision))
+        throw "conflict";
+      preview = undefined;
+      if (gesture?.active) schedule();
       if (!shift) select(rows);
       else if (ids.has(p.id)) {
         const removing = new Set(rows.map((q) => q.id));
@@ -487,7 +504,7 @@ export function attach({
         }
         return;
       }
-      if (g.id !== e.pointerId) return;
+      if (g.id !== e.pointerId || g.released) return;
       g.cursor = screenPoint(e);
       g.alt = e.altKey;
       g.shift = e.shiftKey;
@@ -508,6 +525,7 @@ export function attach({
       const g = gesture;
       if (!g || g.id !== e.pointerId) return;
       g.cursor = screenPoint(e);
+      g.released = true;
       const ticket = ++serial;
       const live = () => alive() && serial === ticket;
       void execute(async () => {
@@ -516,6 +534,15 @@ export function attach({
         if (g.active) compute(g);
         const area = marquee,
           after = preview;
+        if (after) {
+          // Keep the local preview until the writer acknowledges or rejects it.
+          try {
+            await apply({ before: selected, after });
+          } finally {
+            reset();
+          }
+          return;
+        }
         reset();
         if (!g.active && g.single) {
           const p = g.single;
@@ -532,15 +559,22 @@ export function attach({
                 ? [...selected, ...all.filter((p) => !ids.has(p.id))]
                 : all,
             );
-        } else if (after) await apply({ before: selected, after });
+        }
       });
+    },
+    options,
+  );
+  surface.addEventListener(
+    "lostpointercapture",
+    (e) => {
+      if (gesture?.id === e.pointerId && !gesture.released) cancel();
     },
     options,
   );
   surface.addEventListener(
     "pointercancel",
     () => {
-      if (gesture) cancel();
+      if (gesture && !history.busy) cancel();
     },
     options,
   );
@@ -565,7 +599,7 @@ export function attach({
         ticket = ++serial;
       void execute(async () => {
         if (p && !ids.has(p.id))
-          await selectHit(p, false, () => serial === ticket);
+          await selectHit(p, false, () => alive() && serial === ticket);
         if (!p) select([]);
         if (ticket === serial) menu = { x: e.clientX, y: e.clientY };
       });
@@ -599,7 +633,7 @@ export function attach({
     "blur",
     () => {
       releaseSpace();
-      if (gesture) cancel();
+      if (gesture && !history.busy) cancel();
     },
     options,
   );
@@ -652,7 +686,7 @@ export function attach({
       e.preventDefault();
       e.stopImmediatePropagation();
       if (k === "escape") {
-        if (gesture || (busy && !history.busy)) cancel();
+        if ((gesture || busy) && !history.busy) cancel();
         else if (!busy) run("clear");
       } else if (nudge && !gesture && !busy) {
         const d = e.shiftKey ? 10 : 1;
@@ -682,7 +716,7 @@ export function attach({
       }
       const first = v.c.zoom < 0.48 ? -1 : rows.findIndex((p) => !!p.card);
       const ctx = labels.begin(v.size, first !== -1);
-      if (ctx) cards(ctx, rows.slice(first), v);
+      if (ctx) cards(layout, ctx, rows, v, false, first);
       if (raf) cancelAnimationFrame(raf);
       draw();
     },

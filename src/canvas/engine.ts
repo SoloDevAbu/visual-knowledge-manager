@@ -275,7 +275,7 @@ export function mount(
           action("grid");
           break;
         case " ":
-          break; // All primary drags pan until editing tools arrive.
+          break;
         default:
           return;
       }
@@ -316,6 +316,7 @@ export function mount(
   );
   return {
     theme(value: boolean) {
+      if (dark === value) return;
       dark = value;
       schedule();
     },

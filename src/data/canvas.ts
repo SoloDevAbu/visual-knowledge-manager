@@ -51,14 +51,15 @@ export function boardData(target: BoardRef, native: boolean) {
     if (native) {
       const token = newId();
       // Even fully escaped card bodies fit below the request ceiling.
-      for (let offset = 0; offset < edits.length; offset += 50) {
+      const step = edits.some((e) => e.card) ? 50 : 100;
+      for (let offset = 0; offset < edits.length; offset += step) {
         await request("edit", {
           target,
           gesture: {
             token,
             offset,
             total: edits.length,
-            edits: edits.slice(offset, offset + 50),
+            edits: edits.slice(offset, offset + step),
           },
         });
       }
@@ -94,7 +95,7 @@ export function boardData(target: BoardRef, native: boolean) {
     stack: (query: Stack) =>
       native
         ? request("stack", { target, query })
-        : Promise.resolve(rows(query).slice(0, 100)),
+        : Promise.resolve(rows(query).slice(0, query.limit ?? 100)),
     submit(edits: Edit[], next: Shape[]) {
       const job = writing.then(() => commitEdit(edits, next));
       writing = job.catch(() => {});
