@@ -189,3 +189,46 @@ Linux release SQLite timings in µs, median / p95. Each dataset includes 100 alt
 Phase 3 at 100,000 measured 50.8 / 84.7 µs for nine hits and 126.7 / 335.5 µs for dense pages. Phase 4 projects additional fields and joins items for cards. The native scale fixture uses existing legacy placements.
 
 A Linux offline WebKitGTK software run with a single card initially allocated WebGL and reached 338.7 MiB summed RSS / 244.5 MiB PSS. Starting card-only scenes with Canvas 2D reduced that to 263.9 / 172.1 MiB with 0.27% idle CPU. Promotion to WebGL is one-way after 32 visible cards, an initial heuristic for device testing. The same run measured 252.5 / 162.8 MiB and 0.20% in the shell. Phase 3 measured 252.5 / 163.1 MiB and 0.07% for the shell and 254.0 / 163.6 MiB and 0.40% on an empty board. RSS remains above target. These process-tree measures include shared pages in RSS and apportion them in PSS.
+
+## Phase 4.1 audit
+
+Repeat the Phase 4 commands above plus `node benchmarks/navigation.mjs`, `node --expose-gc benchmarks/history.mjs` and `node benchmarks/canvas.mjs --trace`. Run each workload separately. Use `AUDIT_DIST` to point the canvas and editing harnesses at a saved production build. The manual workflow runs the stress cases. CI checks invariants and gzip budgets without wall-clock gates.
+
+### Rendering and input
+
+Same cloud Linux x64 host, Chromium 156.0.8078.79, 1100 × 720, DPR 1, synthetic pages at 10¹¹, SwiftShader or forced Canvas 2D. Baseline is merge ce39fad. Both builds used the same stored counts, pitch, viewport and warmup. Times are median / p95 ms. Misses estimate skipped 60 Hz slots. Software timings moved substantially between runs even before code changes. Earlier Phase 4 medians for dense WebGL, fallback and drag were 49.9, 83.3 and 50 ms.
+
+| Pan + zoom, 120 intervals |     Visible |  Frame before → after | JS incl. submission before → after | Missed before → after |
+| ------------------------- | ----------: | --------------------: | ---------------------------------: | --------------------: |
+| GL 1k                     |       70–88 |   33.4/50 → 33.4/66.6 |                  0.3/0.4 → 0.2/0.5 |             156 → 157 |
+| GL 10k                    |     425–532 | 33.4/66.7 → 33.3/50.1 |                  0.4/0.6 → 0.3/0.7 |             158 → 147 |
+| GL 100k                   |       63–88 |   33.4/50 → 33.4/50.1 |                  0.3/0.5 → 0.2/0.4 |             162 → 151 |
+| GL 100k dense             | 2,970–3,672 | 33.4/50.1 → 33.4/50.1 |                  0.8/1.2 → 0.5/0.8 |             161 → 156 |
+| 2D 100k dense             | 2,970–3,672 | 66.6/66.7 → 66.6/66.7 |                  0.9/1.2 → 0.6/0.8 |             311 → 307 |
+
+Dense scenes peaked at 7,623 retained. Sorting once per changed window and avoiding repeated fill-style assignments reduced submission work. An instanced strip trial cost 50.1/66.7 ms dense with 295 misses. Keep indexed quads. For the 54-card view, cumulative vertex and index allocations fell from 1,104,000 to 5,888 bytes. Repeated promotion near the cutoff would risk context churn. Keep the 32-card one-way heuristic pending device data. At 35 visible cards the final drag measured 49.9/50.1 ms on GL and 33.4/50.1 forced 2D, but the stationary layer stays fixed during drag. That comparison cannot determine a general crossover.
+
+The Phase 3 → 4 fallback regression did not recur here. The legacy case retains the same rectangle path and has no labels. The separate 40-pan Chrome trace measured dispatch to animation callback at 8.9/25.8 → 8.1/26.2 ms GL and 9.8/55.6 → 12.9/57 ms 2D. JS including submission was 0.7/1.1 → 0.3/0.5 and 1/1.4 → 0.6/1.1 respectively. Median compositor DrawAndSwap event durations were 0.235 → 0.210 and 0.216 → 0.232 ms. 2D raster-task p95 increased from 0.125 to 0.215 ms. Trace events can overlap and exclude time waiting on other processes. They cannot be summed into physical presentation latency. The 16.7 ms frame goal remains unmet.
+
+| Drag, 60 intervals  | Visible | Frame before → after | Input to callback before → after | Missed before → after |
+| ------------------- | ------: | -------------------: | -------------------------------: | --------------------: |
+| 2D 1k               |      20 |  50/50.1 → 49.9/50.1 |            45.6/56.9 → 41.8/51.6 |              105 → 95 |
+| 2D 10k              |      24 |  49.9/50 → 33.4/50.1 |              41.8/49.3 → 41.6/49 |               93 → 88 |
+| GL 100k             |      35 |  50/50.1 → 49.9/50.1 |              44.2/53 → 41.9/49.6 |              100 → 92 |
+| GL 100k zoomed out  |   3,312 |  33.4/50.1 → 33.4/50 |            39.1/53.7 → 38.6/46.2 |               84 → 77 |
+| GL 1k grouped notes |      54 |  66.6/66.7 → 50/66.7 |            58.9/66.6 → 54.1/64.4 |             155 → 138 |
+| 2D 1k grouped notes |      54 |    50/66.7 → 50/66.7 |              55.8/66.5 → 56/61.6 |             141 → 139 |
+
+Group runs used identical extended instrumentation on both builds. They move all 1,000 notes at 65% zoom, then run 30 nudge/undo pairs and 120 ungroup/regroup operations. In GL, drag measurement calls fell from 10,872 to 18. Total edit requests halved from 3,620 to 1,810. Browser main-thread task time fell from 2.67 to 1.45 s and synthetic nudge/undo acknowledgement from 5/19.2 to 2/5.1 ms. Post-GC heap after cycles fell from 8.16 to 6.40 MB. Guides and oversized groups still require full feedback clears. For the forced 35-card case, drag clears fell from 34.9 to 11.8 million logical pixels. Instrumentation adds some overhead to the original single-card scenarios.
+
+### Storage and memory
+
+Release SQLite, 100k stored, µs median / p95. Nine hits cost 64/92 → 64.5/93.7, 441 hits (paged) 571.7/798.7 → 582.5/1140.2, dense pages 158.5/182.5 → 173.7/282.7 and single movement 166.7/318.9 → 171.7/280.9. Query tails worsened on this sample. The query path is unchanged. Repeat on stable storage before attributing the difference. New 1,000-member transactions across ten chunks took 10.18/12.70 ms for motion and 4.07/5.04 ms for color changes (30 each, including input construction, excluding IPC).
+
+Node 24, six successive boards × 110 moves of 1,000 cards. Both versions retained 16 large commands per board under the existing limits. Heap growth after GC including objects and revision maps was 27.27 → 13.22 MB after board four and 27.32 → 13.06 MB after board six. After invalidation 0.01 → 0.13 MB remained. Highest sampled pre-GC growth fell from 153.34 to 80.37 MB. A detached 300-card clipboard averaged about 0.17 MB. These are heap samples and exclude native memory. History processing with a no-op submit fell from 1.758/8.159 to 0.406/2.291 ms. Marquee validation rose from 0.012 to 0.043 ms median. After medians were 0.189 ms for an 800-card layer shift, 0.072 for resize, 0.020 for snap, 0.248 for align, 0.268 for distribute and 1.742 for a 300-card clipboard round trip. Resize p95 rose from 0.191 to 0.773 ms. These isolate algorithms with in-memory data.
+
+No idle frame changes or mounted canvases after closing. Dense GL post-GC JS heap measured 4.61 MB initially, 5.70 after ten reopens and 4.63 after closing. Fifty navigation cycles measured 33.3/50/33.4 ms median switch/open/close vs 33.3/50/33.3. This covers short-term stability only. Continue extended GPU and detached-node profiling on target devices.
+
+Production assets rose 107,600 → 108,600 gzip bytes. Shell 90,132, engine 6,958 and editing 11,510 remain within unchanged gates. No dependency changes.
+
+Linux WebKitGTK production binary, network namespace offline, 15 seconds idle per state. The shell measured 252.1 → 252.5 MiB summed RSS, 162.8 → 163.2 MiB PSS and 0.13 → 0.20% of one core. A new empty-board sample measured 273.6 / 182.6 MiB and 0.07% before restart. With one persisted card after restart, RSS measured 263.8 → 263.7 MiB and PSS 169.6 → 171.8 MiB. CPU rose from below tick resolution to 0.20%. RSS double-counts shared pages and remains over 200 MB. PSS apportions shared pages. The states span different process lifetimes and cannot isolate the cost of one card. Launch to nonempty DB measured 1,331 → 1,166 ms, excluding time to first paint. Binary size rose from 10,962,896 to 10,971,536 bytes. No Windows or macOS hardware inference.

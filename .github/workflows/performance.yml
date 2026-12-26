@@ -20,7 +20,9 @@ jobs:
       - run: for i in 1 2 3; do npm run bench; done
       - run: node benchmarks/navigation.mjs
       - run: node benchmarks/canvas.mjs
+      - run: node benchmarks/canvas.mjs --trace
       - run: node benchmarks/editing.mjs
+      - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest
     timeout-minutes: 25

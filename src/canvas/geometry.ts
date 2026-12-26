@@ -14,12 +14,15 @@ export type Shape = Point &
     card?: Card;
   };
 export type Edit = Shape & {
+  whole_group?: string;
+  stationary?: boolean;
   remove: boolean;
   restore?: number;
   item_revision?: number;
 };
 export type Stack = {
   ascending: boolean;
+  limit?: number;
   after?: [number, string];
   cluster?: string;
 };

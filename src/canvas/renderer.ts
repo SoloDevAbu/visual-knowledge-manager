@@ -109,26 +109,32 @@ function batch(gl: WebGL2RenderingContext) {
   const colors = gl.getUniformLocation(program, "colors[0]");
   const theme = gl.getUniformLocation(program, "dark");
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, capacity * 80, gl.DYNAMIC_DRAW);
+  let allocated = 0;
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
   // Four vertices per box fit in 16-bit indices. Reuse the same two
   // triangles across frames and submit one draw for the whole scene.
-  const elements = new Uint16Array(capacity * 6);
-  for (let i = 0; i < capacity; i++) {
-    const k = i * 4,
-      j = i * 6;
-    elements[j] = k;
-    elements[j + 1] = k + 1;
-    elements[j + 2] = k + 2;
-    elements[j + 3] = k + 2;
-    elements[j + 4] = k + 1;
-    elements[j + 5] = k + 3;
+  function reserve(bytes: number) {
+    if (bytes <= allocated) return;
+    allocated = bytes;
+    gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW);
+    const slots = bytes / 80;
+    const elements = new Uint16Array(slots * 6);
+    for (let i = 0; i < slots; i++) {
+      const k = i * 4,
+        j = i * 6;
+      elements[j] = k;
+      elements[j + 1] = k + 1;
+      elements[j + 2] = k + 2;
+      elements[j + 3] = k + 2;
+      elements[j + 4] = k + 1;
+      elements[j + 5] = k + 3;
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, elements, gl.STATIC_DRAW);
   }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, elements, gl.STATIC_DRAW);
   return {
     dispose,
     paint(data: Float32Array, count: number, s: Size, dark: boolean) {
@@ -138,6 +144,7 @@ function batch(gl: WebGL2RenderingContext) {
       gl.uniform2f(size, s.width, s.height);
       gl.uniform3fv(colors, swatches[Number(dark)]!);
       gl.uniform1i(theme, Number(dark));
+      reserve(data.byteLength);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * 20);
       gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
     },
@@ -164,7 +171,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
   let hardware: ReturnType<typeof batch>;
   let ctx: CanvasRenderingContext2D | null = null;
   let initialized = false;
-  function useContext() {
+  function useContext(restored?: Event) {
     hardware = gl && !gl.isContextLost() ? batch(gl) : undefined;
     if (!hardware) ctx = cpu.getContext("2d");
     else {
@@ -173,7 +180,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
     }
     host.dataset.renderer = hardware ? "webgl2" : "2d";
     host.replaceChildren(hardware ? gpu : cpu);
-    redraw();
+    if (restored) redraw();
   }
   function lost(e: Event) {
     e.preventDefault();
@@ -183,6 +190,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
     host.replaceChildren(cpu);
     redraw();
   }
+  cpu.addEventListener("contextrestored", redraw);
   gpu.addEventListener("webglcontextlost", lost);
   gpu.addEventListener("webglcontextrestored", useContext);
   return {
@@ -227,7 +235,16 @@ export function renderer(host: HTMLElement, redraw: () => void) {
         ctx.clearRect(0, 0, s.width, s.height);
       }
       const edge = dark ? "#63bfa3" : "#2b8773";
+      if (hardware && (!boxes || boxes.length < shapes.length * 20))
+        boxes = new Float32Array(
+          20 *
+            Math.min(
+              capacity,
+              2 ** Math.ceil(Math.log2(Math.max(64, shapes.length))),
+            ),
+        );
       let count = 0;
+      let edgeSet = false;
       for (const p of shapes) {
         // Transform and clip in doubles before packing for the GPU.
         const pos = screen(c, s, p);
@@ -244,6 +261,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
         const tint = p.style || p.color ? (p.color ?? 0) : -1;
         if (ctx) {
           if (tint >= 0) {
+            edgeSet = false;
             ctx.fillStyle = palette(dark)[tint]!;
             ctx.strokeStyle = dark ? "#ffffff35" : "#21302d38";
             ctx.beginPath();
@@ -252,14 +270,15 @@ export function renderer(host: HTMLElement, redraw: () => void) {
             ctx.stroke();
             continue;
           }
-          ctx.fillStyle = edge;
+          if (!edgeSet) ctx.fillStyle = edge;
+          edgeSet = true;
           ctx.fillRect(x, y, w, h);
           if (Math.min(w, h) >= 14) {
+            edgeSet = false;
             ctx.fillStyle = dark ? "#26423d" : "#def2eb";
             ctx.fillRect(x + 3, y + 1, w - 4, h - 2);
           }
-        } else {
-          boxes ??= new Float32Array(capacity * 20);
+        } else if (boxes) {
           for (let i = 0; i < 4; i++) {
             boxes[count++] = x;
             boxes[count++] = y;
@@ -272,6 +291,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
       if (boxes) hardware?.paint(boxes, count / 20, s, dark);
     },
     dispose() {
+      cpu.removeEventListener("contextrestored", redraw);
       gpu.removeEventListener("webglcontextlost", lost);
       gpu.removeEventListener("webglcontextrestored", useContext);
       hardware?.dispose();

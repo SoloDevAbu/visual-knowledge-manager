@@ -10,8 +10,45 @@ export type Command = {
 };
 type Entry = Command & { bytes: number; time: number };
 type Submit = (edits: Edit[], next: Shape[]) => Promise<void>;
-const byteSize = (value: unknown) =>
-  new TextEncoder().encode(JSON.stringify(value)).length;
+// Shape fields are numbers, null, validated ASCII ids or an immutable
+// card. Count JSON delimiters in place and encode only new card payloads.
+const weights = new WeakMap<object, number>();
+const encoder = new TextEncoder();
+export function commandBytes(command: Command) {
+  const { before, after, selection } = command;
+  let bytes = JSON.stringify({
+    ...command,
+    before: [],
+    after: [],
+    selection: selection && [],
+  }).length;
+  if (selection?.length) {
+    for (const id of selection) bytes += id.length + 3;
+    bytes--;
+  }
+  for (const side of [before, after]) {
+    if (side.length) bytes--;
+    for (const row of side) {
+      bytes += 2; // braces and row separator, less the first field separator
+      for (const key in row) {
+        const value = row[key as keyof Shape];
+        if (value === undefined) continue;
+        bytes += key.length + 4;
+        if (value && typeof value === "object") {
+          let n = weights.get(value);
+          if (n === undefined) {
+            n = encoder.encode(JSON.stringify(value)).length;
+            weights.set(value, n);
+          }
+          bytes += n;
+        } else
+          bytes +=
+            typeof value === "string" ? value.length + 2 : String(value).length;
+      }
+    }
+  }
+  return bytes;
+}
 const limit = 16 * 1024 * 1024;
 export class History {
   past: Entry[] = [];
@@ -37,12 +74,8 @@ export class History {
     if (!rows.length) return;
     if (rows.length > capacity)
       throw new Error("Select at most 12,000 placements.");
-    const bytes = replay ? (command as Entry).bytes : byteSize(command);
-    if (bytes > limit)
-      throw new Error(
-        "Edit exceeds the 16 MiB history limit. Select fewer cards.",
-      );
-    const existing = new Map(from.map((p) => [p.id, p]));
+    const existing = new Map<string, Shape>();
+    for (const p of from) existing.set(p.id, p);
     const next: Shape[] = [];
     const edits: Edit[] = rows.map((p) => {
       const prev = existing.get(p.id);
@@ -60,7 +93,11 @@ export class History {
         next.push({
           ...p,
           revision: (restore ?? revision) + 1,
-          card: p.card && { ...p.card, revision: itemRevision + Number(write) },
+          card:
+            p.card &&
+            (write || p.card.revision !== itemRevision
+              ? { ...p.card, revision: itemRevision + Number(write) }
+              : p.card),
         });
       return {
         ...p,
@@ -70,11 +107,42 @@ export class History {
         style: p.style ?? 0,
         color: p.color ?? 0,
         cluster: p.cluster ?? null,
+        whole_group:
+          prev?.cluster && !command.selection && !content
+            ? prev.cluster
+            : undefined,
+        stationary:
+          (prev &&
+            p.x === prev.x &&
+            p.y === prev.y &&
+            p.width === prev.width &&
+            p.height === prev.height) ||
+          undefined,
         remove: !to.length,
         card:
           write && p.card ? { ...p.card, revision: itemRevision } : undefined,
       };
     });
+    const branching = this.future.length > 0;
+
+    const time = performance.now(),
+      previous = this.past.at(-1);
+    const merge =
+      !branching &&
+      command.nudge &&
+      previous?.nudge &&
+      time - previous.time < 450 &&
+      before.length === previous.after.length &&
+      before.every((p, i) => p.id === previous.after[i]?.id);
+
+    const entryBefore = merge ? previous.before : before;
+    const bytes = replay
+      ? (command as Entry).bytes
+      : commandBytes({ ...command, before: entryBefore, after: next });
+    if (bytes > limit)
+      throw new Error(
+        "Edit exceeds the 16 MiB history limit. Select fewer cards.",
+      );
     this.busy = true;
     try {
       await submit(edits, next);
@@ -92,20 +160,13 @@ export class History {
     else {
       for (const c of this.future) this.bytes -= c.bytes;
       this.future = [];
-      const time = performance.now(),
-        previous = this.past.at(-1);
-      const merge =
-        command.nudge &&
-        previous?.nudge &&
-        time - previous.time < 450 &&
-        before.length === previous.after.length &&
-        before.every((p, i) => p.id === previous.after[i]?.id);
       if (merge) {
         this.bytes -= this.past.pop()!.bytes;
       }
       const entry = {
         ...command,
-        before: merge ? previous.before : before,
+        after: next,
+        before: entryBefore,
         time,
         bytes,
       };
@@ -113,12 +174,18 @@ export class History {
       this.bytes += bytes;
       while (this.past.length > 100 || this.bytes > limit)
         this.bytes -= this.past.shift()!.bytes;
-      if (this.revisions.size > 24000 || this.items.size > 24000) {
-        const keep = new Set(
-          this.past.flatMap((c) => (c.after.length ? c.after : c.before)),
-        );
-        const ids = new Set(Array.from(keep, (p) => p.id)),
-          items = new Set(Array.from(keep, (p) => p.item));
+      if (
+        this.revisions.size > capacity ||
+        this.items.size > capacity ||
+        branching
+      ) {
+        const ids = new Set<string>(),
+          items = new Set<string>();
+        for (const c of this.past)
+          for (const p of c.after.length ? c.after : c.before) {
+            ids.add(p.id);
+            items.add(p.item);
+          }
         for (const id of this.revisions.keys())
           if (!ids.has(id)) this.revisions.delete(id);
         for (const id of this.items.keys())

@@ -151,8 +151,22 @@ impl Workers {
                     let mut store = None;
                     loop {
                         // Drop the receiver lock before running work.
-                        let next = queue.lock().expect("receiver lock").recv();
-                        let Ok(task) = next else { break };
+                        // Sleep indefinitely unless the writer has abandoned
+                        // edit buffers to reclaim. No polling when idle.
+                        let timeout = store.as_mut().and_then(Store::pending_timeout);
+                        let task = {
+                            let receiver = queue.lock().expect("receiver lock");
+                            if let Some(t) = timeout {
+                                match receiver.recv_timeout(t) {
+                                    Ok(task) => task,
+                                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                                    Err(_) => break,
+                                }
+                            } else {
+                                let Ok(task) = receiver.recv() else { break };
+                                task
+                            }
+                        };
                         let result = catch_unwind(AssertUnwindSafe(|| {
                             let job = match task.job {
                                 Work::Blocking(run) => return run(),

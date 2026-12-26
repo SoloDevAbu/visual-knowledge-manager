@@ -1,3 +1,4 @@
+import { textLayout, layer as ink } from "./overlay";
 import { it, expect, vi, afterEach } from "vitest";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { boardData } from "../data/canvas";
@@ -147,4 +148,101 @@ it("prioritizes the exact viewport after overscan saturates the scene", async ()
   loader.update(view, outer);
   await vi.waitFor(() => expect(loader.scene.visible(view)).toEqual([p]));
   loader.dispose();
+});
+
+it("reuses stack order while panning and invalidates it on edits", () => {
+  const scene = new Scene(),
+    r = viewport(origin, size);
+  scene.reset(r);
+  const read = vi.fn(() => 5);
+  scene.add({
+    ...p,
+    get z() {
+      return read();
+    },
+  });
+  scene.add({ ...p, id: "b" });
+  expect(scene.visible(r).map((q) => q.id)).toEqual(["b", "a"]);
+  read.mockClear();
+  scene.visible({ ...r, left: r.left + 1 });
+  expect(read).not.toHaveBeenCalled();
+  scene.add({ ...p, id: "b", z: 20 });
+  expect(scene.visible(r).map((q) => q.id)).toEqual(["a", "b"]);
+  scene.remove("b");
+  expect(scene.visible(r)).toHaveLength(1);
+  scene.clear();
+  expect(scene.visible(r)).toHaveLength(0);
+});
+
+it("refills saturated overlaps without retaining low layers at the expense of higher hits", async () => {
+  const first = viewport(origin, size),
+    second = { ...first, right: first.right + 1 };
+  let refills = 0;
+  const loader = new WindowLoader(
+    async (q) => {
+      if (q.bounds === first) return [p];
+      if (!q.after && !q.exclude) refills++;
+      const z = q.after?.[0] ?? 12001;
+      return Array.from({ length: 100 }, (_, i) => ({
+        ...p,
+        z: z - i - 1,
+        id: String(z - i - 1),
+      }));
+    },
+    () => {},
+    () => {
+      throw Error("load failed");
+    },
+  );
+  loader.update(first, first);
+  await vi.waitFor(() => expect(loader.scene.size).toBe(1));
+  loader.update(second, second);
+  await vi.waitFor(() => expect(loader.limited).toBe(true));
+  expect(refills).toBe(1);
+  expect(loader.scene.visible(second)[0]?.z).toBe(1);
+  loader.dispose();
+});
+
+it("bounds wrap caching and invalidates it only on layout inputs", () => {
+  const layout = textLayout();
+  const ctx = {
+    measureText: vi.fn(() => ({ width: 60 })),
+  } as unknown as CanvasRenderingContext2D;
+  const note = {
+    ...p,
+    height: 100,
+    card: { title: "T", text: "one two three", revision: 1 },
+  };
+  const lines = layout(ctx, note, true);
+  expect(layout(ctx, { ...note, x: 100 }, true)).toBe(lines);
+  expect(ctx.measureText).toHaveBeenCalledTimes(2);
+  expect(layout(ctx, { ...note, width: 80 }, true)).not.toBe(lines);
+  expect(
+    layout(ctx, { ...note, card: { ...note.card, text: "changed" } }, true),
+  ).toEqual(["changed "]);
+  const old = layout(ctx, note, true);
+  for (let i = 0; i < 513; i++) layout(ctx, { ...note, id: String(i) }, true);
+  expect(layout(ctx, note, true)).not.toBe(old);
+});
+
+it("clears the previous damage with handle padding and releases both overlays", () => {
+  const host = document.createElement("div");
+  const ctx = { clearRect: vi.fn(), setTransform: vi.fn() };
+  const mock = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+  try {
+    const top = ink(host, true),
+      base = ink(host);
+    top.begin(size, true, { left: 20, top: 20, right: 60, bottom: 60 });
+    top.begin(size, true);
+    expect(ctx.clearRect).toHaveBeenLastCalledWith(12, 12, 56, 56);
+    base.begin(size, true);
+    expect(host.lastElementChild?.hasAttribute("data-feedback")).toBe(true);
+    top.dispose();
+    base.dispose();
+    expect(host.children).toHaveLength(0);
+  } finally {
+    mock.mockRestore();
+  }
 });

@@ -4,7 +4,12 @@ import { boardData } from "../data/canvas";
 import { newId } from "../data/storage";
 import { origin, world, screen, type Shape } from "./geometry";
 import { Scene, WindowLoader } from "./scene";
-import { History } from "./history";
+import {
+  History,
+  commandBytes,
+  historyFor,
+  invalidateHistory,
+} from "./history";
 import {
   arrange,
   bounds,
@@ -228,4 +233,137 @@ it("orders reopening after pending edit chunks without leaking them to another b
     clearMocks();
     vi.unstubAllGlobals();
   }
+});
+
+it("does not coalesce across an undo branch and keeps immutable acknowledged cards", async () => {
+  const h = new History();
+  const submit = vi.fn(async () => {});
+  const p = card();
+  const move = async (before: Shape, nudge: boolean) =>
+    (await h.apply(
+      { before: [before], after: translate([before], 1, 0), nudge },
+      submit,
+    ))!.next[0]!;
+  const a = await move(p, true);
+  expect(a.card).toBe(p.card);
+  await move(a, false);
+  const back = (await h.apply("undo", submit))!.next[0]!;
+  await move(back, true);
+  expect(h.past).toHaveLength(2);
+  expect(h.future).toHaveLength(0);
+  expect((await h.apply("undo", submit))!.next[0]?.x).toBe(1);
+});
+
+it("protects shared content on undo after a conflicting item revision", async () => {
+  const h = new History(),
+    p = card();
+  const saved = await h.apply(
+    {
+      before: [p],
+      after: [{ ...p, card: { ...p.card!, text: "New" } }],
+      content: true,
+    },
+    async () => {},
+  );
+  expect(saved!.next[0]?.card?.revision).toBe(2);
+  await expect(
+    h.apply("undo", async (edits) => {
+      expect(edits[0]?.card).toMatchObject({ text: "Body", revision: 2 });
+      expect(edits[0]?.stationary).toBe(true);
+      throw "conflict";
+    }),
+  ).rejects.toBe("conflict");
+  expect(h.past).toHaveLength(1);
+  expect((await h.apply("undo", async () => {}))!.next[0]?.card).toMatchObject({
+    text: "Body",
+    revision: 3,
+  });
+  expect((await h.apply("redo", async () => {}))!.next[0]?.card).toMatchObject({
+    text: "New",
+    revision: 4,
+  });
+});
+
+it("uses full geometry batches and a one-row edge query without sending card bodies", async () => {
+  const rows = Array.from({ length: 201 }, () => card());
+  const chunks: number[] = [];
+  vi.stubGlobal("isTauri", true);
+  mockIPC(async (_, args) => {
+    const { op, gesture, query } = JSON.parse(
+      (args as { request: string }).request,
+    );
+    if (op === "stack") {
+      expect(query.limit).toBe(1);
+      return [rows[0]];
+    }
+    chunks.push(gesture.edits.length);
+    expect(gesture.edits[0].card).toBeUndefined();
+    return null;
+  });
+  try {
+    const db = boardData({ workspace: newId(), board: newId() }, true);
+    expect(await edge(db, 1)).toBe(2);
+    await new History().apply(
+      { before: rows, after: translate(rows, 1, 0) },
+      db.submit,
+    );
+    expect(chunks).toEqual([100, 100, 1]);
+  } finally {
+    clearMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("rejects duplicate pages, stale tied layers and cancelled partial results", async () => {
+  const db = data(),
+    a = card(),
+    b = card();
+  db.stack = async () => [a, a];
+  await expect(collect(db, () => true)).rejects.toBe("conflict");
+  db.stack = async (q) => (q.after ? [b] : [b, { ...a, revision: 2 }]);
+  await expect(layer(db, [a], "forward", () => true)).rejects.toBe("conflict");
+  let live = true;
+  db.stack = async () => {
+    live = false;
+    return [a];
+  };
+  expect(await collect(db, () => live)).toEqual([]);
+});
+
+it("reuses geometry only within the current gesture", () => {
+  const start = [card(), card(100)];
+  const scratch = translate(start, 10, 20);
+  const next = translate(start, 11, 10, scratch);
+  expect(next[0]).toBe(scratch[0]);
+  expect(next[1]?.x).toBe(111);
+  expect(start[1]?.x).toBe(100);
+});
+
+it("matches the encoded history limit including unicode, escapes and optional fields", () => {
+  const a = {
+    ...card(-0),
+    cluster: null,
+    card: { title: "🪴", text: 'line\n"岩"\t', revision: 11 },
+  };
+  const b = {
+    ...card(1e-7),
+    cluster: newId(),
+    style: undefined,
+    card: undefined,
+  };
+  for (const c of [
+    { before: [a, b], after: [], selection: [a.id, b.id] },
+    { before: [], after: [b, a], content: true },
+    { before: [a], after: [a], nudge: true, selection: [] },
+  ])
+    expect(commandBytes(c)).toBe(
+      new TextEncoder().encode(JSON.stringify(c)).length,
+    );
+});
+it("evicts the least recently opened history after four boards", () => {
+  const ids = Array.from({ length: 5 }, newId);
+  const list = ids.map(historyFor);
+  expect(historyFor(ids[4]!)).toBe(list[4]);
+  expect(historyFor(ids[0]!)).not.toBe(list[0]);
+  ids.forEach(invalidateHistory);
 });

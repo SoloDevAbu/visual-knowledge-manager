@@ -24,14 +24,24 @@ export async function collect(
     const last = page.at(-1)!;
     after = [last.z, last.id];
   }
+  if (!alive()) return [];
+  if (new Set(rows.map((p) => p.id)).size !== rows.length) throw "conflict";
   return rows;
 }
 export async function expand(data: Data, alive: () => boolean, rows: Shape[]) {
   const all = new Map(rows.map((p) => [p.id, p]));
   for (const cluster of new Set(rows.map((p) => p.cluster))) {
     if (!cluster || !alive()) continue;
-    for (const p of await collect(data, alive, undefined, cluster))
+    const group = await collect(data, alive, undefined, cluster);
+    if (!alive()) return [];
+    for (const p of group) {
+      if (
+        p.cluster !== cluster ||
+        (all.has(p.id) && all.get(p.id)?.revision !== p.revision)
+      )
+        throw "conflict";
       all.set(p.id, p);
+    }
     if (all.size > capacity) throw new Error(tooMany);
   }
   return [...all.values()];
@@ -39,7 +49,7 @@ export async function expand(data: Data, alive: () => boolean, rows: Shape[]) {
 const overflow =
   "Layer limit reached. Move fewer cards or reorder the edge layer first.";
 export async function edge(data: Data, count: number, front = true) {
-  const p = (await data.stack({ ascending: !front }))[0];
+  const p = (await data.stack({ ascending: !front, limit: 1 }))[0];
   const start = front ? (p?.z ?? 0) + 1 : (p?.z ?? 0) - count;
   if (start + count - 1 > 2147483647 || start < -2147483648)
     throw new Error(overflow);
@@ -105,6 +115,11 @@ async function normalize(
   const selection = selected.map((p) => p.id),
     ids = new Set(selection);
   const original = await collect(data, alive);
+  if (alive()) {
+    const byId = new Map(original.map((p) => [p.id, p]));
+    if (selected.some((p) => byId.get(p.id)?.revision !== p.revision))
+      throw "conflict";
+  }
   const rows = [...original].sort(order);
   if (!ascending) rows.reverse();
   for (let i = rows.length - 2; i >= 0; i--)
@@ -121,6 +136,7 @@ async function normalize(
 type Clip = { workspace: string; rows: Shape[]; count: number };
 let clipboard: Clip | undefined;
 export function copy(workspace: string, selected: Shape[]) {
+  const encoder = new TextEncoder();
   if (
     !selected.length ||
     selected.length > capacity ||
@@ -137,12 +153,19 @@ export function copy(workspace: string, selected: Shape[]) {
           (!p.card ||
             ![1, 2].includes(p.style ?? 0) ||
             !p.card.title.trim() ||
-            new TextEncoder().encode(p.card.text).length > 1500)),
+            encoder.encode(p.card.text).length > 1500)),
     )
   )
     throw new Error("Cannot copy an invalid or incomplete card.");
-  if (new TextEncoder().encode(JSON.stringify(selected)).length > 200 * 1024)
-    throw new Error("Clipboard limit is 200 KiB. Select fewer cards.");
+  // Bound temporary strings even for a rejected selection.
+  let bytes = 2;
+  for (let i = 0; i < selected.length; i += 50) {
+    bytes +=
+      encoder.encode(JSON.stringify(selected.slice(i, i + 50))).length -
+      (i ? 1 : 2);
+    if (bytes > 200 * 1024)
+      throw new Error("Clipboard limit is 200 KiB. Select fewer cards.");
+  }
   return { workspace, rows: [...selected].sort(order), count: 0 };
 }
 export function remember(clip: Clip) {

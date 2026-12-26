@@ -259,6 +259,7 @@ fn paging() {
 #[test]
 #[ignore = "manual canvas stress"]
 fn spatial() {
+    group_cost();
     for n in [1000, 10000, 100000] {
         run(n)
     }
@@ -278,6 +279,8 @@ fn card_edit(n: usize, revision: i64) -> Edit {
         color: 3,
         style: 2,
         cluster: Some(id(71)),
+        stationary: false,
+        whole_group: None,
         remove: false,
         restore: None,
         item_revision: None,
@@ -301,6 +304,7 @@ fn atomic_gestures_conflicts_shared_items_and_reopen() {
     let (dir, mut db) = setup();
     let t = target(2);
     let stack = Stack {
+        limit: None,
         ascending: true,
         cluster: Some(id(71)),
         after: None,
@@ -440,4 +444,151 @@ fn schema_four_migrates_existing_views_and_spatial_entries() {
         .file_name()
         .to_string_lossy()
         .ends_with(".v4.backup.sqlite3")));
+}
+
+#[test]
+fn rejected_chunks_cannot_resume_and_late_failures_roll_back() {
+    let (_dir, mut db) = setup();
+    let first = || edits(0, 101, (10..110).map(|n| card_edit(n, 0)).collect());
+    db.edit(target(2), first()).unwrap();
+    let mut bad = card_edit(110, 0);
+    bad.color = 6;
+    assert_eq!(
+        db.edit(target(2), edits(100, 101, vec![bad])),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        db.edit(target(2), edits(100, 101, vec![card_edit(110, 0)])),
+        Err(Error::Conflict)
+    );
+    db.edit(target(2), first()).unwrap();
+    assert_eq!(
+        db.edit(target(2), edits(100, 101, vec![card_edit(10, 0)])),
+        Err(Error::Invalid)
+    );
+    assert!(db
+        .viewport(&target(2), &window(0., 0., 100.))
+        .unwrap()
+        .is_empty());
+    assert!(db.get(Kind::Item, &id(1000010)).is_err());
+    db.edit(target(2), first()).unwrap();
+    assert_eq!(
+        db.edit(target(999), edits(100, 101, vec![card_edit(110, 0)])),
+        Err(Error::Conflict)
+    );
+    db.edit(target(2), first()).unwrap();
+    db.edit(target(2), edits(100, 101, vec![card_edit(110, 0)]))
+        .unwrap();
+    let mut q = Stack {
+        limit: Some(1),
+        ascending: false,
+        after: None,
+        cluster: None,
+    };
+    let edge = db.stack(&target(2), &q).unwrap();
+    assert_eq!(edge.len(), 1);
+    assert_eq!(edge[0].id, id(110));
+    for n in [0, 101] {
+        q.limit = Some(n);
+        assert!(matches!(db.stack(&target(2), &q), Err(Error::Invalid)));
+    }
+}
+
+#[test]
+fn stationary_edits_verify_geometry_and_skip_spatial_writes() {
+    let (dir, mut db) = setup();
+    db.edit(target(2), edits(0, 1, vec![card_edit(10, 0)]))
+        .unwrap();
+    let probe = Connection::open(dir.path().join(FILE)).unwrap();
+    probe.execute_batch("CREATE TRIGGER spatial_probe AFTER UPDATE OF x,y,width,height ON placements BEGIN SELECT RAISE(ABORT,'unexpected spatial work'); END;").unwrap();
+    let mut edit = card_edit(10, 1);
+    edit.stationary = true;
+    edit.z = i32::MAX;
+    edit.cluster = None;
+    db.edit(target(2), edits(0, 1, vec![edit])).unwrap();
+    let mut stale = card_edit(10, 2);
+    stale.stationary = true;
+    stale.y = 500.;
+    assert_eq!(
+        db.edit(target(2), edits(0, 1, vec![stale])),
+        Err(Error::Conflict)
+    );
+    let row = &db.viewport(&target(2), &window(5., 5., 10.)).unwrap()[0];
+    assert_eq!(
+        (row.z, row.revision, row.cluster.as_ref()),
+        (i32::MAX, 2, None)
+    );
+}
+
+#[test]
+fn newly_joined_group_member_prevents_partial_delete() {
+    let (_dir, mut db) = setup();
+    db.edit(
+        target(2),
+        edits(0, 2, vec![card_edit(10, 0), card_edit(11, 0)]),
+    )
+    .unwrap();
+    let remove = |n| {
+        let mut edit = card_edit(n, 1);
+        edit.remove = true;
+        edit.whole_group = Some(id(71));
+        edit
+    };
+    assert_eq!(
+        db.edit(target(2), edits(0, 1, vec![remove(10)])),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        db.viewport(&target(2), &window(0., 0., 100.))
+            .unwrap()
+            .len(),
+        2
+    );
+    db.edit(target(2), edits(0, 2, vec![remove(10), remove(11)]))
+        .unwrap();
+    assert!(db
+        .viewport(&target(2), &window(0., 0., 100.))
+        .unwrap()
+        .is_empty());
+}
+
+fn group_cost() {
+    let (_dir, mut db) = setup();
+    let mut motion = vec![];
+    let mut metadata = vec![];
+    for revision in 0..=60 {
+        let start = Instant::now();
+        let fixed = revision % 2 == 0;
+        for offset in (0..1000).step_by(100) {
+            let changes = (offset..offset + 100)
+                .map(|n| {
+                    let mut e = card_edit(n + 10, revision);
+                    if revision > 0 {
+                        e.item_revision = Some(1);
+                        e.whole_group = e.cluster.clone();
+                        e.stationary = fixed;
+                    }
+                    e.x = n as f64 * 200. + ((revision + 1) / 2 % 2) as f64;
+                    e.color = (revision / 2 % 6) as u8;
+                    e
+                })
+                .collect();
+            db.edit(target(2), edits(offset, 1000, changes)).unwrap();
+        }
+        if revision > 0 {
+            let samples = if fixed { &mut metadata } else { &mut motion };
+            samples.push(start.elapsed().as_secs_f64() * 1000.);
+        }
+    }
+    for (name, mut times) in [("motion", motion), ("metadata", metadata)] {
+        times.sort_by(f64::total_cmp);
+        println!(
+            "group=1000 {name} p50/p95 ms {:.2}/{:.2}",
+            times[14], times[28]
+        );
+    }
+    assert_eq!(
+        db.viewport(&target(2), &window(0., 0., 10.)).unwrap()[0].revision,
+        61
+    );
 }

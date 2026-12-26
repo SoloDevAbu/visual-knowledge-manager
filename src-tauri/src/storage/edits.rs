@@ -10,6 +10,8 @@ use crate::{
 };
 use rusqlite::{params, TransactionBehavior};
 use serde::{Deserialize, Serialize};
+use std::time::{Duration, Instant};
+const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +34,9 @@ pub struct Edit {
     pub style: u8,
     pub color: u8,
     pub cluster: Option<String>,
+    #[serde(default)]
+    pub stationary: bool,
+    pub whole_group: Option<String>,
     pub remove: bool,
     pub card: Option<Card>,
     pub restore: Option<i64>,
@@ -46,12 +51,14 @@ pub struct Gesture {
     pub edits: Vec<Edit>,
 }
 pub(super) struct Pending {
+    received: Instant,
     target: BoardRef,
     gesture: Gesture,
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stack {
+    pub limit: Option<u16>,
     pub ascending: bool,
     pub after: Option<(i32, String)>,
     pub cluster: Option<String>,
@@ -63,6 +70,7 @@ impl Edit {
                 && valid_id(&self.item)
                 && valid_revision(self.revision)
                 && self.item_revision.is_none_or(valid_revision)
+                && self.whole_group.as_deref().is_none_or(valid_id)
                 && self.cluster.as_deref().is_none_or(valid_id)
                 && self.style <= 2
                 && self.color <= 5
@@ -159,8 +167,16 @@ impl Edit {
                 self.restore.unwrap_or(0) + 1
             ])?
         } else {
-            let sql = "UPDATE placements SET x=?5,y=?6,width=?7,height=?8,z=?9,style=?10,color=?11,cluster=?12,
-                       updated_at=?13,revision=revision+1 WHERE id=?1 AND workspace=?2 AND board=?3 AND item=?4 AND revision=?14";
+            // UPDATE OF triggers fire even when a value stays identical.
+            // Verify the hint against the database before skipping the R-tree.
+            let sql = if self.stationary {
+                "UPDATE placements SET z=?9,style=?10,color=?11,cluster=?12,
+                updated_at=?13,revision=revision+1 WHERE id=?1 AND workspace=?2 AND board=?3 AND item=?4 AND revision=?14
+                AND x=?5 AND y=?6 AND width=?7 AND height=?8"
+            } else {
+                "UPDATE placements SET x=?5,y=?6,width=?7,height=?8,z=?9,style=?10,color=?11,cluster=?12,
+                       updated_at=?13,revision=revision+1 WHERE id=?1 AND workspace=?2 AND board=?3 AND item=?4 AND revision=?14"
+            };
             db.prepare_cached(sql)?.execute(params![
                 id, workspace, board, item, x, y, width, height, z, style, color, cluster, now,
                 revision
@@ -173,7 +189,17 @@ impl Edit {
     }
 }
 impl Store {
+    pub(crate) fn pending_timeout(&mut self) -> Option<Duration> {
+        let remaining = CHUNK_TIMEOUT.checked_sub(self.1.as_ref()?.received.elapsed());
+        if remaining.is_none() {
+            self.1 = None;
+        }
+        remaining
+    }
     pub fn edit(&mut self, target: BoardRef, chunk: Gesture) -> Result<()> {
+        // Consume staging before validation. A failed continuation must
+        // never leave a partially rejected gesture eligible for commit.
+        let staged = self.1.take();
         target.validate()?;
         ensure(
             valid_id(&chunk.token)
@@ -185,12 +211,11 @@ impl Store {
         for e in &chunk.edits {
             e.validate()?;
         }
-        if chunk.offset == 0 {
-            self.1 = None;
-        }
         let mut gesture = chunk;
         if gesture.offset > 0 {
-            let pending = self.1.take().ok_or(Error::Conflict)?;
+            let pending = staged
+                .filter(|p| p.received.elapsed() < CHUNK_TIMEOUT)
+                .ok_or(Error::Conflict)?;
             if pending.target.board != target.board
                 || pending.target.workspace != target.workspace
                 || pending.gesture.token != gesture.token
@@ -204,7 +229,11 @@ impl Store {
             gesture = previous;
         }
         if gesture.edits.len() != gesture.total {
-            self.1 = Some(Pending { target, gesture });
+            self.1 = Some(Pending {
+                target,
+                gesture,
+                received: Instant::now(),
+            });
             return Ok(());
         }
         let tx = self
@@ -216,8 +245,26 @@ impl Store {
             |r| r.get(0),
         )?;
         let mut ids = std::collections::HashSet::new();
+        let mut groups = std::collections::HashSet::new();
         for edit in &gesture.edits {
             ensure(ids.insert(&edit.id))?;
+            if let Some(group) = &edit.whole_group {
+                groups.insert(group);
+            }
+        }
+        // A member can be added between paged selection and commit without
+        // changing the revisions of the original members.
+        for group in groups {
+            let mut stmt = tx.prepare_cached(
+                "SELECT id FROM placements WHERE board=?1 AND cluster=?2 LIMIT 12001",
+            )?;
+            for row in stmt.query_map(params![target.board, group], |r| r.get::<_, String>(0))? {
+                if !ids.contains(&row?) {
+                    return Err(Error::Conflict);
+                }
+            }
+        }
+        for edit in &gesture.edits {
             edit.write(&tx, &target, now)?;
         }
         tx.commit()?;
@@ -225,8 +272,10 @@ impl Store {
     }
     pub fn stack(&self, target: &BoardRef, q: &Stack) -> Result<Vec<Shape>> {
         target.validate()?;
+        let limit = q.limit.unwrap_or(crate::domain::MAX_PAGE);
         ensure(
-            q.cluster.as_deref().is_none_or(valid_id)
+            (1..=crate::domain::MAX_PAGE).contains(&limit)
+                && q.cluster.as_deref().is_none_or(valid_id)
                 && q.after.as_ref().is_none_or(|(_, id)| valid_id(id)),
         )?;
         let (dir, cmp) = if q.ascending {
@@ -256,10 +305,34 @@ impl Store {
                 q.cluster,
                 q.after.as_ref().map(|a| a.0),
                 q.after.as_ref().map(|a| &a.1),
-                100
+                limit
             ],
             decode,
         )?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
+}
+
+#[test]
+fn expired_staging_drops_without_another_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = Store::open(dir.path()).unwrap();
+    assert_eq!(db.pending_timeout(), None);
+    db.1 = Some(Pending {
+        received: Instant::now(),
+        target: BoardRef {
+            workspace: "a".repeat(32),
+            board: "b".repeat(32),
+        },
+        gesture: Gesture {
+            token: "c".repeat(32),
+            offset: 0,
+            total: 2,
+            edits: Vec::new(),
+        },
+    });
+    assert!(db.pending_timeout().is_some());
+    db.1.as_mut().unwrap().received -= CHUNK_TIMEOUT;
+    assert_eq!(db.pending_timeout(), None);
+    assert!(db.1.is_none());
 }
