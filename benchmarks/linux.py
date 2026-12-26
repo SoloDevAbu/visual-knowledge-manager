@@ -29,6 +29,17 @@ def snapshot(root):
     return ticks, rss
 
 
+def idle(pid, label):
+    root = psutil.Process(pid)
+    before, _ = snapshot(root)
+    start = time.monotonic()
+    time.sleep(15)
+    after, rss = snapshot(root)
+    print(label, "CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
+    print(label, "RSS (MiB)", rss / 2**20)
+    print(label, "PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
+
+
 def screen(path, expected):
     subprocess.run(["import", "-window", "root", path], check=True)
     source = path
@@ -118,6 +129,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
                                   "WHERE board=(SELECT board FROM preferences WHERE key='theme')").fetchone()
             if camera != (60, 1.25, 0, 1):
                 raise RuntimeError(f"Expected a coalesced camera save, got {camera}")
+            idle(app.pid, "Empty board")
             subprocess.run(["xdotool", "mousemove", "470", "340", "click", "--repeat", "2", "--delay", "80", "1"], check=True)
             time.sleep(.6)
             subprocess.run(["xdotool", "type", "Offline note"], check=True)
@@ -160,14 +172,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
                 raise RuntimeError("Camera did not survive restart")
         finally:
             conn.close()
-        before, _ = snapshot(psutil.Process(app.pid))
-        start = time.monotonic()
-        time.sleep(15)
-        root = psutil.Process(app.pid)
-        after, rss = snapshot(root)
-        print("Idle board CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
-        print("Idle board RSS (MiB)", rss / 2**20)
-        print("Idle board PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
+        idle(app.pid, "Idle board")
         print("Offline theme, selection, card, undo and camera persistence passed")
     finally:
         stop(app)

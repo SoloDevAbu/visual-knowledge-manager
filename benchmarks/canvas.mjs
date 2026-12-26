@@ -2,11 +2,13 @@
 import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
+import { profile } from "./composition.mjs";
 import { canvasFixture } from "../tests/canvasFixture.ts";
 
 // Sample the production bundle. The fixture computes only virtual page
 // projections. SQLite is exercised separately in the spatial benchmark.
 const server = await preview({
+  build: { outDir: process.env.AUDIT_DIST || "dist" },
   preview: { host: "127.0.0.1", port: 4176, strictPort: true },
 });
 try {
@@ -22,6 +24,8 @@ try {
       [100000, 12, false],
       [100000, 12, true],
     ]) {
+      const tracing = process.argv.includes("--trace");
+      if (tracing && pitch !== 12) continue;
       const page = await browser.newPage({
         viewport: { width: 1100, height: 720 },
       });
@@ -39,6 +43,20 @@ try {
       await page.goto("http://127.0.0.1:4176");
       const populated = ".drawing[data-renderer] canvas";
       await page.waitForSelector(populated);
+      if (tracing) {
+        await page.waitForFunction(
+          () =>
+            Number(document.querySelector(".surface").dataset.visible) > 2800,
+        );
+        await page.waitForTimeout(400);
+        const renderer = await page
+          .locator(".drawing")
+          .getAttribute("data-renderer");
+        const stages = await profile(page, cdp);
+        process.stdout.write(JSON.stringify({ renderer, stages }) + "\n");
+        await page.close();
+        continue;
+      }
       const initial = await heap();
       const result = await page.evaluate(async () => {
         const el = document.querySelector(".surface");
