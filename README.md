@@ -14,7 +14,16 @@ On a board, pan with Space + drag or the middle mouse button. Zoom around the po
 
 Double-click an empty spot or choose **Note card**. Tab from the title into the body. Double-click an existing note or select it and press Enter. Use Ctrl/Cmd with B, I, U, E, K or Shift+X for bold, italic, underline, inline code, links or strike. The toolbar adds headings, lists, quotes, alignment, color and highlights. Links are editable without contacting their destinations.
 
-Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pending changes. For edits already saved, close and use board Undo to reverse the session. A failed save keeps the editor open. Retry, save an independent copy or copy the text out before quitting. [Light theme](docs/screenshots/notes-light.png) · [Dark theme](docs/screenshots/notes-dark.png)
+Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pending changes. For edits already saved, close and use board Undo to reverse the session. A failed save keeps the editor open. Retry, save an independent copy or copy the text out before quitting. [Light theme](docs/screenshots/advanced-light.png) · [Dark theme](docs/screenshots/advanced-dark.png)
+
+### Writing in a note
+
+- Type `/` at the start of a paragraph or use **Insert block**. Choose a block with arrows and Enter. Use **Block actions** to move, duplicate or delete a top-level block. Alt+↑/↓ moves it and Ctrl/Cmd+Shift+D duplicates it.
+- Type `#`, `##`, `###`, `>`, `-`, `1.`, `---` or `[ ]` followed by a space. Use Ctrl/Cmd+Shift+9 for a task, Enter to continue, Tab and Shift+Tab to nest and Ctrl/Cmd+Shift+Enter to check it. Use paired asterisks, underscores, double tildes or backticks for inline formatting.
+- Insert a table, drag column edges, Tab between cells and select across cells for **Table actions**. Paste a tab-separated rectangle from a spreadsheet.
+- Start a line with three backticks and a language such as `rust`, then press Enter. Click the code to choose a language, copy, wrap or number lines. Tab indents selected lines.
+- Type `[[` and choose an existing note. Clicking its label saves your draft and opens the target, even after a rename. The label retains its original text.
+- Use **Markdown source** to switch views or **Block actions** to paste or copy Markdown. Review any simplification warning first. Structured notes can hold formatting and merged cells that Markdown cannot express.
 
 ### Editing a board
 

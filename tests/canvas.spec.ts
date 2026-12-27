@@ -153,6 +153,8 @@ test("WebGL2 draws an indexed batch and recovers after context loss", async ({
   const frames = await surface.getAttribute("data-frame");
   await surface.press("+");
   await expect(surface).not.toHaveAttribute("data-frame", frames!);
+  const percentage = page.locator(".percentage");
+  await expect(percentage).toHaveText("125%");
   await expect(root).toHaveAttribute("data-growth", growth!);
   const handle = await drawing.locator("canvas").elementHandle();
   const ext = await handle!.evaluateHandle((n: HTMLCanvasElement) => {
@@ -163,9 +165,11 @@ test("WebGL2 draws an indexed batch and recovers after context loss", async ({
   await ext.evaluate((e) => e.loseContext());
   await expect(drawing).toHaveAttribute("data-renderer", "2d");
   await page.locator(".surface").press("+");
-  await expect(page.locator(".percentage")).toHaveText("125%");
+  // A second zoom multiplies 125% by 1.25. Wait for the fallback frame.
+  await expect(percentage).toHaveText("156%");
   await ext.evaluate((e) => e.restoreContext());
   await expect(drawing).toHaveAttribute("data-renderer", "webgl2");
+  await expect(percentage).toHaveText("156%");
   await page.getByRole("button", { name: "Overview" }).click();
   await expect
     .poll(() =>

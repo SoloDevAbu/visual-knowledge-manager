@@ -21,7 +21,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 6;
+pub const VERSION: i64 = 7;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; VERSION as usize] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
@@ -30,6 +30,7 @@ const MIGRATIONS: [&str; VERSION as usize] = [
     include_str!("storage/004.sql"),
     include_str!("storage/005.sql"),
     include_str!("storage/006.sql"),
+    include_str!("storage/007.sql"),
 ];
 
 pub struct Store(Connection, Option<edits::Pending>);

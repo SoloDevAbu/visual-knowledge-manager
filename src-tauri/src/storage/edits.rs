@@ -143,9 +143,9 @@ impl Edit {
                 }
             }
             if let Some(doc) = &c.document {
-                let (json, text) = super::notes::encode(doc, &c.text)?;
+                let (json, text) = super::notes::encode(db, workspace, doc, &c.text)?;
                 db.prepare_cached("INSERT INTO note_documents(item,format_version,document,plain_text)
-                VALUES(?1,2,?2,?3) ON CONFLICT(item) DO UPDATE SET document=excluded.document,plain_text=excluded.plain_text")?.execute(params![item,json,text])?;
+                VALUES(?1,3,?2,?3) ON CONFLICT(item) DO UPDATE SET format_version=3,document=excluded.document,plain_text=excluded.plain_text")?.execute(params![item,json,text])?;
             } else if c.revision > 0
                 && db
                     .prepare_cached("SELECT 1 FROM note_documents WHERE item=?1")?

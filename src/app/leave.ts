@@ -10,3 +10,32 @@ export function defer(action: () => void) {
   });
   return true;
 }
+
+import type { Destination } from "../data/contracts";
+import { useTheme } from "../state/theme";
+let next: Destination | undefined;
+let show: ((d: Destination) => void) | undefined;
+export function reveal(d: Destination) {
+  const { prefs, patch } = useTheme.getState();
+  if (prefs.board === d.board) show?.(d);
+  else {
+    next = d;
+    patch({ board: d.board });
+  }
+}
+export function connect(
+  board: string,
+  open: (d: Destination) => void,
+  signal: AbortSignal,
+) {
+  show = open;
+  if (next?.board === board) open(next);
+  next = undefined;
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (show === open) show = undefined;
+    },
+    { once: true },
+  );
+}

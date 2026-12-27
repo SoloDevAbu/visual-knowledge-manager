@@ -19,11 +19,17 @@ if webkit.exists():
                  webkit, lib / webkit.name])
 
 
-def check_note(conn):
+def check_note(conn, task=False):
     import json
     version, body, plain = conn.execute("SELECT format_version,document,plain_text FROM note_documents").fetchone()
     first = json.loads(body)["content"][0]["content"][0]
-    if version != 2 or plain != "Persistent body" or first.get("marks") != [{"type": "strong"}]:
+    expected = "Persistent body"
+    if task:
+        expected += "\n[x] Completed"
+        item = json.loads(body)["content"][1]["content"][0]
+        if item["type"] != "list_item" or item["attrs"]["checked"] is not True:
+            raise RuntimeError("Missing completed task")
+    if version != 3 or plain != expected or first.get("marks") != [{"type": "strong"}]:
         raise RuntimeError("Rich note formatting or derived text lost")
 
 
@@ -112,7 +118,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (6,):
+            if conn.execute("PRAGMA user_version").fetchone() != (7,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -158,6 +164,12 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             time.sleep(.7)
             if conn.execute("SELECT x,revision FROM placements").fetchone() != (original, 3):
                 raise RuntimeError("No committed undo")
+            subprocess.run(["xdotool", "key", "Return"], check=True)
+            time.sleep(.6)
+            subprocess.run(["xdotool", "key", "ctrl+End", "Return"], check=True)
+            subprocess.run(["xdotool", "type", "--delay", "24", "[x] Completed"], check=True)
+            time.sleep(1.3)
+            check_note(conn, task=True)
         finally:
             conn.close()
     finally:
@@ -177,12 +189,12 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         time.sleep(1)
         conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
         try:
-            check_note(conn)
+            check_note(conn, task=True)
             if conn.execute("SELECT x,zoom,grid,revision FROM board_views").fetchone() != (108, 1.25, 0, 2):
                 raise RuntimeError("Camera did not survive restart")
         finally:
             conn.close()
         idle(app.pid, "Idle board")
-        print("Offline theme, selection, card, undo and camera persistence passed")
+        print("Offline theme, selection, card, task autosave, undo and camera persistence passed")
     finally:
         stop(app)

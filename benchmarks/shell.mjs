@@ -5,6 +5,10 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let markdownGzip = 0,
+  tableGzip = 0,
+  syntaxGzip = 0,
+  grammarCount = 0;
 let richGzip = 0,
   canvasGzip = 0,
   editingGzip = 0;
@@ -12,6 +16,18 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^markdown-[\w-]+\.js$/.test(f.name))
+      markdownGzip += gzipSync(data).length;
+    if (/^tables-[\w-]+\.(js|css)$/.test(f.name))
+      tableGzip += gzipSync(data).length;
+    if (
+      /^(syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-[\w-]+\.js$/.test(
+        f.name,
+      )
+    ) {
+      syntaxGzip += gzipSync(data).length;
+      if (!f.name.startsWith("syntax-")) grammarCount++;
+    }
     if (/^RichNote-[\w-]+\.(js|css)$/.test(f.name))
       richGzip += gzipSync(data).length;
     if (/^editing-[\w-]+\.(js|css)$/.test(f.name))
@@ -22,7 +38,25 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   });
 const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
-const shellGzip = gzip - canvasGzip - editingGzip - richGzip;
+const shellGzip =
+  gzip -
+  canvasGzip -
+  editingGzip -
+  richGzip -
+  markdownGzip -
+  tableGzip -
+  syntaxGzip;
+if (
+  !markdownGzip ||
+  markdownGzip > 50 * 1024 ||
+  !tableGzip ||
+  tableGzip > 13 * 1024 ||
+  grammarCount !== 11 ||
+  syntaxGzip > 32 * 1024
+)
+  throw Error(
+    JSON.stringify({ markdownGzip, tableGzip, syntaxGzip, grammarCount }),
+  );
 if (!richGzip || richGzip > 96 * 1024)
   throw Error("Rich editor exceeds 96 KiB gzip: " + richGzip);
 if (!canvasGzip || canvasGzip > 8 * 1024)
@@ -53,7 +87,9 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(start|renderer|editing|RichNote)-/.test(e.name),
+            /assets\/(start|renderer|editing|RichNote|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+              e.name,
+            ),
           ),
       )
     )
@@ -88,6 +124,9 @@ try {
         canvasGzip,
         editingGzip,
         richGzip,
+        markdownGzip,
+        tableGzip,
+        syntaxGzip,
         chromium: browser.version(),
         ...timing,
       }) + "\n",
