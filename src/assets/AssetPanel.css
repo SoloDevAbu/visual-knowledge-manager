@@ -1,0 +1,197 @@
+.assets {
+  width: min(930px, 94vw);
+  overflow: auto;
+  max-height: 88dvh;
+}
+.assets[open] {
+  display: flex;
+  flex-direction: column;
+}
+.assets .asset-bar,
+.assets .asset-info,
+.assets .asset-filters,
+.asset-details fieldset,
+.asset-details form,
+.asset-toast,
+.asset-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 20px;
+}
+.assets .asset-bar {
+  border-bottom: 1px solid var(--line);
+}
+.asset-bar span {
+  color: var(--muted);
+  margin-right: auto;
+  font-size: 13px;
+}
+.assets select,
+.asset-filters label,
+.asset-details input {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  min-height: 35px;
+  font-size: 13px;
+}
+.assets .asset-filters {
+  padding-bottom: 8px;
+}
+.asset-filters label {
+  flex: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.asset-filters input {
+  min-width: 72px;
+  flex: 1;
+  width: 100px;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+}
+.assets button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--active);
+}
+.assets .asset-grid,
+.assets .asset-list {
+  padding: 10px 20px 22px;
+  overflow-y: auto;
+  min-height: min(355px, 50vh);
+}
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.asset-grid button,
+.asset-list button {
+  display: grid;
+  text-align: left;
+  gap: 4px 8px;
+  border: 1px solid var(--line);
+  justify-content: stretch;
+  padding: 10px;
+  min-height: 58px;
+}
+.asset-grid button {
+  border-radius: 12px;
+  padding-bottom: 13px;
+}
+.asset-grid button:hover,
+.asset-list button:hover {
+  border-color: var(--accent);
+  background: var(--base);
+}
+.asset-list button {
+  width: 100%;
+  grid-template-columns: 50px 1fr 165px 95px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.assets small,
+.assets p,
+.assets code {
+  color: var(--muted);
+  font-size: 12px;
+}
+.assets strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.assets .asset-art {
+  height: 100px;
+  color: var(--accent);
+  background: var(--base);
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  margin-bottom: 6px;
+}
+.asset-art svg {
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.45;
+}
+.asset-art canvas {
+  max-height: 100%;
+  max-width: 100%;
+}
+.asset-list .asset-art {
+  height: 36px;
+  margin: 0;
+}
+.asset-list .asset-art svg {
+  width: 22px;
+  height: 22px;
+}
+.asset-grid p {
+  grid-column: 1/-1;
+  padding: 40px;
+  text-align: center;
+  font-size: 14px;
+}
+.assets .asset-details {
+  display: grid;
+  gap: 14px;
+}
+.assets .asset-details h2,
+.assets code {
+  overflow-wrap: anywhere;
+  display: block;
+}
+.asset-details fieldset,
+.asset-details form {
+  padding: 0;
+}
+.asset-details input {
+  flex: auto;
+}
+.asset-details > button {
+  justify-self: start;
+  color: var(--accent);
+}
+.asset-details .primary {
+  margin-left: auto;
+}
+.asset-toast {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  max-width: min(480px, 85vw);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 26px #0002;
+  z-index: 15;
+}
+.assets .asset-info,
+.asset-toast {
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.asset-info {
+  background: var(--base);
+}
+.assets [role="alert"],
+.asset-toast [role="alert"],
+.assets [data-missing="true"] {
+  color: var(--danger);
+}
+.asset-pages {
+  justify-content: center;
+}

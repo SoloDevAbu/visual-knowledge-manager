@@ -247,6 +247,29 @@ impl Workers {
         Ok(receiver)
     }
 
+    // Transfer only short database jobs to the existing pool. Native path data
+    // stays on a private oneshot and never becomes an IPC response.
+    pub async fn files<T: Send + 'static>(
+        &self,
+        write: bool,
+        f: impl FnOnce(&mut Store) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        if !self.ready.load(Ordering::Acquire) {
+            return Err(Error::Worker);
+        }
+        let (tx, rx) = oneshot::channel();
+        self.queue(
+            write,
+            Box::new(move |db| {
+                let result = f(db)?;
+                tx.send(result).map_err(|_| Error::Cancelled)?;
+                Ok(Value::Null)
+            }),
+        )?
+        .await
+        .map_err(|_| Error::Worker)??;
+        rx.await.map_err(|_| Error::Worker)
+    }
     pub async fn initialize(&self) -> Result<Value> {
         let ready = self.ready.clone();
         self.queue(

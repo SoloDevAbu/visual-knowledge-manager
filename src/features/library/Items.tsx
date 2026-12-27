@@ -227,12 +227,10 @@ export function Item({
         className={tree ? "row" : board ? "tile" : "branch"}
         data-color={n.color}
         data-active={active}
-        draggable={board || n.kind === "folder"}
-        onDragStart={(e) => drag(e, n)}
-        onDragOver={(e) => {
-          if (!board) e.preventDefault();
+        onPointerDown={(e) => {
+          if (!renaming && (board || n.kind === "folder")) drag(e, n);
         }}
-        onDrop={(e) => {
+        onPointerUp={(e) => {
           if (!board) drop(e, n);
         }}
         onContextMenu={(e) => {

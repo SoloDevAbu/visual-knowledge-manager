@@ -5,6 +5,7 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let filesGzip = 0;
 let markdownGzip = 0,
   tableGzip = 0,
   syntaxGzip = 0,
@@ -16,6 +17,8 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^(AssetPanel|filePaint)-[\w-]+\.(js|css)$/.test(f.name))
+      filesGzip += gzipSync(data).length;
     if (/^markdown-[\w-]+\.js$/.test(f.name))
       markdownGzip += gzipSync(data).length;
     if (/^tables-[\w-]+\.(js|css)$/.test(f.name))
@@ -40,6 +43,7 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
+  filesGzip -
   canvasGzip -
   editingGzip -
   richGzip -
@@ -47,6 +51,8 @@ const shellGzip =
   tableGzip -
   syntaxGzip;
 if (
+  !filesGzip ||
+  filesGzip > 8 * 1024 ||
   !markdownGzip ||
   markdownGzip > 50 * 1024 ||
   !tableGzip ||
@@ -55,7 +61,13 @@ if (
   syntaxGzip > 32 * 1024
 )
   throw Error(
-    JSON.stringify({ markdownGzip, tableGzip, syntaxGzip, grammarCount }),
+    JSON.stringify({
+      filesGzip,
+      markdownGzip,
+      tableGzip,
+      syntaxGzip,
+      grammarCount,
+    }),
   );
 if (!richGzip || richGzip > 96 * 1024)
   throw Error("Rich editor exceeds 96 KiB gzip: " + richGzip);
@@ -87,7 +99,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(start|renderer|editing|RichNote|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -124,6 +136,7 @@ try {
         canvasGzip,
         editingGzip,
         richGzip,
+        filesGzip,
         markdownGzip,
         tableGzip,
         syntaxGzip,

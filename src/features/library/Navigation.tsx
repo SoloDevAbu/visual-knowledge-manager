@@ -1,9 +1,11 @@
+import { launch } from "../../assets/bridge";
 import { useState } from "react";
 import {
   PanelsTopLeft,
   Star,
   Clock3,
   House,
+  Paperclip,
   ChevronsUpDown,
   Plus,
   Settings2,
@@ -100,10 +102,9 @@ export function Navigation({ root }: { root?: Place }) {
         data-nav=""
         aria-current={route === key ? "page" : undefined}
         onClick={() => go(key)}
-        onDragOver={(e) => {
-          if (key === "home") e.preventDefault();
+        onPointerUp={(e) => {
+          if (key === "home") drop(e);
         }}
-        onDrop={(e) => drop(e)}
       >
         <Icon />
         {names[key]}
@@ -120,8 +121,7 @@ export function Navigation({ root }: { root?: Place }) {
         className="switch"
         disabled={disabled}
         onClick={() => show({ mode: "switch" })}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => drop(e)}
+        onPointerUp={(e) => drop(e)}
       >
         {root && <SymbolIcon n={root} />}
         <span className="label">{root?.title ?? "Workspaces"}</span>
@@ -134,6 +134,10 @@ export function Navigation({ root }: { root?: Place }) {
             {link("all", PanelsTopLeft)}
             {link("favorites", Star)}
             {link("recent", Clock3)}
+            <button data-nav="" onClick={() => launch("library")}>
+              <Paperclip />
+              Assets
+            </button>
             <h3>
               Projects &amp; folders
               <button

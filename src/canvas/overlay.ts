@@ -1,3 +1,4 @@
+import { fileLabel } from "../assets/bridge";
 import {
   screen,
   type Shape,
@@ -122,6 +123,7 @@ export function cards(
 ) {
   const zoom = c.zoom,
     colors = palette(dark);
+  let images = 0;
   for (let i = start; i < rows.length; i++) {
     const p = rows[i]!;
     const { x, y } = screen(c, size, p),
@@ -150,6 +152,11 @@ export function cards(
     ctx.beginPath();
     ctx.rect(14, 8, p.width - 28, p.height - 16);
     ctx.clip();
+    if (p.card.file) {
+      fileLabel(ctx, p, dark, p.card.file, images++ < 40);
+      ctx.restore();
+      continue;
+    }
     const note = p.style === 2;
     if (note) {
       ctx.fillStyle = dark ? "#f6faf9" : "#152c27";
