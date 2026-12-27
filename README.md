@@ -1,6 +1,6 @@
 # Visual Knowledge Manager
 
-Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Arrange plain text cards and rich notes on an infinite canvas with a saved view for each board. No account or network connection is required at runtime.
+Local-first desktop foundation for Windows 10/11 x64 and Apple Silicon macOS. Organize boards into workspaces, projects, nested folders and collections. Arrange plain text cards, rich notes and local files on an infinite canvas with a saved view for each board. No account or network connection is required at runtime.
 
 With [platform prerequisites](docs/development.md) installed, run `npm ci` and `npm run desktop`. For the browser shell alone, use `npm run dev`. Browser preview starts empty and discards changes on reload.
 
@@ -36,6 +36,10 @@ Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pend
 [Editing in light mode](docs/screenshots/editing-light.png) · [Editing in dark mode](docs/screenshots/editing-dark.png)
 
 [Light canvas](docs/screenshots/canvas-light.png) · [Dark canvas](docs/screenshots/canvas-dark.png) · [Synthetic rendering fixture](docs/screenshots/canvas-fixture.png)
+
+### Local files
+
+On desktop, drop local files onto a board or use the paperclip to import managed copies. For links to originals, choose **Assets → Linked file** before importing. Open a board, then select an asset in the library to add a card. Double-click a card to verify the file, rename the card or repair a link. Deleting a card or undoing placement keeps the file in Assets. [File cards](docs/screenshots/files-light.png) · [Asset library](docs/screenshots/files-dark.png) (illustrative test data).
 
 [Light theme](docs/screenshots/light.png) · [Dark theme](docs/screenshots/dark.png)
 
