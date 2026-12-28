@@ -338,4 +338,32 @@ Chromium 156 SwiftShader WebGL2, 1100 × 720, 55% zoom, 100,000 virtual file car
 
 Linux WebKitGTK offline sample before final UI refinements, Phase 6 → 7, launch to nonempty DB 1,395 → 1,392 ms, idle board summed RSS 264.2 → 263.6 MiB, PSS 170.8 → 168.7 MiB and idle CPU 0.00 → 0.07% of one core. RSS remains above target. The board idle sample precedes importing. No Windows or macOS hardware inference.
 
-Production gzip totals grew 297,070 → 305,374 bytes. Shell 91,658, engine 7,295, editing 12,261 and rich editor 97,670 stay inside prior gates. A separate 8 KiB gate covers 7,084 bytes of lazy asset library, CSS and file painter, allowing about 1 KiB headroom. Other shared code counts against the shell. Editing has only 27 bytes of headroom.
+Production gzip totals grew 297,070 → 305,374 bytes. Shell 91,658, engine 7,296, editing 12,261 and rich editor 97,670 stay inside prior gates. A separate 8 KiB gate covers 7,084 bytes of lazy asset library, CSS and file painter, allowing about 1 KiB headroom. Other shared code counts against the shell. Editing has only 27 bytes of headroom.
+
+## Phase 8 · local previews
+
+The manual Performance samples workflow adds two commands. Use temporary fixtures only. Run the browser sample after building with Playwright Chromium and FFmpeg on PATH. It removes generated audio and video on exit.
+
+```sh
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files preview_scale -- --ignored --exact --nocapture
+node benchmarks/previews.mjs
+```
+
+Linux release, 6,000 × 3,500 generated JPEG, including identity verification. The first implementation's floating-point resize used 313.1 MiB peak process RSS. Area averaging for fit mode with an original-resolution upgrade on zoom reduced peak RSS across three passes to 101.3 MiB. First stripe times went from 316/351/367 ms to 176/173/168 ms, with a concurrent 128 MiB import on the middle pass. Test process RSS started at 5.9 MiB, returned to 6.7 MiB after first close and stabilized at 41.4 MiB after concurrent import and the last close. This test excludes webview and GPU memory.
+
+Chromium 156 on Linux at 1100 × 720. Simulated file IPC with generated fixtures and real local browser playback. Single click-to-visible samples include automation and lazy chunk loading. The first PDF measurement waits for text, image for the final pixel stripe and media for an enabled timeline.
+
+| Fixture                                                                         | Observed ms |
+| ------------------------------------------------------------------------------- | ----------: |
+| 320-page PDF, 13 active canvases including thumbnails after jumping to page 300 |         872 |
+| 3840 × 2160 RGBA simulation                                                     |         353 |
+| 300,000-line multilingual text                                                  |         815 |
+| 400,000-row CSV                                                                 |          66 |
+| 30-minute PCM WAV                                                               |          62 |
+| 5-minute WebM                                                                   |          56 |
+
+Synthetic wheel events on the underlying board during playback after seeks gave median/p95 frame intervals of 16.7/16.8 ms for WAV and 16.7/16.7 ms for WebM. The modal normally captures input. These figures describe scheduling on a sparse test board, excluding hardware input latency. JS heap after forced GC was 3.38 MB before first use, 6.85 MB after ten pairs of text/JSON opens and 6.97 MB after twenty. This excludes the worker, native decoders and GPU. All 46 tickets closed. The largest simulated read was 522,240 bytes.
+
+Linux production binary 12,640,592 → 14,045,136 bytes including embedded assets. The Linux smoke budget allows a 2 MiB increase over Phase 7 for decoders and bundled resources. Production gzip total 305,374 → 872,004 bytes. Shell 91,960, engine 7,296, editing 12,209, rich editor including its shared model 97,904 and file modules 7,384 stay inside existing gates. Preview UI and document modules cost 15,521 of 17 KiB. PDF reader costs 153,433 of 160 KiB and local worker 396,859 of 410 KiB. Separate limits leave modest room over measured lazy chunks. Startup checks forbid loading them. The build warns about the size of the PDF.js chunk.
+
+WebKitGTK release sample before the small-media retry, Phase 7 → 8. Idle board summed RSS 263.6 → 268.0 MiB, PSS 168.7 → 176.1 MiB and CPU 0.07 → 0.13% of one core over 15 seconds. RSS remains above target. Launch to nonempty DB took 1,270 ms. A separate offline run confirmed a 90-second WAV advanced after explicit play via the small-media fallback. This VM lacks physical audio output. Browser timings above precede that fallback.

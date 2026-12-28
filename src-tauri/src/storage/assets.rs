@@ -245,3 +245,25 @@ impl Store {
         Ok(result)
     }
 }
+
+impl Store {
+    /// Nearest imported assets, including across library page boundaries.
+    pub fn adjacent(&self, w: &str, a: &Asset) -> Result<[Option<Asset>; 2]> {
+        let find = |cmp: &str, dir: &str| -> Result<Option<Asset>> {
+            Ok(self.0.prepare_cached(&format!("{SELECT} WHERE a.workspace=?1 AND (a.created_at,a.id) {cmp} (?2,?3) ORDER BY a.created_at {dir},a.id {dir} LIMIT 1"))?
+                .query_row(params![w,a.created,a.badge.id],read).optional()?)
+        };
+        Ok([find(">", "ASC")?, find("<", "DESC")?])
+    }
+    pub fn current_file(&self, w: &str, id: &str, revision: i64) -> Result<()> {
+        if self
+            .0
+            .prepare_cached("SELECT 1 FROM assets WHERE workspace=? AND id=? AND revision=?")?
+            .exists(params![w, id, revision])?
+        {
+            Ok(())
+        } else {
+            Err(Error::Conflict)
+        }
+    }
+}

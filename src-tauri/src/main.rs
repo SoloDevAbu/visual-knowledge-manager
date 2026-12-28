@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[path = "native/preview.rs"]
+mod preview;
 #[path = "native/transfers.rs"]
 mod transfers;
 
@@ -64,6 +66,8 @@ fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
         .manage(transfers::Transfers::default())
+        .manage(preview::Preview::default())
+        .register_asynchronous_uri_scheme_protocol("vkm-media", preview::media)
         .on_window_event(transfers::drops)
         .setup(|app| {
             let workers = app
@@ -79,7 +83,11 @@ fn main() {
             storage,
             editing,
             transfers::files,
-            transfers::thumbnail
+            transfers::thumbnail,
+            preview::preview_begin,
+            preview::preview_open,
+            preview::preview_read,
+            preview::preview_close
         ])
         .build(tauri::generate_context!())
         .expect("Desktop runtime failed")

@@ -94,6 +94,8 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             time.sleep(.01)
         print("Launch to nonempty DB (ms)", round(1000 * (time.monotonic() - start)))
         print("Binary bytes", binary.stat().st_size)
+        if binary.stat().st_size > 12640592 + 2 * 1024 * 1024:
+            raise RuntimeError("Linux binary exceeds Phase 7 plus 2 MiB preview budget")
         time.sleep(4)
         screen(data / "shell.png", "Your workspace")
         root = psutil.Process(app.pid)

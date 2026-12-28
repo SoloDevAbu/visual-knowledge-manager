@@ -1,0 +1,330 @@
+dialog.viewer {
+  width: min(1120px, 94vw);
+  height: min(850px, 90dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+.viewer[open],
+.viewer-body,
+.player > div {
+  display: flex;
+  flex-direction: column;
+}
+.viewer[data-wide="true"],
+.viewer:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+}
+.viewer::backdrop {
+  background: rgba(11, 23, 23, 0.62);
+}
+.viewer-bar,
+.viewer-tools,
+.pdf-tools form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.viewer-bar {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 18px;
+}
+.viewer-title {
+  display: grid;
+  gap: 1px;
+  margin: 0 10px;
+  min-width: 0;
+  flex: 1;
+}
+.viewer-title strong,
+.viewer-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer-title small,
+.viewer-tools span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.viewer button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.viewer button[aria-pressed="true"],
+.viewer button[aria-current="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.viewer svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.viewer-body {
+  flex: 1;
+  background: var(--base);
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.viewer-body > p,
+.photo-stage p {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 20px;
+  color: var(--soft);
+}
+.viewer-body > p[role="alert"] {
+  color: var(--danger);
+}
+.viewer-tools {
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+  justify-content: center;
+  background: var(--paper);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+.viewer-tools span {
+  margin: 0 6px;
+}
+.viewer-tools output {
+  width: 52px;
+  text-align: center;
+}
+.viewer select,
+.viewer input:not([type="range"]) {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  height: 30px;
+  padding: 3px 7px;
+  background: var(--base);
+}
+.photo-stage,
+.player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+}
+.photo-stage {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.photo-stage:active {
+  cursor: grabbing;
+}
+.photo-stage > div {
+  flex-shrink: 0;
+  box-shadow: 0 4px 18px #0001;
+  background: repeating-conic-gradient(var(--hover) 0 25%, var(--paper) 0 50%)
+    0/20px 20px;
+}
+.photo-stage canvas,
+.pdf-page canvas {
+  width: 100%;
+  height: 100%;
+}
+.player video {
+  height: 100%;
+  width: 100%;
+  background: #101313;
+  object-fit: contain;
+}
+.player > div {
+  gap: 10px;
+  align-items: center;
+  max-height: 100%;
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.player canvas {
+  max-height: 50dvh;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.player svg {
+  height: 112px;
+  width: 112px;
+  padding: 30px;
+  color: var(--accent);
+  background: var(--active);
+  border-radius: 24px;
+  margin-bottom: 10px;
+}
+.playback input {
+  accent-color: var(--primary);
+  width: 78px;
+}
+.playback input[aria-label="Seek"] {
+  flex: 1;
+}
+.doc-body {
+  overflow: auto;
+  flex: 1;
+  padding: 24px;
+  background: var(--paper);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.doc-body pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.7;
+  tab-size: 4;
+}
+.doc-body article {
+  max-width: 72ch;
+  margin: auto;
+  font-size: 16px;
+}
+.doc-body article p {
+  margin: 14px 0;
+  color: inherit;
+}
+.doc-body :is(ul, ol) {
+  padding-left: 24px;
+  list-style: revert;
+}
+.doc-body h3 {
+  font-size: 22px;
+  font-weight: 650;
+}
+.doc-body blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--accent);
+}
+.doc-body table {
+  font-size: 13px;
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+}
+.doc-body td {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  max-width: 440px;
+  white-space: pre-wrap;
+}
+.doc-body tr:nth-child(odd) {
+  background: var(--base);
+}
+.doc-body :is(.hljs-string, .hljs-attr) {
+  color: var(--accent);
+}
+.doc-body :is(.hljs-keyword, .hljs-number, .hljs-literal) {
+  color: var(--danger);
+}
+.pdf-tools {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 12px;
+}
+.pdf-tools input[type="number"] {
+  width: 72px;
+}
+.pdf-tools input[type="search"] {
+  width: 130px;
+}
+.pdf-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.pdf-scroll,
+.pdf-rail {
+  overflow: auto;
+  overflow-anchor: none;
+}
+.pdf-scroll {
+  flex: 1;
+  background: color-mix(in srgb, var(--line) 60%, var(--base));
+}
+.pdf-rail {
+  width: 118px;
+  border-right: 1px solid var(--line);
+}
+.pdf-rail button {
+  position: absolute;
+  inset-inline: 5px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  height: 128px;
+}
+.pdf-slot {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  place-items: center;
+}
+.pdf-page {
+  background: white;
+  color: #333;
+  position: relative;
+  box-shadow: 0 1px 5px #17252022;
+}
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  transform-origin: 0 0;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  user-select: text;
+}
+.pdf-text:is([data-main-rotation="90"]) {
+  transform: rotate(90deg) translateY(-100%);
+}
+.pdf-text[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.pdf-text[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+.pdf-text :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+  font-size: calc(
+    var(--total-scale-factor) * var(--min-font-size) * var(--font-height, 0px)
+  );
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(calc(1 / var(--min-font-size)));
+}
+.pdf-text ::selection {
+  background: #42b3d666;
+}
+.viewer-panel {
+  padding: 0;
+  background: var(--paper);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.viewer-panel:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+}

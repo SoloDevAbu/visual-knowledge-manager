@@ -13,6 +13,7 @@ if [[ $MODE == package ]]; then
   binary="$RUNNER_TEMP/VKM.app/Contents/MacOS/visual-knowledge-manager"
 fi
 lipo "$binary" -verify_arch arm64
+if [[ $MODE == full ]]; then swift scripts/codecs.swift; fi
 echo "::notice::ARM64 binary bytes $(stat -f %z "$binary")"
 db="$HOME/Library/Application Support/com.solodevabu.visualknowledgemanager/workspace.sqlite3"
 # Require a clean hosted runner to prove that this launch completed IPC.

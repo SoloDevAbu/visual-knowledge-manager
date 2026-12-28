@@ -1,3 +1,6 @@
+import console from "node:console";
+import process from "node:process";
+import { probe, windowsPlayback } from "./codecs.mjs";
 import { URL } from "node:url";
 import { chromium, expect } from "@playwright/test";
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9321");
@@ -11,6 +14,7 @@ try {
     /^Local · v\d+\.\d+\.\d+$/,
     { timeout: 15000 },
   );
+  console.log("WebView2 codec hints", await page.evaluate(probe));
   await expect(
     page.getByRole("heading", { name: "Your workspace" }),
   ).toBeVisible();
@@ -58,6 +62,7 @@ try {
   await expect(page.getByLabel("Card text").locator("strong")).toHaveText(
     "Stored locally",
   );
+  await windowsPlayback(page, process.env);
 } finally {
   await browser.close();
 }

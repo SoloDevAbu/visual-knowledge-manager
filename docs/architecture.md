@@ -73,3 +73,7 @@ The main window receives native drops. The webview receives a short-lived random
 Two blocking transfer slots stream in 128 KiB chunks outside the SQLite pool. Only short queries and transactions use the existing workers. Cancellation is cooperative between reads. Two separate thumbnail slots serve visible previews. Queries return 48 metadata rows at a time, sorted by name, date or size with ID tie-breaks. Cards project a compact badge. Preview pixels travel in a dedicated binary response. Details and reveal verify the actual file on demand. Status elsewhere is the last known result.
 
 RustCrypto sha2, getrandom, libc and image use MIT or Apache-2.0. rfd uses MIT. SHA-256 provides a portable content key with no external service. The decoder enables only PNG and JPEG. No new npm dependency. See [storage](storage.md) for publication and [security](security.md) for trust boundaries.
+
+## Active preview
+
+The asset panel lazily mounts one [viewer](previews.md) for a workspace. The canvas owns selection and distinguishes Space taps from drags. Inactive cards continue using bounded thumbnails. The viewer asks Rust for a revocable handle, reads the adjacent assets in import order using the existing date index and starts verification off the database pool. One decode slot and eight read slots are independent of imports. Canvas edits never contain decoded bytes. No schema change or additional file store.

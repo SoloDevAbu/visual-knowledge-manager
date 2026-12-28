@@ -13,7 +13,7 @@ export type BoardPort = {
   top: (n: number) => Promise<number>;
 };
 export type Launch = {
-  kind: "library" | "pick" | "drop" | "card";
+  kind: "library" | "pick" | "drop" | "card" | "preview";
   shape?: Shape;
   batch?: Batch;
   error?: string;
@@ -61,4 +61,59 @@ export function fileLabel(
         loading = false;
       });
   }
+}
+
+// A tap previews. Once the pointer goes down, Space belongs to panning.
+export function spaceKey(
+  surface: HTMLElement,
+  signal: AbortSignal,
+  enabled: () => boolean,
+  set: (held: boolean) => void,
+  selection: () => Shape[],
+) {
+  let tap = false;
+  function release() {
+    tap = false;
+    set(false);
+    delete surface.dataset.space;
+  }
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.key === " " &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.repeat &&
+        enabled() &&
+        (e.target === surface || e.target === document.body)
+      ) {
+        e.preventDefault();
+        tap = true;
+        set(true);
+        surface.dataset.space = "true";
+        surface.style.cursor = "";
+      }
+    },
+    { signal, capture: true },
+  );
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      tap = false;
+    },
+    { signal, capture: true },
+  );
+  window.addEventListener(
+    "keyup",
+    (e) => {
+      if (e.key !== " ") return;
+      const rows = selection();
+      if (tap && enabled() && rows.length === 1 && rows[0]?.card?.file)
+        launch("preview", rows[0]);
+      release();
+    },
+    { signal },
+  );
+  window.addEventListener("blur", release, { signal });
 }

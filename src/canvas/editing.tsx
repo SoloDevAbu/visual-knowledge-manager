@@ -1,4 +1,4 @@
-import { bindFiles, launch } from "../assets/bridge";
+import { bindFiles, launch, spaceKey } from "../assets/bridge";
 import { connect } from "../app/leave";
 import { newId, storageMessage } from "../data/storage";
 import { order, capacity, type WindowLoader } from "./scene";
@@ -658,6 +658,7 @@ export function attach({
       const pos = screenPoint(e),
         p = hit(pos);
       if (space || (p && !p.card)) return;
+      if (p?.card?.file) return launch("preview", p);
       if (!draft) open(at(pos), p?.style ?? 2, p);
     },
     options,
@@ -690,43 +691,21 @@ export function attach({
       { ...options, passive: false },
     );
   }
-  function releaseSpace() {
-    space = false;
-    delete surface.dataset.space;
-  }
-  window.addEventListener(
-    "keyup",
-    (e) => {
-      if (e.key === " ") releaseSpace();
+  spaceKey(
+    surface,
+    signal,
+    () => !menu && !draft && !busy && !gesture,
+    (held) => {
+      space = held;
     },
-    options,
+    () => selected,
   );
   window.addEventListener(
     "blur",
     () => {
-      releaseSpace();
       if (gesture && !history.busy) cancel();
     },
     options,
-  );
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if (
-        e.key === " " &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !menu &&
-        !draft &&
-        e.target instanceof HTMLElement &&
-        (e.target === document.body || e.target === surface)
-      ) {
-        space = true;
-        surface.dataset.space = "true";
-        surface.style.cursor = "";
-      }
-    },
-    { ...options, capture: true },
   );
   surface.addEventListener(
     "keydown",

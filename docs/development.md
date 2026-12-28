@@ -42,3 +42,9 @@ For advanced notes, check checkbox toggling during selection, Tab and Shift+Tab 
 ### Local file verification
 
 Use disposable local originals in two workspaces. With the desktop offline, pick multiple files, drop from Explorer or Finder at two zoom and DPI settings, cancel a large import and verify navigation and note autosave during transfer. Check the first card centers under the pointer, board organization still works and duplicate cards survive undo, redo and restart. Verify the unique managed byte total, missing link after moving an original, changed-content confirmation, relink, conversion and reveal. Confirm a denied or symlinked file fails safely. Try oversized or malformed images and expect generic cards. Keep originals unchanged. Playwright dispatches simulated ticket events. It cannot verify OS drag delivery, native dialogs or shell reveal.
+
+### Preview verification
+
+Use disposable linked and managed files offline. Check the [format matrix](previews.md), rotation and EXIF, high-DPI pointer zoom, Space versus Space-drag, relink and rename. Seek across multiple 512 KiB ranges. Change assets during playback and while a PDF opens. Check for silence after closing, revocation, a missing original, PDF text selection, a locked PDF, bad input and an unsupported codec. Try keyboard, fullscreen and focus restoration on both target systems. Record OS, webview, container, codec, duration and actual seek results separately.
+
+The full desktop workflow probes a standalone WKWebView on macOS. On Windows it exercises a generated WAV through the app on the disposable runner. CDP also reports WebView2 hints. When only UI Automation is available, the test relaunches with a synthetic linked asset in the clean profile and checks duration and clock advancement after seeking. Playwright simulates asset delivery and tests actual Chromium decoders separately. MIME hints alone do not establish playback.
