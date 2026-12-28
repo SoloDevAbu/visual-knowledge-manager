@@ -16,6 +16,8 @@ const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Card {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<super::assets::Badge>,
     pub title: String,
     pub text: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -95,6 +97,13 @@ impl Edit {
         if let Some(c) = &self.card {
             ensure(
                 self.style > 0
+                    && c.file.as_ref().is_none_or(|f| {
+                        self.style == 1
+                            && c.text.is_empty()
+                            && valid_id(&f.id)
+                            && f.media.len() <= 80
+                            && f.status.len() <= 16
+                    })
                     && c.rich == c.document.is_some()
                     && (!c.rich || self.style == 2)
                     && valid_revision(c.revision)
@@ -141,6 +150,18 @@ impl Edit {
                 {
                     return Err(Error::Conflict);
                 }
+            }
+            if let Some(file) = &c.file {
+                if c.revision == 0 {
+                    let inserted=db.prepare_cached("INSERT INTO asset_refs(id,workspace,item,asset,created_at,updated_at,revision)
+                   SELECT lower(hex(randomblob(16))),workspace,?1,id,?4,?4,1 FROM file_assets WHERE workspace=?2 AND id=?3")?.execute(params![item,workspace,file.id,now])?;
+                    ensure(inserted == 1)?;
+                    db.execute("INSERT INTO file_cards SELECT item,id FROM asset_refs WHERE item=?1 AND asset=?2",params![item,file.id])?;
+                }
+            }
+            if c.revision > 0 {
+                let matching=db.prepare_cached("SELECT (SELECT r.asset FROM file_cards c JOIN asset_refs r ON c.ref=r.id WHERE c.item=?1) IS ?2")?.query_row(params![item,c.file.as_ref().map(|f|&f.id)],|r|r.get::<_,bool>(0))?;
+                ensure(matching)?;
             }
             if let Some(doc) = &c.document {
                 let (json, text) = super::notes::encode(db, workspace, doc, &c.text)?;

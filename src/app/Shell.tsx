@@ -1,3 +1,4 @@
+import { Launcher } from "../assets/Launcher";
 import { defer } from "./leave";
 import { Board } from "./Board";
 import {
@@ -88,7 +89,9 @@ export function Shell() {
   const [panel, open] = useState<Panel>();
   const [error, fail] = useState("");
   const navigation = useRef(0);
-  const drag = useRef<Place | null>(null);
+  const drag = useRef<{ n: Place; x: number; y: number; id: number } | null>(
+    null,
+  );
   const route: Route =
     page === "settings"
       ? page
@@ -205,15 +208,21 @@ export function Shell() {
     panel,
     change,
     drag(e, n) {
-      drag.current = n;
-      e.dataTransfer.setData("text/plain", n.id);
-      e.dataTransfer.effectAllowed = "move";
+      if (e.button === 0 && e.pointerType === "mouse")
+        drag.current = { n, x: e.clientX, y: e.clientY, id: e.pointerId };
     },
     drop(e, n) {
-      e.preventDefault();
-      const moving = drag.current;
+      const start = drag.current;
       drag.current = null;
-      if (!moving || moving.workspace !== w) return;
+      if (
+        !start ||
+        start.id !== e.pointerId ||
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6
+      )
+        return;
+      const moving = start.n;
+      if (moving.workspace !== w || moving.id === n?.id) return;
+      e.preventDefault();
       void change(
         moving,
         n?.kind === "collection"
@@ -235,7 +244,13 @@ export function Shell() {
         data-theme={dark ? "dark" : "light"}
         style={{ "--width": layout.width + "px" } as CSSProperties}
         onKeyDown={shortcuts}
-        onDragEnd={() => {
+        onPointerDownCapture={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onPointerUp={() => {
           drag.current = null;
         }}
       >
@@ -357,6 +372,7 @@ export function Shell() {
             </div>
           )}
         </main>
+        <Launcher key={"files-" + w} workspace={w} />
         {panel && <Panels p={panel} error={error} />}
       </div>
     </Library.Provider>

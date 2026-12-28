@@ -67,7 +67,9 @@ pub struct Shape {
 pub(super) const PROJECTION:&str="p.id,p.item,p.x,p.y,p.width,p.height,p.z,p.revision,p.style,p.color,p.cluster,
  CASE WHEN p.style>0 THEN i.title END,CASE WHEN p.style>0 THEN substr(i.content,1,1500) END,i.revision,
  CASE WHEN p.style>0 THEN length(CAST(i.content AS BLOB)) END,
- CASE WHEN p.style=2 THEN EXISTS(SELECT 1 FROM note_documents d WHERE d.item=p.item) ELSE 0 END";
+ CASE WHEN p.style=2 THEN EXISTS(SELECT 1 FROM note_documents d WHERE d.item=p.item) ELSE 0 END,
+ CASE WHEN p.style=1 THEN (SELECT json_array(a.id,a.bytes,a.media_type,f.source IS NOT NULL,f.status,a.revision)
+ FROM file_cards c JOIN asset_refs r ON c.ref=r.id JOIN file_assets f ON f.id=r.asset JOIN assets a ON a.id=r.asset WHERE c.item=p.item) END";
 pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
     Ok(Shape {
         id: r.get(0)?,
@@ -83,6 +85,28 @@ pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
         cluster: r.get(10)?,
         card: if r.get::<_, Option<i64>>(14)?.is_some_and(|n| n <= 1500) {
             Some(super::edits::Card {
+                file: r
+                    .get::<_, Option<String>>(16)?
+                    .map(|json| -> rusqlite::Result<_> {
+                        let (id, bytes, media, linked, status, revision): (
+                            String,
+                            i64,
+                            String,
+                            i64,
+                            String,
+                            i64,
+                        ) = serde_json::from_str(&json)
+                            .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                        Ok(super::assets::Badge {
+                            id,
+                            bytes,
+                            media,
+                            linked: linked != 0,
+                            status,
+                            revision,
+                        })
+                    })
+                    .transpose()?,
                 title: r.get(11)?,
                 text: r.get(12)?,
                 rich: r.get(15)?,

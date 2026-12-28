@@ -311,3 +311,31 @@ Linux WebKitGTK offline smoke on the implementation build before final Markdown 
 | Total                  | 196,925 | 297,070 |                     |
 
 The initial shell grew 279 bytes. Startup requests none of the editor modules. The base editor includes the extended schema, typing rules and menus. Separate limits allow 1–4 KiB headroom over the measured parser and serializer, table plugins and syntax dependencies. All grammars count against the gate even though each loads separately. CI checks chunk counts, compression and initial requests. Further features should split out of the rich note chunk.
+
+## Phase 7 · local assets
+
+Use the existing manual performance workflow or run the following after a production build with Playwright Chromium installed.
+
+```sh
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files file_scale -- --ignored --exact --nocapture
+node benchmarks/canvas.mjs --files
+```
+
+Linux release sample on a shared host, generated fixtures in a temporary profile. Times include verified publication and registration. Duplicate checks read existing bytes as well. These figures depend on filesystem caching and host load.
+
+| Workload                                   | Elapsed | Test process RSS after |
+| ------------------------------------------ | ------: | ---------------------: |
+| Sparse 64 MiB source                       |  309 ms |                5.2 MiB |
+| Same content again                         |  296 ms |                      — |
+| Two concurrent repeats                     |  273 ms |                5.7 MiB |
+| Cancel at first progress and clean up      | 0.37 ms |                      — |
+| 100 small files including fixture writes   |  185 ms |                5.8 MiB |
+| 1,000 small files including fixture writes |  2.35 s |                6.6 MiB |
+
+RSS started at 5.0 MiB and reached 8.9 MiB after the metadata fixtures. Concurrent library reads during transfer took 0.122 ms p95. This measures database responsiveness, excluding UI and IPC. For 48-row pages, name/date/size p95 came to 0.388/0.193/0.185 ms at 10,000 records and 0.467/0.299/0.284 ms at 100,000. An earlier run of 1,000 files took 2.07 s.
+
+Chromium 156 SwiftShader WebGL2, 1100 × 720, 55% zoom, 100,000 virtual file cards, 48–70 visible and 130 peak retained. Over 120 pan and zoom intervals the median/p95 was 50/66.7 ms, including 287 missed frame slots. Processing took 1.6/2.4 ms. Under competing build load intervals reached 133.3/183.4 ms. Software rendering misses 60 FPS. Post-GC JS heap went from 3.53 MB to 4.74 MB after ten reopens and 4.71 MB on exit. Idle frame and canvas disposal checks passed. This excludes physical presentation, actual disk reads and native GPU memory.
+
+Linux WebKitGTK offline sample before final UI refinements, Phase 6 → 7, launch to nonempty DB 1,395 → 1,392 ms, idle board summed RSS 264.2 → 263.6 MiB, PSS 170.8 → 168.7 MiB and idle CPU 0.00 → 0.07% of one core. RSS remains above target. The board idle sample precedes importing. No Windows or macOS hardware inference.
+
+Production gzip totals grew 297,070 → 305,374 bytes. Shell 91,658, engine 7,295, editing 12,261 and rich editor 97,670 stay inside prior gates. A separate 8 KiB gate covers 7,084 bytes of lazy asset library, CSS and file painter, allowing about 1 KiB headroom. Other shared code counts against the shell. Editing has only 27 bytes of headroom.

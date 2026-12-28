@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import type { DragEvent } from "react";
+import type { PointerEvent } from "react";
 import {
   source,
   type NodeRef,
@@ -30,8 +30,8 @@ export type Controller = {
   go: (r: Route) => void;
   show: (p?: Panel) => void;
   change: (n: Place, a: Action) => Promise<void>;
-  drag: (e: DragEvent, n: Place) => void;
-  drop: (e: DragEvent, n?: Place) => void;
+  drag: (e: PointerEvent, n: Place) => void;
+  drop: (e: PointerEvent, n?: Place) => void;
 };
 export const Library = createContext<Controller | null>(null);
 export function useLibrary() {

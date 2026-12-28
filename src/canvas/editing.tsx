@@ -1,3 +1,4 @@
+import { bindFiles, launch } from "../assets/bridge";
 import { connect } from "../app/leave";
 import { newId, storageMessage } from "../data/storage";
 import { order, capacity, type WindowLoader } from "./scene";
@@ -314,6 +315,7 @@ export function attach({
     }
   }
   function open(at: Point, style: number, shape?: Shape) {
+    if (shape?.card?.file) return launch("card", shape);
     let session = Symbol();
     const d: Draft = {
       at,
@@ -373,6 +375,7 @@ export function attach({
       cancel();
       return;
     }
+    if (name === "files") return launch("pick");
     if (name === "more") {
       const box = surface.getBoundingClientRect();
       menu = { x: box.left + box.width / 2 + 60, y: box.bottom - 110 };
@@ -771,6 +774,22 @@ export function attach({
   );
   let lastTheme = state().dark;
   update();
+  bindFiles({
+    surface,
+    data,
+    schedule,
+    signal,
+    position: (p) => (p ? at(screenPoint(p)) : state().c),
+    ready: () => !gesture && !draft && !busy && !history.busy && alive(),
+    top: (n) => edge(data, n),
+    commit: (cmd) => {
+      busy = true;
+      return apply(cmd).finally(() => {
+        busy = false;
+        update();
+      });
+    },
+  });
   connect(
     data.target.board,
     ({ shape: p }) => {

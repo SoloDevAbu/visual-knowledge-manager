@@ -17,7 +17,7 @@ try {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   try {
-    for (const [count, pitch, software, rich = false] of [
+    for (const [count, pitch, software, rich = false, files = false] of [
       [1000, 84, false],
       [10000, 32, false],
       [100000, 84, false],
@@ -27,7 +27,9 @@ try {
       [10000, 180, false, true],
       [100000, 180, false, true],
       [100000, 180, true, true],
+      [100000, 180, false, false, true],
     ]) {
+      if (process.argv.includes("--files") && !files) continue;
       const tracing = process.argv.includes("--trace");
       if ((tracing || process.argv.includes("--dense")) && pitch !== 12)
         continue;
@@ -39,8 +41,9 @@ try {
         pitch,
         software,
         rich,
-        editing: rich,
-        zoom: rich ? 0.55 : 1,
+        files,
+        editing: rich || files,
+        zoom: rich || files ? 0.55 : 1,
         offset: 1e11,
       });
       const cdp = await page.context().newCDPSession(page);
@@ -150,6 +153,7 @@ try {
           count,
           pitch,
           rich,
+          files,
           ...result,
           initial,
           reopened,

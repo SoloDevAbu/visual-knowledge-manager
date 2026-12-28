@@ -27,7 +27,7 @@ test("offline card commands, grouping, history and native text shortcuts", async
   // Resolve only the locally bundled editor assets while Chrome is offline,
   // as the desktop asset protocol does without a network connection.
   await page.route(
-    /^http:\/\/127\.0\.0\.1:4173\/assets\/RichNote-[\w-]+\.(css|js)$/,
+    /^http:\/\/127\.0\.0\.1:4173\/assets\/(?:RichNote|link-horizontal)-[\w-]+\.(css|js)$/,
     (r) => r.fulfill({ path: "dist" + new URL(r.request().url()).pathname }),
   );
   await context.setOffline(true);

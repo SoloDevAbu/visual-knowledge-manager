@@ -7,6 +7,7 @@ export function canvasFixture({
   pitch,
   software = false,
   rich = false,
+  files = false,
   editing = false,
   grouped = false,
   zoom = 1,
@@ -16,6 +17,7 @@ export function canvasFixture({
   pitch: number;
   software?: boolean;
   rich?: boolean;
+  files?: boolean;
   editing?: boolean;
   grouped?: boolean;
   zoom?: number;
@@ -59,20 +61,34 @@ export function canvasFixture({
     revision: 0,
     zoom,
   };
-  const sample = {
-    title: "Idea",
-    rich,
-    text: rich
-      ? "Read the tide charts before the coastal survey. "
-          .repeat(8)
-          .slice(0, 320)
-      : grouped
-        ? "A longer paragraph with words that wrap across multiple lines. ".repeat(
-            6,
-          )
-        : "Sample",
-    revision: 1,
-  };
+  const sample = files
+    ? {
+        title: "Technical brief.pdf",
+        text: "",
+        revision: 1,
+        file: {
+          id: "a".repeat(32),
+          revision: 1,
+          media: "application/pdf",
+          status: "available" as const,
+          linked: false,
+          bytes: 16384,
+        },
+      }
+    : {
+        title: "Idea",
+        rich,
+        text: rich
+          ? "Read the tide charts before the coastal survey. "
+              .repeat(8)
+              .slice(0, 320)
+          : grouped
+            ? "A longer paragraph with words that wrap across multiple lines. ".repeat(
+                6,
+              )
+            : "Sample",
+        revision: 1,
+      };
   const changed = new Map<string, Shape>();
   Object.assign(globalThis, {
     isTauri: true,
@@ -184,7 +200,7 @@ export function canvasFixture({
                     ...(editing
                       ? {
                           cluster: grouped ? "group" : null,
-                          style: 2,
+                          style: files ? 1 : 2,
                           color: i % 6,
                           card: { ...sample },
                         }

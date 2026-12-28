@@ -46,7 +46,7 @@ A session token folds consecutive acknowledged saves into one reversible board c
 
 Create the following modules when first used. Avoid empty adapters and feature dependencies today.
 
-- Stream assets into a private temporary file, enforce quotas, hash while copying, verify type, then rename on the same volume into content-addressed storage. Commit references transactionally. Reconcile orphan files after crashes and garbage collect only outside undo and backup retention. Back up using SQLite online backup with a pinned asset manifest, checksums and restore tests in a fresh directory.
+- Garbage collect assets only outside undo and backup retention. Back up using SQLite online backup with a pinned asset manifest, checksums and restore tests in a fresh directory.
 - Debounce autosave with a maximum dirty interval, flush on close, acknowledge commits and display failed saves. Recover committed revisions on restart. Journal pending long imports for resume or cleanup.
 - Persist graph edges relationally. Project bounded neighborhoods into an in-memory graph, lay out in src/workers, stream deltas and cluster dense areas. Maintain FTS5 on text changes transactionally with a rebuildable index. Limit ranked results, cancel stale queries and load bodies on demand.
 - Use Web Workers for CPU-heavy UI computation. Use the bounded Rust executor for short blocking jobs and isolate long decoding and indexing workloads as needed. Pass cancellation tokens, coalesce progress, check revision before commit and release worker, texture, URL and event resources on teardown. Isolate platform paths, dialogs, shortcuts and media behind narrow Rust commands.
@@ -65,3 +65,11 @@ Validate exact versions, transitive licenses and notices again at adoption. Brow
 | Rust                        | rusqlite (MIT) bundles public-domain SQLite with FTS5 consistently on both hosts. Consider blake3 (Apache-2.0 option) for streaming deduplication, image (MIT/Apache-2.0) with restricted decoders, Tokio (MIT) for I/O and Rayon (MIT/Apache-2.0) for bounded CPU work. Prefer OS video codecs pending patent, FFmpeg build and redistribution review. |
 
 Current UI uses MIT React, Zustand and Tailwind, ISC Lucide with upstream icon notices, and dual MIT/Apache-2.0 Tauri. Development tools include MIT Vite, ESLint, Prettier, Vitest and Testing Library plus Apache-2.0 TypeScript and Playwright. Preserve third-party notices and audit shipped dependencies before distribution.
+
+## Local files
+
+The main window receives native drops. The webview receives a short-lived random ticket, count and physical coordinates. Convert to CSS pixels, then world coordinates at drop time. The board identity must still match before placement. Internal organization uses pointer gestures so native drops can remain enabled on Windows. The lazy Assets panel supports both workspace imports and placement on the current board.
+
+Two blocking transfer slots stream in 128 KiB chunks outside the SQLite pool. Only short queries and transactions use the existing workers. Cancellation is cooperative between reads. Two separate thumbnail slots serve visible previews. Queries return 48 metadata rows at a time, sorted by name, date or size with ID tie-breaks. Cards project a compact badge. Preview pixels travel in a dedicated binary response. Details and reveal verify the actual file on demand. Status elsewhere is the last known result.
+
+RustCrypto sha2, getrandom, libc and image use MIT or Apache-2.0. rfd uses MIT. SHA-256 provides a portable content key with no external service. The decoder enables only PNG and JPEG. No new npm dependency. See [storage](storage.md) for publication and [security](security.md) for trust boundaries.

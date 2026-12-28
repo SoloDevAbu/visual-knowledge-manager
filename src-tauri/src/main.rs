@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[path = "native/transfers.rs"]
+mod transfers;
 
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,9 +21,13 @@ fn authorized<'a>(label: &str, state: &'a Managed) -> Result<&'a Workers> {
 
 #[tauri::command]
 async fn initialize(window: WebviewWindow, state: State<'_, Managed>) -> Result<Value> {
-    authorized(window.label(), state.inner())?
+    let startup = authorized(window.label(), state.inner())?
         .initialize()
-        .await
+        .await?;
+    window
+        .state::<transfers::Transfers>()
+        .recover(window.clone());
+    Ok(startup)
 }
 
 #[tauri::command]
@@ -57,6 +63,8 @@ fn editing(
 fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
+        .manage(transfers::Transfers::default())
+        .on_window_event(transfers::drops)
         .setup(|app| {
             let workers = app
                 .path()
@@ -66,7 +74,13 @@ fn main() {
             app.manage(workers);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![initialize, storage, editing])
+        .invoke_handler(tauri::generate_handler![
+            initialize,
+            storage,
+            editing,
+            transfers::files,
+            transfers::thumbnail
+        ])
         .build(tauri::generate_context!())
         .expect("Desktop runtime failed")
         .run(|app, event| {
@@ -85,6 +99,7 @@ fn main() {
                 return;
             }
             if let tauri::RunEvent::Exit = event {
+                app.state::<transfers::Transfers>().cancel();
                 if let Ok(workers) = app.state::<Managed>().inner() {
                     workers.shutdown()
                 }

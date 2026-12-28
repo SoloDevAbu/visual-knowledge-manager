@@ -191,7 +191,9 @@ fn change(db: &Connection, change: &Change) -> Result<()> {
                 format!("INSERT INTO {table}(id,revision,created_at,updated_at,{columns}) VALUES (?1,?2+1,{now},{now},{placeholders})")
             } else {
                 let ownership = if kind == Kind::Item {
-                    " AND workspace=?3 AND NOT EXISTS(SELECT 1 FROM note_documents WHERE item=?1)"
+                    " AND workspace=?3 AND NOT EXISTS(SELECT 1 FROM note_documents WHERE item=?1) AND NOT EXISTS(SELECT 1 FROM file_cards WHERE item=?1)"
+                } else if kind == Kind::Asset {
+                    " AND workspace=?3 AND NOT EXISTS(SELECT 1 FROM file_assets WHERE id=?1)"
                 } else if kind == Kind::Workspace {
                     ""
                 } else {

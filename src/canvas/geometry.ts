@@ -3,6 +3,7 @@ export type Camera = Point & { zoom: number; grid: boolean; revision: number };
 export type Size = { width: number; height: number };
 export type DocumentJSON = { type: "doc"; content: unknown[] };
 export type Card = {
+  file?: import("../native/files").FileBadge;
   rich?: boolean;
   document?: DocumentJSON;
   title: string;
