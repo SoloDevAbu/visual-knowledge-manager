@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (8,):
+            if conn.execute("PRAGMA user_version").fetchone() != (9,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -198,5 +198,18 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             conn.close()
         idle(app.pid, "Idle board")
         print("Offline theme, selection, card, task autosave, undo and camera persistence passed")
+        # Click the bookmark tool only after sampling the original idle board.
+        subprocess.run(["xdotool", "mousemove", "644", "162", "click", "1"], check=True)
+        time.sleep(.8)
+        url = "https://example.org/guide?edition=2#section"
+        subprocess.run(["xdotool", "type", url], check=True)
+        subprocess.run(["xdotool", "key", "Return"], check=True)
+        time.sleep(1)
+        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+            bookmark = conn.execute("SELECT b.original,b.status,b.attempted,p.style "
+                                    "FROM bookmarks b JOIN placements p ON b.item=p.item").fetchall()
+            if bookmark != [(url, "offline", None, 1)]:
+                raise RuntimeError("No offline bookmark placement")
+        print("Offline native bookmark creation passed")
     finally:
         stop(app)

@@ -1,4 +1,5 @@
 pub mod assets;
+pub mod bookmarks;
 pub mod canvas;
 pub mod edits;
 mod notes;
@@ -22,7 +23,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 8;
+pub const VERSION: i64 = 9;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; VERSION as usize] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
@@ -33,6 +34,7 @@ const MIGRATIONS: [&str; VERSION as usize] = [
     include_str!("storage/006.sql"),
     include_str!("storage/007.sql"),
     include_str!("storage/008.sql"),
+    include_str!("storage/009.sql"),
 ];
 
 pub struct Store(Connection, Option<edits::Pending>);

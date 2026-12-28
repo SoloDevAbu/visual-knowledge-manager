@@ -1,3 +1,4 @@
+pub mod bookmarks;
 pub mod domain;
 pub mod error;
 pub mod files;

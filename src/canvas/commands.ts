@@ -190,9 +190,13 @@ export function copies(clip: Clip, z: number, point?: Point): Shape[] {
     return {
       ...p,
       id: newId(),
-      item: p.card ? newId() : p.item,
+      item: p.card && !p.card.bookmark ? newId() : p.item,
       revision: 0,
-      card: p.card ? { ...p.card, revision: 0 } : undefined,
+      card: p.card?.bookmark
+        ? p.card
+        : p.card
+          ? { ...p.card, revision: 0 }
+          : undefined,
       z: z + i,
       cluster: p.cluster ? groups.get(p.cluster) : null,
     };

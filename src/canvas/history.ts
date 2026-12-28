@@ -86,7 +86,10 @@ export class History {
         throw "conflict";
       const restore = !prev && replay ? last : undefined;
       const write =
-        !!p.card && !!to.length && ((!prev && !replay) || !!content);
+        !!p.card &&
+        !p.card.bookmark &&
+        !!to.length &&
+        ((!prev && !replay) || !!content);
       const itemRevision = this.items.get(p.item) ?? p.card?.revision ?? 0;
       if (p.card && !replay && p.card.revision !== itemRevision)
         throw "conflict";

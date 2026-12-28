@@ -54,6 +54,7 @@ fn card(n: usize, file: &Badge) -> Edit {
         restore: None,
         item_revision: None,
         card: Some(Card {
+            bookmark: None,
             title: format!("File {n}"),
             file: Some(file.clone()),
             text: "".into(),

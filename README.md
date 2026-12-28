@@ -31,7 +31,7 @@ Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pend
 - Click, Shift-click or drag an empty area to select. Drag the selection or its eight handles. Shift constrains proportions. Use Alt/Option to bypass smart guides and optional grid snapping. Escape cancels a gesture or clears selection.
 - Use arrows to move 1 unit or Shift+arrows for 10. Right-click or use **Arrange and more** to align, distribute or change layers. Delete or Backspace removes placements.
 - With Ctrl/Cmd use A to select all, G to group, Shift+G to ungroup, D to duplicate, X/C/V to cut, copy or paste, Z to undo and Shift+Z to redo. Ctrl+Y also redoes. Text fields keep their normal shortcuts.
-- Card copies have independent text. Duplicating a whole board shares its underlying items. The internal clipboard stays within one workspace. Session history is limited to four recent boards. See [storage limits](docs/storage.md#schema-5).
+- Text and note card copies have independent text. Bookmark card copies share one entry. Duplicating a whole board shares its underlying items. The internal clipboard stays within one workspace. Session history is limited to four recent boards. See [storage limits](docs/storage.md#schema-5).
 
 [Editing in light mode](docs/screenshots/editing-light.png) · [Editing in dark mode](docs/screenshots/editing-dark.png)
 
@@ -42,6 +42,12 @@ Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pend
 On desktop, drop local files onto a board or use the paperclip to import managed copies. For links to originals, choose **Assets → Linked file** before importing. Open a board, then select an asset in the library to add a card. Double-click a file card or tap Space with one selected to preview it. Use **File details** to verify, rename or repair the link. Deleting a card or undoing placement keeps the file in Assets. [File cards](docs/screenshots/files-light.png) · [Asset library](docs/screenshots/files-dark.png) (illustrative test data).
 
 Use ← and → for neighboring imports, F for fullscreen and Escape to close. Images support wheel zoom, drag and rotation. Play audio or video explicitly. On PDFs, use Ctrl/Cmd+F to search and Enter in the page field to jump. [Formats and limits](docs/previews.md) · [Image viewer](docs/screenshots/preview-light.png) · [PDF reader](docs/screenshots/preview-dark.png)
+
+### Bookmarks
+
+On a board use **New bookmark**, right-click an empty area, paste one HTTP(S) URL or drop a website link where the desktop webview supplies one. Save it to create a local card. Double-click the card for details, overrides, refresh, copy and **Open website**. The **Bookmarks** sidebar library also works without a board. Open the destination board before adding an existing entry.
+
+Automatic retrieval starts off. Turn it on explicitly under **Settings → Bookmark metadata settings**. A manual refresh contacts the website and possible redirect and image hosts. Previously saved metadata and cached pictures work offline. See the [security limits](docs/security.md) and [storage behavior](docs/storage.md).
 
 [Light theme](docs/screenshots/light.png) · [Dark theme](docs/screenshots/dark.png)
 

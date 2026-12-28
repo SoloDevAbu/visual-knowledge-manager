@@ -1,4 +1,5 @@
-import { fileLabel } from "../assets/bridge";
+import { drawLink } from "../bookmarks/bridge";
+import { active, fileLabel } from "../assets/bridge";
 import {
   screen,
   type Shape,
@@ -152,6 +153,11 @@ export function cards(
     ctx.beginPath();
     ctx.rect(14, 8, p.width - 28, p.height - 16);
     ctx.clip();
+    if (p.card.bookmark && active) {
+      drawLink(ctx, p, dark, active, images++ < 40);
+      ctx.restore();
+      continue;
+    }
     if (p.card.file) {
       fileLabel(ctx, p, dark, p.card.file, images++ < 40);
       ctx.restore();

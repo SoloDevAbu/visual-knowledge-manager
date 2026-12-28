@@ -25,6 +25,7 @@ jobs:
       - run: node benchmarks/notes.mjs
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
       - run: node benchmarks/previews.mjs
+      - run: node benchmarks/bookmarks.mjs
       - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest
@@ -43,6 +44,8 @@ jobs:
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files file_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files preview_scale -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test bookmarks bookmark_scale -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib bookmarks::tests::refresh_scale -- --ignored --exact --nocapture
   native:
     uses: ./.github/workflows/desktop.yml
     with:

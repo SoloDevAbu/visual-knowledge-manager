@@ -1,3 +1,4 @@
+import { library, canvasShortcut, markCopy } from "../bookmarks/bridge";
 import { bindFiles, launch, spaceKey } from "../assets/bridge";
 import { connect } from "../app/leave";
 import { newId, storageMessage } from "../data/storage";
@@ -315,6 +316,11 @@ export function attach({
     }
   }
   function open(at: Point, style: number, shape?: Shape) {
+    if (shape?.card?.bookmark) {
+      update();
+      requestAnimationFrame(() => library({ id: shape.item }));
+      return;
+    }
     if (shape?.card?.file) return launch("card", shape);
     let session = Symbol();
     const d: Draft = {
@@ -373,6 +379,11 @@ export function attach({
     notice = "";
     if (name === "cancel") {
       cancel();
+      return;
+    }
+    if (name === "bookmark") {
+      update();
+      requestAnimationFrame(() => library({ point: point ?? state().c }));
       return;
     }
     if (name === "files") return launch("pick");
@@ -470,6 +481,7 @@ export function attach({
         const clip = copy(workspace, await data.hydrate(before));
         if (!live()) return;
         remember(clip);
+        markCopy();
       }
       if (name === "copy") return;
       if (name === "delete" || name === "cut") {
@@ -713,25 +725,7 @@ export function attach({
       if (e.isComposing || draft || menu) return;
       const mod = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
-      const shortcuts: Record<string, string> = {
-        a: "all",
-        d: "duplicate",
-        c: "copy",
-        x: "cut",
-        v: "paste",
-        z: e.shiftKey ? "redo" : "undo",
-        y: "redo",
-        g: e.shiftKey ? "ungroup" : "group",
-      };
-      const action = mod
-        ? shortcuts[k]
-        : k === "delete" || k === "backspace"
-          ? "delete"
-          : k === "enter"
-            ? "edit"
-            : k === "contextmenu" || (k === "f10" && e.shiftKey)
-              ? "more"
-              : "";
+      const action = canvasShortcut(e, k);
       const nudge = !mod && selected.length && k.startsWith("arrow");
       if (!action && !nudge && k !== "escape" && !gesture) return;
       e.preventDefault();
@@ -753,22 +747,25 @@ export function attach({
   );
   let lastTheme = state().dark;
   update();
-  bindFiles({
-    surface,
-    data,
-    schedule,
-    signal,
-    position: (p) => (p ? at(screenPoint(p)) : state().c),
-    ready: () => !gesture && !draft && !busy && !history.busy && alive(),
-    top: (n) => edge(data, n),
-    commit: (cmd) => {
-      busy = true;
-      return apply(cmd).finally(() => {
-        busy = false;
-        update();
-      });
+  bindFiles(
+    {
+      surface,
+      data,
+      schedule,
+      signal,
+      position: (p) => (p ? at(screenPoint(p)) : state().c),
+      ready: () => !gesture && !draft && !busy && !history.busy && alive(),
+      top: (n) => edge(data, n),
+      commit: (cmd) => {
+        busy = true;
+        return apply(cmd).finally(() => {
+          busy = false;
+          update();
+        });
+      },
     },
-  });
+    () => run("paste"),
+  );
   connect(
     data.target.board,
     ({ shape: p }) => {

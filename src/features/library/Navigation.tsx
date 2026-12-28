@@ -1,3 +1,4 @@
+import { library } from "../../bookmarks/bridge";
 import { launch } from "../../assets/bridge";
 import { useState } from "react";
 import {
@@ -5,6 +6,7 @@ import {
   Star,
   Clock3,
   House,
+  Bookmark,
   Paperclip,
   ChevronsUpDown,
   Plus,
@@ -137,6 +139,10 @@ export function Navigation({ root }: { root?: Place }) {
             <button data-nav="" onClick={() => launch("library")}>
               <Paperclip />
               Assets
+            </button>
+            <button data-nav="" onClick={() => library()}>
+              <Bookmark />
+              Bookmarks
             </button>
             <h3>
               Projects &amp; folders

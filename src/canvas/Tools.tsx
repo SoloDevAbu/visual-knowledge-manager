@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useEffect, useState } from "react";
 import {
   MousePointer2,
+  Bookmark,
   Paperclip,
   StickyNote,
   Type,
@@ -140,6 +141,7 @@ const actions = {
   delete: "Delete",
   text: "New text",
   note: "New note",
+  bookmark: "New bookmark",
 };
 function Menu({
   at,
@@ -208,7 +210,7 @@ export function Tools(props: Props) {
         "back",
         "delete",
       ]
-    : ["note", "text", "paste", "all"];
+    : ["note", "text", "bookmark", "paste", "all"];
   if (count > 1)
     keys.splice(
       4,
@@ -251,6 +253,7 @@ export function Tools(props: Props) {
         {button("clear", "Select", MousePointer2, false, true)}
         {button("text", "Text card", Type)}
         {button("note", "Note card", StickyNote)}
+        {button("bookmark", "New bookmark", Bookmark)}
         {button("files", "Import files", Paperclip)}
         <i />
         {button("snap", "Snap to grid", Grid2X2, false, grid)}
