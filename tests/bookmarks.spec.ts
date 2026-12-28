@@ -107,3 +107,53 @@ test("library, privacy choice, refresh cancellation and cached pictures", async 
   await button(p, "Add to board").click();
   await expect(p.locator(".surface")).toHaveAttribute("data-visible", "1");
 });
+
+test("a fresh card copy wins without writing to the OS clipboard, then a native copy restores URL paste", async ({
+  page,
+}) => {
+  const surface = await start(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: () => {
+          Reflect.set(window, "attemptedWrite", true);
+          return new Promise(() => {});
+        },
+      },
+    });
+  });
+  await button(page, "New bookmark").click();
+  await page.getByLabel("Website URL").fill("https://example.org/one");
+  await button(page, "Save to board").click();
+  await expect(surface).toHaveAttribute("data-visible", "1");
+  await surface.press("Control+c");
+  await surface.press("Control+v");
+  await expect(surface).toHaveAttribute("data-visible", "2");
+  expect(
+    await page.evaluate(() => Reflect.get(window, "attemptedWrite")),
+  ).toBeUndefined();
+  await surface.evaluate((el) => {
+    document.dispatchEvent(new ClipboardEvent("copy"));
+    const key = new KeyboardEvent("keydown", {
+      ctrlKey: true,
+      key: "v",
+      cancelable: true,
+      bubbles: true,
+    });
+    if (!el.dispatchEvent(key)) throw Error("Native paste shortcut blocked");
+    const data = new DataTransfer();
+    data.setData("text/plain", "https://example.org/two");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(page.getByLabel("Website URL")).toHaveValue(
+    "https://example.org/two",
+  );
+  await expect(surface).toHaveAttribute("data-visible", "2");
+});

@@ -18,7 +18,7 @@ import { active } from "../assets/bridge";
 import { links, type Entry, type Cursor, type Form } from "../native/bookmarks";
 import { newId, storageMessage } from "../data/storage";
 import { invalidate, tile } from "./bookPaint";
-import type { Intent } from "./bridge";
+import { externalCopy, type Intent } from "./bridge";
 import "./bookmarks.css";
 
 const pending = new Set<string>();
@@ -581,6 +581,7 @@ export default function Bookmarks({
                   run(async () => {
                     try {
                       await navigator.clipboard.writeText(entry.url);
+                      externalCopy();
                     } catch {
                       throw Error(
                         "Select the saved URL and copy it using your keyboard.",

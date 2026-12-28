@@ -27,36 +27,17 @@ export function standalone(raw: string) {
 export function transfers(port: BoardPort, paste: () => void) {
   const { surface, signal } = port;
   const opts = { signal };
-  let timer: number | undefined;
-  surface.addEventListener(
-    "keydown",
-    (e) => {
-      if (
-        !e.isComposing &&
-        (e.metaKey || e.ctrlKey) &&
-        e.key.toLowerCase() === "v" &&
-        port.ready()
-      ) {
-        // Some webviews omit paste events on a non-editable surface.
-        clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          if (port.ready() && document.activeElement === surface) paste();
-        }, 150);
-      }
-    },
-    opts,
-  );
-  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   surface.addEventListener(
     "paste",
     (e) => {
-      clearTimeout(timer);
       if (!port.ready() || e.target !== surface) return;
       e.preventDefault();
       const raw = e.clipboardData?.getData("text/plain") ?? "";
       const url = standalone(raw);
-      if (url) library({ url, point: port.position() });
-      else if (!raw || raw === "VKM canvas selection") paste();
+      if (url) {
+        externalCopy();
+        library({ url, point: port.position() });
+      } else if (!raw) paste();
     },
     opts,
   );
@@ -120,7 +101,7 @@ export function canvasShortcut(e: KeyboardEvent, k: string) {
     d: "duplicate",
     c: "copy",
     x: "cut",
-
+    v: internal ? "paste" : "",
     z: e.shiftKey ? "redo" : "undo",
     y: "redo",
     g: e.shiftKey ? "ungroup" : "group",
@@ -135,6 +116,21 @@ export function canvasShortcut(e: KeyboardEvent, k: string) {
           ? "more"
           : "";
 }
+// Keep copied cards entirely in memory. An immediate Ctrl/Cmd+V must
+// not race a clipboard permission prompt or paste a previous system URL.
+// Native copy/cut, switching applications and explicit URL copy return
+// keyboard paste to the webview. The canvas menu always pastes cards.
+let internal: AbortController | undefined;
+export function externalCopy() {
+  internal?.abort();
+  internal = undefined;
+}
 export function markCopy() {
-  void navigator.clipboard?.writeText("VKM canvas selection").catch(() => {});
+  externalCopy();
+  internal = new AbortController();
+  const options = { signal: internal.signal, capture: true };
+  window.addEventListener("blur", externalCopy, { signal: internal.signal });
+  document.addEventListener("copy", externalCopy, options);
+  document.addEventListener("cut", externalCopy, options);
+  document.addEventListener("visibilitychange", externalCopy, options);
 }
