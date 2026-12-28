@@ -40,6 +40,7 @@ jobs:
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas spatial -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files file_scale -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files preview_scale -- --ignored --exact --nocapture
   native:
     uses: ./.github/workflows/desktop.yml
     with:

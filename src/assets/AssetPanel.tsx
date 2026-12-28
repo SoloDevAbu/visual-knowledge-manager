@@ -1,4 +1,11 @@
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffectEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Grid2X2,
   List,
@@ -125,6 +132,7 @@ function Preview({ asset: a, w }: { asset: Asset; w: string }) {
   );
 }
 
+const Viewer = lazy(() => import("../preview/Viewer"));
 const initial: Filter = { prefix: "", sort: "date", state: "", kind: "" };
 export default function AssetPanel({
   workspace: w,
@@ -134,6 +142,7 @@ export default function AssetPanel({
   request: Launch;
 }) {
   const api = files(w);
+  const [view, show] = useState<FileBadge>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, open] = useState(false),
     [grid, setGrid] = useState(true),
@@ -293,7 +302,8 @@ export default function AssetPanel({
     }
   }
   const launch = useEffectEvent((request: Launch) => {
-    if (request.kind === "library" || request.kind === "card") {
+    if (request.kind === "preview") show(request.shape?.card?.file);
+    else if (request.kind === "library" || request.kind === "card") {
       select(undefined);
       fail("");
       report("");
@@ -349,6 +359,24 @@ export default function AssetPanel({
           )}
         </div>
       )}
+      {view && (
+        <Suspense>
+          <Viewer
+            start={view}
+            workspace={w}
+            close={(id?: string) => {
+              show(undefined);
+              reset();
+              if (id) {
+                select(undefined);
+                open(true);
+                dialog.current?.showModal();
+                void action("check", id);
+              }
+            }}
+          />
+        </Suspense>
+      )}
       <dialog
         className="assets"
         ref={dialog}
@@ -398,6 +426,13 @@ export default function AssetPanel({
                   w={w}
                 />
                 <h2>{detail.name}</h2>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => show(detail)}
+                >
+                  Preview
+                </button>
                 <p>
                   {size(detail.bytes)} · {detail.media} ·{" "}
                   {detail.linked ? "Linked" : "Managed"} · {detail.status} ·{" "}
@@ -572,8 +607,11 @@ export default function AssetPanel({
                         key={a.id + a.revision}
                         disabled={busy}
                         onClick={() => {
-                          select(a);
-                          void action("check", a.id);
+                          if (a.status === "available") show(a);
+                          else {
+                            select(a);
+                            void action("check", a.id);
+                          }
                         }}
                       >
                         <Preview asset={a} w={w} />

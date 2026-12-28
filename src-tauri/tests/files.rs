@@ -555,3 +555,103 @@ fn crash_after_publish_adopts_verified_bytes_without_placing_cards() {
     assert!(!page.rows[0].placed);
     reconcile(&root, |_, _| panic!("already recovered")).unwrap();
 }
+
+#[test]
+fn preview_identity_bounds_replacement_and_revocation() {
+    let (dir, mut db) = setup();
+    let root = dir.path().join("data");
+    let path = dir.path().join("draft.txt");
+    fs::write(&path, b"lighthouse").unwrap();
+    let a = db.register(&id(1), &load(&path, true), None).unwrap();
+    let key = &a.badge.id;
+    let s = db.file(&id(1), key).unwrap();
+    let stop = AtomicBool::new(false);
+    assert!(db.current_file(&id(3), key, 1).is_err());
+    let mut reader = preview::Stream::verified(&root, &id(1), &s, &stop).unwrap();
+    assert_eq!(reader.read(1, 4, false, &stop).unwrap(), b"ight");
+    assert!(reader.read(0, 524289, false, &stop).is_err());
+    assert!(reader.read(u64::MAX, 2, false, &stop).is_err());
+    stop.store(true, Ordering::Release);
+    assert!(matches!(
+        reader.read(0, 1, false, &stop),
+        Err(Error::Cancelled)
+    ));
+    stop.store(false, Ordering::Release);
+    fs::rename(&path, dir.path().join("moved")).unwrap();
+    assert!(reader.read(0, 1, false, &stop).is_err());
+    fs::write(&path, b"lighthouse").unwrap();
+    assert!(reader.read(0, 1, false, &stop).is_err());
+    fs::write(&path, b"other data").unwrap();
+    assert!(preview::Stream::verified(&root, &id(1), &s, &stop).is_err());
+    db.register(&id(1), &load(&path, true), Some((key, 1)))
+        .unwrap();
+    assert!(db.current_file(&id(1), key, 1).is_err());
+}
+
+#[test]
+fn preview_images_and_order() {
+    let (dir, mut db) = setup();
+    let stop = AtomicBool::new(false);
+    let mut images = Vec::new();
+    for ext in ["jpg", "png", "webp", "bmp", "gif"] {
+        let path = dir.path().join(format!("test.{ext}"));
+        image::RgbImage::new(12, 9).save(&path).unwrap();
+        let a = db.register(&id(1), &load(&path, false), None).unwrap();
+        let s = db.file(&id(1), &a.badge.id).unwrap();
+        let mut stream =
+            preview::Stream::verified(&dir.path().join("data"), &id(1), &s, &stop).unwrap();
+        assert!(!stream.playable());
+        assert_eq!(stream.read(0, 432, true, &stop).unwrap().len(), 432);
+        assert!(stream.read(1, 432, true, &stop).is_err());
+        images.push(a);
+    }
+    images.sort_by_key(|a| (a.created, a.badge.id.clone()));
+    let [prev, next] = db.adjacent(&id(1), &images[2]).unwrap();
+    assert_eq!(prev.unwrap().badge.id, images[3].badge.id);
+    assert_eq!(next.unwrap().badge.id, images[1].badge.id);
+}
+
+#[test]
+#[ignore = "manual high-resolution image and concurrent import benchmark"]
+fn preview_scale() {
+    let (dir, mut db) = setup();
+    let root = dir.path().join("data");
+    let image_path = dir.path().join("wide.jpg");
+    image::RgbImage::from_fn(6000, 3500, |x, y| {
+        image::Rgb([(x >> 4) as u8, (y >> 4) as u8, 180])
+    })
+    .save(&image_path)
+    .unwrap();
+    let asset = db
+        .register(&id(1), &load(&image_path, false), None)
+        .unwrap();
+    let source = db.file(&id(1), &asset.badge.id).unwrap();
+    let stop = AtomicBool::new(false);
+    let large = dir.path().join("import");
+    fs::File::create(&large)
+        .unwrap()
+        .set_len(128 << 20)
+        .unwrap();
+    println!("before preview {}", rss());
+    for pass in 0..3 {
+        std::thread::scope(|scope| {
+            let importer = (pass == 1).then(|| scope.spawn(|| load(&large, false)));
+            let t = Instant::now();
+            let mut reader = preview::Stream::verified(&root, &id(1), &source, &stop).unwrap();
+            let opened = t.elapsed();
+            let stripe = reader.read(0, 524288, true, &stop).unwrap();
+            println!(
+                "6000x3500 pass {pass} concurrent={} open {:?} first stripe {:?} {}",
+                importer.is_some(),
+                opened,
+                t.elapsed(),
+                rss()
+            );
+            assert_eq!(stripe.len(), 524288);
+            if let Some(job) = importer {
+                db.register(&id(1), &job.join().unwrap(), None).unwrap();
+            }
+        });
+        println!("closed {}", rss());
+    }
+}

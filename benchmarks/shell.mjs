@@ -5,6 +5,9 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let previewGzip = 0,
+  pdfGzip = 0,
+  workerGzip = 0;
 let filesGzip = 0;
 let markdownGzip = 0,
   tableGzip = 0,
@@ -17,6 +20,11 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^(Viewer|Document|papaparse\.min)-[\w-]+\.(js|css)$/.test(f.name))
+      previewGzip += gzipSync(data).length;
+    if (/^Paper-[\w-]+\.js$/.test(f.name)) pdfGzip += gzipSync(data).length;
+    if (/^pdf\.worker\.min-[\w-]+\.mjs$/.test(f.name))
+      workerGzip += gzipSync(data).length;
     if (/^(AssetPanel|filePaint)-[\w-]+\.(js|css)$/.test(f.name))
       filesGzip += gzipSync(data).length;
     if (/^markdown-[\w-]+\.js$/.test(f.name))
@@ -31,7 +39,7 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
       syntaxGzip += gzipSync(data).length;
       if (!f.name.startsWith("syntax-")) grammarCount++;
     }
-    if (/^RichNote-[\w-]+\.(js|css)$/.test(f.name))
+    if (/^(RichNote|model)-[\w-]+\.(js|css)$/.test(f.name))
       richGzip += gzipSync(data).length;
     if (/^editing-[\w-]+\.(js|css)$/.test(f.name))
       editingGzip += gzipSync(data).length;
@@ -43,6 +51,9 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
+  previewGzip -
+  pdfGzip -
+  workerGzip -
   filesGzip -
   canvasGzip -
   editingGzip -
@@ -69,6 +80,15 @@ if (
       grammarCount,
     }),
   );
+if (
+  !previewGzip ||
+  previewGzip > 17 * 1024 ||
+  !pdfGzip ||
+  pdfGzip > 160 * 1024 ||
+  !workerGzip ||
+  workerGzip > 410 * 1024
+)
+  throw Error(JSON.stringify({ previewGzip, pdfGzip, workerGzip }));
 if (!richGzip || richGzip > 96 * 1024)
   throw Error("Rich editor exceeds 96 KiB gzip: " + richGzip);
 if (!canvasGzip || canvasGzip > 8 * 1024)
@@ -99,7 +119,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -135,6 +155,9 @@ try {
         shellGzip,
         canvasGzip,
         editingGzip,
+        previewGzip,
+        pdfGzip,
+        workerGzip,
         richGzip,
         filesGzip,
         markdownGzip,
