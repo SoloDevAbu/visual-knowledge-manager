@@ -77,3 +77,9 @@ RustCrypto sha2, getrandom, libc and image use MIT or Apache-2.0. rfd uses MIT. 
 ## Active preview
 
 The asset panel lazily mounts one [viewer](previews.md) for a workspace. The canvas owns selection and distinguishes Space taps from drags. Inactive cards continue using bounded thumbnails. The viewer asks Rust for a revocable handle, reads the adjacent assets in import order using the existing date index and starts verification off the database pool. One decode slot and eight read slots are independent of imports. Canvas edits never contain decoded bytes. No schema change or additional file store.
+
+## Bookmarks
+
+The desktop commands in native/bookmarks.rs authorize the main window. Short queries and transactional writes reuse the worker pool. Network work runs independently on Tokio. The library and painted previews load lazily. The canvas uses shared placements and requests local pixels only for visible, readable cards. Store 224 × 128 previews and 32 × 32 icons in separate 256-slot disk caches (29 MiB combined), keyed by a workspace-scoped SHA-256 of the pixels. Temporary files reuse staging and atomic replacement. A collision or failed digest check yields a fallback. Unreferenced slots are replaced on reuse, without a periodic scan. The renderer retains at most 160 tiles and 128 recent updates. No network calls originate from painting.
+
+Direct additions reqwest, url, html5ever and webbrowser offer MIT or Apache-2.0 licensing. Use native TLS on Windows and macOS. Linux builds also require OpenSSL development headers. The existing image crate gains ICO support. No JavaScript runtime dependencies were added.

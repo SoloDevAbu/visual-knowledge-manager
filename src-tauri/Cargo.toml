@@ -12,13 +12,17 @@ tauri = { version = "2", features = [] }
 rusqlite = { version = "0.37", features = ["bundled", "backup", "hooks"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "net", "time", "macros"] }
+url = "2.5"
+html5ever = "0.40"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+webbrowser = { version = "1", default-features = false }
 tempfile = "3"
 sha2 = "0.11"
 same-file = "1"
 getrandom = "0.4"
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico"] }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
@@ -27,3 +31,8 @@ debug = 0
 
 [profile.release]
 strip = true
+opt-level = "s"
+codegen-units = 1
+
+[profile.release.package.image]
+opt-level = 3

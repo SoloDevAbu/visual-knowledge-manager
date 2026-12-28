@@ -8,8 +8,8 @@ if ! command -v rustup >/dev/null; then
 fi
 rustup component add rustfmt clippy
 
-if ! pkg-config --exists webkit2gtk-4.1 ayatana-appindicator3-0.1; then
-  packages=(build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth xdotool)
+if ! pkg-config --exists openssl webkit2gtk-4.1 ayatana-appindicator3-0.1; then
+  packages=(build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth xdotool)
   if [[ $EUID == 0 ]] || (command -v sudo && sudo -n true); then
     elevate=()
     if [[ $EUID != 0 ]]; then elevate=(sudo -n); fi

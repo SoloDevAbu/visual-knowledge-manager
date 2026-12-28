@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[path = "native/bookmarks.rs"]
+mod bookmarks;
 #[path = "native/preview.rs"]
 mod preview;
 #[path = "native/transfers.rs"]
@@ -66,6 +68,7 @@ fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
         .manage(transfers::Transfers::default())
+        .manage(visual_knowledge_manager::bookmarks::Fetcher::default())
         .manage(preview::Preview::default())
         .register_asynchronous_uri_scheme_protocol("vkm-media", preview::media)
         .on_window_event(transfers::drops)
@@ -80,6 +83,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            bookmarks::bookmarks,
+            bookmarks::bookmark_pixels,
             storage,
             editing,
             transfers::files,

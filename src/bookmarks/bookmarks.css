@@ -1,0 +1,202 @@
+.bookmarks {
+  width: min(490px, 94vw);
+  max-height: 90dvh;
+}
+.bookmarks.library-view {
+  width: min(880px, 94vw);
+}
+.bookmarks
+  :is(
+    header,
+    footer,
+    .link-tools,
+    .link-tools label,
+    .link-check,
+    small,
+    .link-focus
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bookmarks :is(header, footer, .link-tools) {
+  flex-wrap: wrap;
+}
+.bookmarks header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.bookmarks header h2,
+.bookmarks footer span,
+.bookmarks .link-tools label {
+  flex: 1;
+}
+.bookmarks footer {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.bookmarks
+  :is(input:not([type="checkbox"]), textarea, select, .link-tools label) {
+  width: 100%;
+  min-width: 0;
+  background: var(--base);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+}
+.bookmarks .link-tools label input {
+  border: none;
+  background: none;
+  padding: 0;
+}
+.bookmarks .link-tools select,
+.bookmarks footer button {
+  width: auto;
+}
+.bookmarks form > label,
+.bookmarks p,
+.bookmarks .link-check {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.bookmarks form > label:not(.link-check) {
+  display: grid;
+  gap: 5px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.bookmarks textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+.bookmarks .link-tools label {
+  min-width: 160px;
+}
+.bookmarks .remove-link,
+.bookmarks [role="alert"] {
+  color: var(--danger);
+}
+.bookmarks :is(.link-grid, .link-list) {
+  margin-top: 16px;
+  max-height: min(50vh, calc(90dvh - 260px));
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 4px;
+}
+.bookmarks .link-grid {
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+}
+.bookmarks .link-card {
+  display: flex;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  overflow: hidden;
+  height: auto;
+  justify-content: start;
+  gap: 0;
+  white-space: normal;
+}
+.link-grid .link-card {
+  flex-direction: column;
+  align-items: stretch;
+}
+.bookmarks .link-card:hover {
+  border-color: var(--accent);
+}
+.link-image,
+.link-icon {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  background: var(--active);
+  color: var(--accent);
+  overflow: hidden;
+}
+.link-image {
+  height: 116px;
+}
+.link-image > svg {
+  width: 34px;
+  height: 34px;
+}
+.link-image:has(canvas) > svg,
+.link-icon:has(canvas) > svg {
+  display: none;
+}
+.link-list .link-image,
+.link-focus .link-image {
+  width: 116px;
+  height: 88px;
+}
+.link-focus .link-image {
+  border-radius: 10px;
+}
+.link-image canvas,
+.link-icon canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.link-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: none;
+}
+.bookmarks .link-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.link-summary {
+  display: grid;
+  gap: 5px;
+  padding: 13px;
+  min-width: 0;
+  flex: 1;
+}
+.link-summary > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  display: block;
+}
+.link-summary > span {
+  color: var(--soft);
+  font-weight: 400;
+}
+.bookmarks small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bookmarks small:first-child {
+  color: var(--accent);
+}
+.bookmarks .link-focus {
+  margin-bottom: 18px;
+  align-items: start;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+.link-focus h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.bookmarks .link-focus p {
+  margin-block: 4px;
+}
+.bookmarks input[type="checkbox"] {
+  accent-color: var(--accent);
+}

@@ -38,7 +38,7 @@ fn regular(path: &Path) -> Result<fs::Metadata> {
     }
     Ok(meta)
 }
-fn directory(path: &Path) -> Result<()> {
+pub(crate) fn directory(path: &Path) -> Result<()> {
     match fs::create_dir(path) {
         Ok(()) => {
             #[cfg(unix)]
@@ -95,7 +95,7 @@ fn external(root: &Path, path: &Path) -> Result<String> {
     ensure(regular(path)?.is_file() && !path.canonicalize()?.starts_with(root.canonicalize()?))?;
     Ok(name.to_owned())
 }
-fn open(path: &Path) -> Result<File> {
+pub(crate) fn open(path: &Path) -> Result<File> {
     ensure(regular(path)?.is_file())?;
     let mut opts = OpenOptions::new();
     opts.read(true);
@@ -214,7 +214,7 @@ fn stream(
         kind.into(),
     ))
 }
-fn staging(root: &Path) -> Result<PathBuf> {
+pub(crate) fn staging(root: &Path) -> Result<PathBuf> {
     let path = root.join("incoming");
     directory(&path)?;
     Ok(path)

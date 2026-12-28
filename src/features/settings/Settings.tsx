@@ -1,3 +1,4 @@
+import { library } from "../../bookmarks/bridge";
 import { useTheme } from "../../state/theme";
 export function Settings() {
   const dark = useTheme((s) => s.prefs.theme === "dark");
@@ -15,6 +16,10 @@ export function Settings() {
           onChange={toggle}
         />
       </label>
+      <h2>Privacy</h2>
+      <button onClick={() => library({ privacy: true })}>
+        Bookmark metadata settings
+      </button>
     </section>
   );
 }

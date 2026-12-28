@@ -17,6 +17,8 @@ const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 #[serde(deny_unknown_fields)]
 pub struct Card {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub bookmark: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<super::assets::Badge>,
     pub title: String,
     pub text: String,
@@ -97,6 +99,7 @@ impl Edit {
         if let Some(c) = &self.card {
             ensure(
                 self.style > 0
+                    && c.bookmark.is_none()
                     && c.file.as_ref().is_none_or(|f| {
                         self.style == 1
                             && c.text.is_empty()

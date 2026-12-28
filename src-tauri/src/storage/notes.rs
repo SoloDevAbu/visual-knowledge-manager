@@ -335,7 +335,7 @@ impl Store {
             params![target.workspace, item.unwrap_or(&prefix), target.board],
             |r| {
                 Ok(Destination {
-                    board: r.get(17)?,
+                    board: r.get("board")?,
                     shape: super::canvas::decode(r)?,
                 })
             },

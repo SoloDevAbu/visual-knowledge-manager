@@ -285,6 +285,7 @@ fn card_edit(n: usize, revision: i64) -> Edit {
         restore: None,
         item_revision: None,
         card: (revision == 0).then(|| Card {
+            bookmark: None,
             file: None,
             rich: false,
             document: None,
@@ -338,6 +339,7 @@ fn atomic_gestures_conflicts_shared_items_and_reopen() {
     );
     let mut edit = card_edit(10, 1);
     edit.card = Some(Card {
+        bookmark: None,
         file: None,
         rich: false,
         document: None,
@@ -381,6 +383,7 @@ fn atomic_gestures_conflicts_shared_items_and_reopen() {
     assert!(db.edit(wrong, edits(0, 1, vec![card_edit(10, 3)])).is_err());
     let mut edit = card_edit(10, 3);
     edit.card = Some(Card {
+        bookmark: None,
         file: None,
         rich: false,
         document: None,
@@ -605,6 +608,7 @@ fn group_cost() {
 fn rich(n: usize, revision: i64, text: &str) -> Edit {
     let mut edit = card_edit(n, revision);
     edit.card = Some(Card {
+        bookmark: None,
         file: None,
         title: "日本語".into(),
         text: text.chars().take(320).collect(),
@@ -627,7 +631,7 @@ fn legacy_note_upgrade_shared_projection_and_restart() {
     drop(db);
     Connection::open(dir.path().join(FILE))
         .unwrap()
-        .execute_batch("DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; DROP INDEX note_locations; DROP INDEX note_titles; DROP TABLE note_documents; PRAGMA user_version=5;")
+        .execute_batch("DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; DROP INDEX note_locations; DROP INDEX note_titles; DROP TABLE note_documents; PRAGMA user_version=5;")
         .unwrap();
     let mut db = Store::open(dir.path()).unwrap();
     assert!(std::fs::read_dir(dir.path()).unwrap().any(|p| p
@@ -775,7 +779,7 @@ fn v6_to_v7_keeps_original_documents_and_resolves_shared_targets_after_rename() 
     let old = db.note(&target(2), &id(1000010), 1).unwrap();
     drop(db);
     let conn = Connection::open(dir.path().join(FILE)).unwrap();
-    conn.execute_batch("DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; ALTER TABLE note_documents RENAME TO original; DROP INDEX note_locations; DROP INDEX note_titles;").unwrap();
+    conn.execute_batch("DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; ALTER TABLE note_documents RENAME TO original; DROP INDEX note_locations; DROP INDEX note_titles;").unwrap();
     conn.execute_batch(include_str!("../src/storage/006.sql"))
         .unwrap();
     conn.execute_batch("INSERT INTO note_documents SELECT item,2,document,plain_text FROM original; DROP TABLE original; PRAGMA user_version=6;").unwrap();

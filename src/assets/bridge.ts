@@ -1,3 +1,4 @@
+import { transfers } from "../bookmarks/bridge";
 import type { Data } from "../canvas/commands";
 import type { Point, Shape } from "../canvas/geometry";
 import type { Command } from "../canvas/history";
@@ -23,8 +24,9 @@ export type Launch = {
 export let active: BoardPort | undefined;
 let painter: typeof import("./filePaint") | undefined;
 let loading = false;
-export function bindFiles(port: BoardPort) {
+export function bindFiles(port: BoardPort, paste: () => void) {
   active = port;
+  transfers(port, paste);
   port.signal.addEventListener(
     "abort",
     () => {

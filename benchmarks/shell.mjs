@@ -5,6 +5,7 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let bookmarkGzip = 0;
 let previewGzip = 0,
   pdfGzip = 0,
   workerGzip = 0;
@@ -20,6 +21,8 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^(Bookmarks|bookPaint)-[\w-]+\.(js|css)$/.test(f.name))
+      bookmarkGzip += gzipSync(data).length;
     if (/^(Viewer|Document|papaparse\.min)-[\w-]+\.(js|css)$/.test(f.name))
       previewGzip += gzipSync(data).length;
     if (/^Paper-[\w-]+\.js$/.test(f.name)) pdfGzip += gzipSync(data).length;
@@ -51,6 +54,7 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
+  bookmarkGzip -
   previewGzip -
   pdfGzip -
   workerGzip -
@@ -61,6 +65,8 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
+if (!bookmarkGzip || bookmarkGzip > 8 * 1024)
+  throw Error("Bookmark modules exceed 8 KiB gzip: " + bookmarkGzip);
 if (
   !filesGzip ||
   filesGzip > 8 * 1024 ||
@@ -119,7 +125,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -151,6 +157,7 @@ try {
     process.stdout.write(
       JSON.stringify({
         bytes,
+        bookmarkGzip,
         gzip,
         shellGzip,
         canvasGzip,

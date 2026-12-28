@@ -367,3 +367,30 @@ Synthetic wheel events on the underlying board during playback after seeks gave 
 Linux production binary 12,640,592 → 14,045,136 bytes including embedded assets. The Linux smoke budget allows a 2 MiB increase over Phase 7 for decoders and bundled resources. Production gzip total 305,374 → 872,004 bytes. Shell 91,960, engine 7,296, editing 12,209, rich editor including its shared model 97,904 and file modules 7,384 stay inside existing gates. Preview UI and document modules cost 15,521 of 17 KiB. PDF reader costs 153,433 of 160 KiB and local worker 396,859 of 410 KiB. Separate limits leave modest room over measured lazy chunks. Startup checks forbid loading them. The build warns about the size of the PDF.js chunk.
 
 WebKitGTK release sample before the small-media retry, Phase 7 → 8. Idle board summed RSS 263.6 → 268.0 MiB, PSS 168.7 → 176.1 MiB and CPU 0.07 → 0.13% of one core over 15 seconds. RSS remains above target. Launch to nonempty DB took 1,270 ms. A separate offline run confirmed a 90-second WAV advanced after explicit play via the small-media fallback. This VM lacks physical audio output. Browser timings above precede that fallback.
+
+## Phase 9 · Offline bookmarks
+
+Run the three manual samples below or dispatch Performance samples. Tests use disposable databases and generated HTML and images without live sites.
+
+```sh
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test bookmarks bookmark_scale -- --ignored --exact --nocapture
+cargo test --locked --release --manifest-path src-tauri/Cargo.toml --lib bookmarks::tests::refresh_scale -- --ignored --exact --nocapture
+npm run build
+node benchmarks/bookmarks.mjs
+```
+
+Linux release, one open per size and mean of 50 reads in ms. The title page has 20 entries. The trigram filter matches a single title. The viewport returns 100 projections from up to 10,000 stored placements. Open measures SQLite initialization with populated storage, excluding desktop launch.
+
+| Bookmarks | Open | Title | Filter | Viewport |
+| --------: | ---: | ----: | -----: | -------: |
+|     1,000 | 0.97 |  0.12 |   0.09 |     0.78 |
+|    10,000 | 0.88 |  0.22 |   0.37 |     1.41 |
+|   100,000 | 1.07 |  0.12 |   0.32 |     0.77 |
+
+Three concurrent jobs with a simulated 5 ms delay, real head parsing, PNG decoding and disk caching completed 120 refreshes in 340 ms. Reading a cached preview averaged 76 µs. Writing 512 distinct fixtures took 519 ms and occupied 227 of 256 replaceable slots. These samples exclude real DNS, TLS, servers and network latency.
+
+Offline-capable Chromium 156 at 1180 × 760 with simulated IPC, 10,000 placements and 16 visible cards. During a simulated refresh and subsequent pan, frame intervals measured 16.7 ms median and 20.9 ms p95. Application processing measured 0.9 and 2.2 ms respectively. JS heap after forced GC grew from 3.77 MB to 4.13 MB after 20 refresh cycles. This short run excludes native, decoder and GPU allocations. No hardware or leak-free claim.
+
+Production gzip grew from 872,004 to 880,001 bytes. Shell 93,345, canvas 7,296, editing 12,262 and files 7,324 bytes remain within unchanged gates. An 8 KiB lazy budget covers the 6,618-byte bookmark library, painter and styles. Startup excludes them. The Linux binary exceeded the existing 14,737,744-byte limit in default and thin LTO experiments. Release size optimization and one code generation unit, retaining speed optimization for image, brought it to 12,695,560 bytes with embedded UI (Phase 8 was 14,045,136). Check CPU and binary size on both targets before release.
+
+The offline Linux desktop run measured 1,838 ms to a nonempty database. On a restored board before opening Bookmarks, summed RSS rose from 268.0 to 269.7 MiB, proportional memory from 176.1 to 177.9 MiB and idle CPU from 0.13% to 0.27% of one core over 15 seconds. RSS remains over target. These single samples do not establish a trend.
