@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, RotateCw } from "lucide-react";
-import { read, type Source } from "../native/preview";
+import { read, open, type Source } from "../native/preview";
 
 export function Pixels({ source: s }: { source: Source }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -8,6 +8,8 @@ export function Pixels({ source: s }: { source: Source }) {
   const { width, height } = s.image!;
   useEffect(() => {
     const el = canvas.current!;
+    el.width = width;
+    el.height = height;
     const ctx = el.getContext("2d")!;
     let disposed = false;
     async function paint() {
@@ -50,6 +52,8 @@ export function Photo({ source }: { source: Source }) {
   const [rotation, rotate] = useState(0),
     [box, resize] = useState([0, 0]),
     [view, move] = useState<{ x: number; y: number; z: number }>();
+  const [raster, setRaster] = useState(source),
+    [error, fail] = useState(false);
   const [w, h] = source.image!.original;
   const fit = Math.max(
     0.001,
@@ -67,6 +71,20 @@ export function Photo({ source }: { source: Source }) {
     observer.observe(frame.current!);
     return () => observer.disconnect();
   }, []);
+  const needsSource =
+    !!view &&
+    z * devicePixelRatio > source.image!.width / w &&
+    source.image!.width < w;
+  const upgrading = useRef(false);
+  useEffect(() => {
+    if (!needsSource || upgrading.current) return;
+    upgrading.current = true;
+    void open(source, source.signal, true)
+      .then(setRaster)
+      .catch(() => {
+        if (!source.signal.aborted) fail(true);
+      });
+  }, [source, needsSource]);
   function zoom(r: number, a = 0, b = 0) {
     const next = Math.max(Math.min(fit, 0.05), Math.min(z * r, 16));
     move({ x: a - ((a - x) * next) / z, y: b - ((b - y) * next) / z, z: next });
@@ -107,13 +125,14 @@ export function Photo({ source }: { source: Source }) {
             transform: `translate(${x}px,${y}px) rotate(${rotation}deg)`,
           }}
         >
-          <Pixels source={source} />
+          <Pixels key={raster.image!.width} source={raster} />
         </div>
       </div>
       <div className="viewer-tools">
         <span>
           {w} × {h}
         </span>
+        {error && <span role="alert">Original resolution unavailable</span>}
         <button onClick={() => move(undefined)}>Fit</button>
         <button onClick={() => move({ x: 0, y: 0, z: 1 })}>Actual size</button>
         <button aria-label="Zoom out" onClick={() => zoom(0.8)}>

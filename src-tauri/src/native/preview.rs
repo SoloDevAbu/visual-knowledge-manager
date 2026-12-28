@@ -114,6 +114,7 @@ pub async fn preview_open(
     state: State<'_, Managed>,
     sessions: State<'_, Preview>,
     token: String,
+    full: bool,
 ) -> Result<Value> {
     let db = authorized(window.label(), state.inner())?;
     let s = sessions.get(&token)?;
@@ -125,7 +126,8 @@ pub async fn preview_open(
     s.current(db).await?;
     let job = s.clone();
     let verified = tauri::async_runtime::spawn_blocking(move || {
-        Stream::verified(&root, &job.workspace, &job.source, &job.stop)
+        job.stream.lock().map_err(|_| Error::Worker)?.take();
+        Stream::resolution(&root, &job.workspace, &job.source, &job.stop, full)
     })
     .await
     .map_err(|_| Error::Worker)?;

@@ -16,7 +16,7 @@ pub struct Raster {
     #[serde(skip)]
     pixels: Vec<u8>,
 }
-fn decode(input: impl BufRead + Seek, artwork: bool) -> Result<Raster> {
+fn decode(input: impl BufRead + Seek, artwork: bool, full: bool) -> Result<Raster> {
     let mut reader = ImageReader::new(input).with_guessed_format()?;
     ensure(matches!(
         reader.format(),
@@ -46,9 +46,18 @@ fn decode(input: impl BufRead + Seek, artwork: bool) -> Result<Raster> {
     let mut img = DynamicImage::from_decoder(decoder).map_err(|_| Error::Invalid)?;
     img.apply_orientation(orientation);
     let original = [img.width(), img.height()];
-    let target = if artwork { 448 } else { 4096 };
+    // Use whole-pixel area averages for the fit raster. The general resize
+    // path allocates a floating-point intermediate larger than the image.
+    let target = if artwork {
+        448
+    } else if full {
+        16384
+    } else {
+        4096
+    };
     if original.iter().any(|d| *d > target) {
-        img = img.resize(target, target, image::imageops::FilterType::Triangle);
+        let factor = original[0].max(original[1]).div_ceil(target);
+        img = img.thumbnail(original[0].div_ceil(factor), original[1].div_ceil(factor));
     }
     Ok(Raster {
         width: img.width(),
@@ -85,7 +94,7 @@ fn artwork(file: &mut File) -> Option<Raster> {
             }
             let body = fields.next()?.get(1..)?;
             let bytes = body.get(body.iter().position(|b| *b == 0)? + 1..)?;
-            return decode(std::io::Cursor::new(bytes), true).ok();
+            return decode(std::io::Cursor::new(bytes), true, false).ok();
         }
         frames = frames.get(10 + n..)?;
     }
@@ -103,6 +112,15 @@ pub struct Stream {
 
 impl Stream {
     pub fn verified(root: &Path, w: &str, s: &Source, stop: &AtomicBool) -> Result<Self> {
+        Self::resolution(root, w, s, stop, false)
+    }
+    pub fn resolution(
+        root: &Path,
+        w: &str,
+        s: &Source,
+        stop: &AtomicBool,
+        full: bool,
+    ) -> Result<Self> {
         let path = location(root, w, s)?;
         let mut file = open(&path)?;
         let meta = file.metadata()?;
@@ -130,7 +148,7 @@ impl Stream {
         }
         let image = if mime.starts_with("image/") {
             ensure(meta.len() <= 64 << 20)?;
-            Some(decode(BufReader::new(&file), false)?)
+            Some(decode(BufReader::new(&file), false, full)?)
         } else if mime == "audio/mpeg" {
             artwork(&mut file)
         } else {
@@ -239,13 +257,13 @@ mod tests {
         encoder
             .encode(&[180; 18], 3, 2, image::ExtendedColorType::Rgb8)
             .unwrap();
-        let img = decode(std::io::Cursor::new(data), false).unwrap();
+        let img = decode(std::io::Cursor::new(data), false, false).unwrap();
         assert_eq!(img.original, [2, 3]);
         let mut png = vec![];
         image::codecs::png::PngEncoder::new(&mut png)
             .write_image(&vec![0; 16385], 16385, 1, image::ExtendedColorType::L8)
             .unwrap();
-        assert!(decode(std::io::Cursor::new(png), false).is_err());
-        assert!(decode(std::io::Cursor::new(b"GIF89a"), false).is_err());
+        assert!(decode(std::io::Cursor::new(png), false, false).is_err());
+        assert!(decode(std::io::Cursor::new(b"GIF89a"), false, false).is_err());
     }
 }

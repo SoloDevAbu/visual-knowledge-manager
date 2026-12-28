@@ -36,6 +36,9 @@ export function clear() {
   cache.clear();
   updates.clear();
 }
+export function latest(badge: FileBadge) {
+  return updates.get(badge.id) ?? badge;
+}
 export function refresh(file: FileBadge) {
   if (updates.size >= 128) updates.delete(updates.keys().next().value!);
   updates.set(file.id, file);

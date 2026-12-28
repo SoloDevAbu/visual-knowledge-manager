@@ -39,7 +39,9 @@ Changes autosave. Ctrl/Cmd+Enter saves and closes. Escape offers to discard pend
 
 ### Local files
 
-On desktop, drop local files onto a board or use the paperclip to import managed copies. For links to originals, choose **Assets → Linked file** before importing. Open a board, then select an asset in the library to add a card. Double-click a card to verify the file, rename the card or repair a link. Deleting a card or undoing placement keeps the file in Assets. [File cards](docs/screenshots/files-light.png) · [Asset library](docs/screenshots/files-dark.png) (illustrative test data).
+On desktop, drop local files onto a board or use the paperclip to import managed copies. For links to originals, choose **Assets → Linked file** before importing. Open a board, then select an asset in the library to add a card. Double-click a file card or tap Space with one selected to preview it. Use **File details** to verify, rename or repair the link. Deleting a card or undoing placement keeps the file in Assets. [File cards](docs/screenshots/files-light.png) · [Asset library](docs/screenshots/files-dark.png) (illustrative test data).
+
+Use ← and → for neighboring imports, F for fullscreen and Escape to close. Images support wheel zoom, drag and rotation. Play audio or video explicitly. On PDFs, use Ctrl/Cmd+F to search and Enter in the page field to jump. [Formats and limits](docs/previews.md) · [Image viewer](docs/screenshots/preview-light.png) · [PDF reader](docs/screenshots/preview-dark.png)
 
 [Light theme](docs/screenshots/light.png) · [Dark theme](docs/screenshots/dark.png)
 

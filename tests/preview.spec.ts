@@ -28,6 +28,8 @@ test("raster transforms, quick preview, asset navigation and cleanup", async ({
   await expect(p.locator(".viewer output")).not.toHaveText("100%");
   await button(p, "Expand preview").click();
   await expect(p.locator(".viewer")).toHaveAttribute("data-wide", "true");
+  await button(p, "Fullscreen").click();
+  await button(p, "Exit fullscreen").click();
   await button(p, "Next asset").click();
   await expect(p.locator(".viewer video")).toHaveJSProperty("paused", true);
   await expect(p.getByLabel("Seek")).toBeEnabled();
@@ -104,4 +106,58 @@ test("changed file blocks delivery", async ({ page: p }) => {
   expect(await p.evaluate(() => Reflect.get(window, "metrics").requested)).toBe(
     0,
   );
+});
+
+test("VP8 video starts paused, releases its source and revokes on navigation", async ({
+  page: p,
+}) => {
+  await start(p);
+  await p.route("**/clip.webm", (r) =>
+    r.fulfill({ path: "tests/fixtures/teal.webm", contentType: "video/webm" }),
+  );
+  await p.getByText("Walking route.webm").click();
+  const video = p.locator(".viewer video");
+  await expect(p.getByLabel("Seek")).toBeEnabled();
+  await expect(video).toHaveJSProperty("paused", true);
+  const held = await video.elementHandle();
+  await button(p, "Play").click();
+  await expect(button(p, "Pause")).toBeVisible();
+  await button(p, "Mute").click();
+  await expect(video).toHaveJSProperty("muted", true);
+  await button(p, "Next asset").click();
+  await expect(p.locator(".doc-body")).toBeVisible();
+  expect(
+    await held!.evaluate(
+      (el) => (el as HTMLVideoElement).paused && !el.hasAttribute("src"),
+    ),
+  ).toBe(true);
+  expect(await p.evaluate(() => Reflect.get(window, "metrics").released)).toBe(
+    1,
+  );
+});
+test("selected card Space and double click preserve management and pan gestures", async ({
+  page: p,
+}) => {
+  await p.addInitScript(filesFixture, 1);
+  await p.goto("/");
+  await p.evaluate(previews, { pages: 8 });
+  await button(p, "Import files").click();
+  const surface = p.locator(".surface");
+  await expect(surface).toHaveAttribute("data-selected", "1");
+  await surface.press("Space");
+  await expect(p.locator(".pdf-text span").first()).toBeVisible();
+  await p.keyboard.press("Escape");
+  await surface.dblclick();
+  await expect(button(p, "File details")).toBeVisible();
+  await button(p, "File details").click();
+  await expect(p.getByLabel("Display name")).toHaveValue("Survey notes.pdf");
+  await button(p, "Close assets").click();
+  await surface.focus();
+  await p.keyboard.down("Space");
+  await surface.hover();
+  await p.mouse.down();
+  await p.mouse.move(500, 340);
+  await p.mouse.up();
+  await p.keyboard.up("Space");
+  await expect(p.locator("dialog[open]")).toHaveCount(0);
 });

@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import type { FileBadge } from "../native/files";
 import { begin, open, type Source, type Ticket } from "../native/preview";
-import { size } from "../assets/filePaint";
+import { active } from "../assets/bridge";
+import { refresh, size } from "../assets/filePaint";
 import { Photo } from "./Photo";
 import { Player } from "./Player";
 import "./viewer.css";
@@ -81,6 +82,11 @@ export default function Viewer({
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    window.addEventListener("pagehide", () => controller.abort(), { signal });
+    function update(status: FileBadge["status"]) {
+      refresh({ ...current, status });
+      active?.schedule();
+    }
     void begin(workspace, current, signal)
       .then((t) => {
         signal.throwIfAborted();
@@ -88,10 +94,21 @@ export default function Viewer({
         return open(t, signal);
       })
       .then((s) => {
-        if (!signal.aborted) load(s);
+        if (!signal.aborted) {
+          update("available");
+          load(s);
+        }
       })
       .catch((e) => {
         if (signal.aborted) return;
+        if (e === "missing" || e === "damaged" || e === "permission")
+          update(
+            e === "missing"
+              ? "missing"
+              : e === "damaged"
+                ? "changed"
+                : "denied",
+          );
         fail(
           e === "invalid"
             ? "This file is damaged or exceeds the safe preview limits."
@@ -122,6 +139,16 @@ export default function Viewer({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          const search = dialog.current?.querySelector<HTMLInputElement>(
+            'input[type="search"]',
+          );
+          if (search) {
+            e.preventDefault();
+            search.focus();
+            search.select();
+          }
+        }
         if (
           e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLSelectElement ||

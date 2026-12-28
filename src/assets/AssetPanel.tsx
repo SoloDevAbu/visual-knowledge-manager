@@ -34,7 +34,7 @@ import {
 } from "../native/files";
 import { newId, storageMessage } from "../data/storage";
 import { active, type Launch } from "./bridge";
-import { thumbnail, size, type, refresh, clear } from "./filePaint";
+import { thumbnail, size, type, refresh, clear, latest } from "./filePaint";
 import "./AssetPanel.css";
 
 function reason(e: unknown) {
@@ -302,7 +302,8 @@ export default function AssetPanel({
     }
   }
   const launch = useEffectEvent((request: Launch) => {
-    if (request.kind === "preview") show(request.shape?.card?.file);
+    if (request.kind === "preview")
+      show(request.shape?.card?.file && latest(request.shape.card.file));
     else if (request.kind === "library" || request.kind === "card") {
       select(undefined);
       fail("");

@@ -10,7 +10,7 @@ const languages: Record<string, string> = {
   rs: "rust",
   sh: "bash",
 };
-const limit = 32768;
+const limit = 8192;
 function markdown(n: Node, key = 0): ReactNode {
   if (n.isText)
     return n.marks.reduce<ReactNode>(
@@ -126,9 +126,8 @@ async function section(s: Source, start: number): Promise<Page> {
     : new Uint8Array();
   let n = chunk.length;
   if (start + n < bytes) {
-    const split = /\.(csv|tsv)$/i.test(s.asset.name) ? Math.min(n, 8192) : n;
-    const line = chunk.lastIndexOf(10, split - 1);
-    if (line > split / 2) n = line + 1;
+    const line = chunk.lastIndexOf(10);
+    if (line > limit / 2) n = line + 1;
     else {
       let i = n - 1;
       while (i > 0 && (chunk[i]! & 192) === 128) i--;

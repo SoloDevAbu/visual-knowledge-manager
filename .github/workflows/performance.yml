@@ -23,6 +23,8 @@ jobs:
       - run: node benchmarks/canvas.mjs --trace
       - run: node benchmarks/editing.mjs
       - run: node benchmarks/notes.mjs
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - run: node benchmarks/previews.mjs
       - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest

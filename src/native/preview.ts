@@ -44,11 +44,12 @@ export function begin(
 export async function open(
   ticket: Ticket,
   signal: AbortSignal,
+  full = false,
 ): Promise<Source> {
   signal.throwIfAborted();
   const info = await invoke<{ image: Raster | null; mime: string }>(
     "preview_open",
-    { token: ticket.token },
+    { token: ticket.token, full },
   );
   signal.throwIfAborted();
   return { ...ticket, ...info, signal };
