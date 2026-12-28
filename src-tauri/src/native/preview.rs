@@ -182,7 +182,16 @@ pub async fn preview_read(
 ) -> Result<tauri::ipc::Response> {
     let db = authorized(window.label(), state.inner())?;
     let bytes = read(db, &sessions, &token, move |stream, stop| {
-        ensure(pixels || (!stream.playable() && stream.image.is_none()))?;
+        // Some webviews reject custom schemes for media. Permit a bounded
+        // in-memory fallback only for small, already verified streams.
+        ensure(
+            pixels
+                || if stream.playable() {
+                    stream.size <= 8 << 20
+                } else {
+                    stream.image.is_none()
+                },
+        )?;
         stream.read(offset, length, pixels, stop)
     })
     .await?;

@@ -161,3 +161,30 @@ test("selected card Space and double click preserve management and pan gestures"
   await p.keyboard.up("Space");
   await expect(p.locator("dialog[open]")).toHaveCount(0);
 });
+
+test("small verified media falls back when a webview rejects the scheme", async ({
+  page: p,
+}) => {
+  await p.addInitScript(filesFixture, 1);
+  await p.goto("/");
+  await p.evaluate(previews, { media: "/denied." });
+  await p.route("**/denied.wav", (route) => route.fulfill({ status: 403 }));
+  await button(p, "Assets").click();
+  await p.getByText("Tide recording.wav").click();
+  await expect(p.getByLabel("Seek")).toBeEnabled();
+  await expect(p.locator(".viewer video")).toHaveAttribute("src", /^blob:/);
+  await expect(p.locator(".viewer video")).toHaveJSProperty("paused", true);
+  const url = await p.locator(".viewer video").getAttribute("src");
+  await button(p, "Close preview").click();
+  await expect(p.locator(".viewer")).toHaveCount(0);
+  expect(
+    await p.evaluate(
+      (u) =>
+        fetch(u!).then(
+          () => false,
+          () => true,
+        ),
+      url,
+    ),
+  ).toBe(true);
+});

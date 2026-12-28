@@ -97,6 +97,7 @@ export function previews({
   ];
   const width = large ? 3840 : 640,
     height = large ? 2160 : 360;
+  data[2] = wave();
   const items = names.map((name, i) => ({
     id: String(i + 3)
       .repeat(32)
@@ -137,13 +138,13 @@ export function previews({
     bytes.set(encoder.encode("data"), 36);
     d.setUint32(40, bytes.length - 44, true);
     bytes.fill(128, 44);
-    return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    return bytes;
   }
   native.convertFileSrc = () =>
     media
       ? media + (index === 2 ? "wav" : "webm")
       : index === 2
-        ? wave()
+        ? URL.createObjectURL(new Blob([data[2]!], { type: "audio/wav" }))
         : "/clip.webm";
   native.invoke = async (cmd, args) => {
     if (cmd === "files" && JSON.parse(args.request!).op === "list")

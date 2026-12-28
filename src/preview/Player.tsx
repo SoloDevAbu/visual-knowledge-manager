@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Music, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { mediaUrl, type Source } from "../native/preview";
+import { mediaUrl, read, type Source } from "../native/preview";
 import { Pixels } from "./Photo";
 
 function time(t: number) {
@@ -18,9 +18,36 @@ export function Player({ source: s }: { source: Source }) {
   useEffect(() => {
     if (failed) return;
     const el = ref.current!;
+    let disposed = false,
+      retrying = false,
+      url = "";
+    async function retry() {
+      if (disposed || !el.error) return;
+      if (retrying || s.asset.bytes > 8 * 1024 * 1024 || el.currentTime > 0) {
+        fail(true);
+        return;
+      }
+      retrying = true;
+      try {
+        const parts: BlobPart[] = [];
+        for (let i = 0; i < s.asset.bytes; i += 524288) {
+          const chunk = await read(s, i, Math.min(524288, s.asset.bytes - i));
+          if (disposed) return;
+          parts.push(chunk);
+        }
+        url = URL.createObjectURL(new Blob(parts, { type: s.mime }));
+        el.src = url;
+      } catch {
+        if (!disposed) fail(true);
+      }
+    }
+    el.addEventListener("error", retry);
     if (!el.canPlayType(s.mime)) fail(true);
     else el.src = mediaUrl(s);
     return () => {
+      disposed = true;
+      el.removeEventListener("error", retry);
+      if (url) URL.revokeObjectURL(url);
       el.pause();
       el.removeAttribute("src");
       el.load();
@@ -30,7 +57,7 @@ export function Player({ source: s }: { source: Source }) {
     const el = ref.current!;
     if (el.paused)
       void el.play().catch((e) => {
-        if (e.name !== "AbortError") fail(true);
+        if (e.name !== "AbortError" && !el.error) fail(true);
       });
     else el.pause();
   }
@@ -49,7 +76,7 @@ export function Player({ source: s }: { source: Source }) {
           playsInline
           preload="metadata"
           ref={ref}
-          onError={() => fail(true)}
+
           onClick={toggle}
           onPlay={() => play(true)}
           onPause={() => play(false)}
@@ -72,6 +99,7 @@ export function Player({ source: s }: { source: Source }) {
       <div className="viewer-tools playback">
         <button
           data-play=""
+          disabled={!duration}
           aria-label={playing ? "Pause" : "Play"}
           onClick={toggle}
         >
