@@ -20,7 +20,7 @@ export async function probe() {
 
 // Attach a synthetic linked asset only to the clean workspace created by the
 // Windows full smoke job. Exercise the production media scheme and seeking.
-export async function windowsPlayback(page, env) {
+export async function seedWave(env, fresh) {
   if (env.MODE !== "full" || env.GITHUB_ACTIONS !== "true") return;
   const { DatabaseSync } = await import("node:sqlite");
   const { join } = await import("node:path");
@@ -50,11 +50,22 @@ export async function windowsPlayback(page, env) {
     ),
   );
   try {
+    db.exec("PRAGMA busy_timeout=3000; BEGIN IMMEDIATE");
+    if (fresh) {
+      if (db.prepare("SELECT id FROM workspaces LIMIT 1").get())
+        throw Error("Expected empty disposable profile");
+      const key = "a".repeat(32);
+      db.prepare(
+        "INSERT INTO workspaces(id,title,created_at,updated_at,revision) VALUES(?,'Studio',1,1,1)",
+      ).run(key);
+      db.prepare(
+        "INSERT INTO preferences(key,value,workspace) VALUES('theme','dark',?) ON CONFLICT(key) DO UPDATE SET workspace=excluded.workspace,revision=revision+1",
+      ).run(key);
+    }
     const { id: w } = db
       .prepare("SELECT id FROM workspaces WHERE title='Studio'")
       .get();
     const id = "f".repeat(32);
-    db.exec("PRAGMA busy_timeout=3000; BEGIN IMMEDIATE");
     db.prepare("INSERT INTO assets VALUES (?,?,?,?,'audio/wav',1,1,1)").run(
       id,
       w,
@@ -68,6 +79,10 @@ export async function windowsPlayback(page, env) {
   } finally {
     db.close();
   }
+}
+export async function windowsPlayback(page, env) {
+  if (env.MODE !== "full" || env.GITHUB_ACTIONS !== "true") return;
+  await seedWave(env, false);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Assets", exact: true }).click();
   await page.getByText("check.wav").click();
@@ -79,5 +94,5 @@ export async function windowsPlayback(page, env) {
   await page.waitForFunction(
     () => window.document.querySelector("video")?.currentTime > 80,
   );
-  console.log("WebView2 native PCM WAV played and sought past the first range");
+  console.log("::notice::WebView2 PCM WAV played and sought beyond 80 seconds");
 }

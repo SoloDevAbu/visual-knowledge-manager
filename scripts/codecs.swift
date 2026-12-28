@@ -13,7 +13,7 @@ window.orderFront(nil)
 
 final class Report: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        print("WKWebView probe \(message.body)")
+        print("::notice::WKWebView probe \(message.body)")
         exit(0)
     }
 }
@@ -45,5 +45,5 @@ probe().then(hints=>{
 })
 </script>
 """, baseURL: nil)
-DispatchQueue.main.asyncAfter(deadline: .now() + 20) { print("WKWebView probe did not respond"); exit(1) }
+DispatchQueue.main.asyncAfter(deadline: .now() + 20) { print("::notice::WKWebView probe did not respond"); exit(1) }
 app.run()

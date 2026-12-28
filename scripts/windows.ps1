@@ -28,7 +28,7 @@ $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'vkm-webview'
 $db = Join-Path $env:LOCALAPPDATA 'com.solodevabu.visualknowledgemanager/workspace.sqlite3'
 if (Test-Path $db) { throw 'Expected clean runner' }
 # Some hardened WebView2 configurations expose only the accessibility tree.
-function Assert-NativeInteraction($window) {
+function Assert-NativeInteraction($window, $media = $false) {
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
     function Find-Control([string]$name) {
@@ -40,6 +40,36 @@ function Assert-NativeInteraction($window) {
             Start-Sleep -Milliseconds 200
         }
         throw "Missing control $name"
+    }
+    if ($media) {
+        $invoke = [System.Windows.Automation.InvokePattern]::Pattern
+        (Find-Control 'Assets').GetCurrentPattern($invoke).Invoke()
+        $buttons = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)
+        for ($i = 0; $i -lt 40; $i++) {
+            $item = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttons) |
+                Where-Object { $_.Current.Name -like '*check.wav*' } | Select-Object -First 1
+            if ($item) { break }
+            Start-Sleep -Milliseconds 200
+        }
+        if (!$item) { throw "Missing generated audio card" }
+        $item.GetCurrentPattern($invoke).Invoke()
+        $play = Find-Control 'Play'
+        for ($i = 0; $i -lt 30 -and !$play.Current.IsEnabled; $i++) {
+            Start-Sleep -Milliseconds 200
+        }
+        $play.GetCurrentPattern($invoke).Invoke()
+        $null = Find-Control 'Pause'
+        $seek = (Find-Control 'Seek').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+        if ($seek.Current.Maximum -ne 90) { throw "Expected 90 second WAV" }
+        $seek.SetValue(80)
+        for ($i = 0; $i -lt 30 -and $seek.Current.Value -le 80; $i++) {
+            Start-Sleep -Milliseconds 200
+        }
+        if ($seek.Current.Value -le 80) { throw "WAV clock did not advance after seek" }
+        Write-Output "::notice::WebView2 PCM WAV played and sought beyond 80 seconds using UI Automation"
+        return
     }
     $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
     $null = Find-Control "Local · v$version"
@@ -75,6 +105,21 @@ try {
     } else {
         Write-Output "::notice::Checking installed app with Windows UI Automation"
         Assert-NativeInteraction $app.MainWindowHandle
+        if ($env:MODE -eq 'full' -and $env:GITHUB_ACTIONS -eq 'true') {
+            # Restart with a linked WAV in this job's initially empty profile.
+            Stop-Process -Id $app.Id
+            $app.WaitForExit()
+            node --input-type=module -e "import {seedWave} from './scripts/codecs.mjs'; await seedWave(process.env,true)"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create isolated WAV fixture' }
+            $app = Start-Process $binary -PassThru
+            $timer.Restart()
+            do {
+                Start-Sleep -Milliseconds 200
+                $app.Refresh()
+                if ($app.HasExited -or $timer.Elapsed.TotalSeconds -gt 30) { throw 'Native relaunch failed' }
+            } until ($app.MainWindowHandle -ne 0)
+            Assert-NativeInteraction $app.MainWindowHandle $true
+        }
     }
     if (!(Test-Path $db)) { throw 'IPC database missing' }
 } finally {
