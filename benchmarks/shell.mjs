@@ -5,6 +5,9 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let searchGzip = 0,
+  indexingGzip = 0,
+  fontGzip = 0;
 let graphGzip = 0;
 const graphAsset =
   /^(Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
@@ -24,12 +27,18 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^SearchHost-[\w-]+\.(js|css)$/.test(f.name))
+      searchGzip += gzipSync(data).length;
+    if (/^indexing-[\w-]+\.js$/.test(f.name))
+      indexingGzip += gzipSync(data).length;
+    if (f.parentPath.endsWith("pdf-fonts")) fontGzip += gzipSync(data).length;
     if (graphAsset.test(f.name)) graphGzip += gzipSync(data).length;
     if (/^(Bookmarks|bookPaint)-[\w-]+\.(js|css)$/.test(f.name))
       bookmarkGzip += gzipSync(data).length;
     if (/^(Viewer|Document|papaparse\.min)-[\w-]+\.(js|css)$/.test(f.name))
       previewGzip += gzipSync(data).length;
-    if (/^Paper-[\w-]+\.js$/.test(f.name)) pdfGzip += gzipSync(data).length;
+    if (/^(Paper|pdf|pdfFonts|pdf\.worker\.min)-[\w-]+\.js$/.test(f.name))
+      pdfGzip += gzipSync(data).length;
     if (/^pdf\.worker\.min-[\w-]+\.mjs$/.test(f.name))
       workerGzip += gzipSync(data).length;
     if (/^(AssetPanel|filePaint)-[\w-]+\.(js|css)$/.test(f.name))
@@ -58,6 +67,9 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
+  searchGzip -
+  indexingGzip -
+  fontGzip -
   graphGzip -
   bookmarkGzip -
   previewGzip -
@@ -70,6 +82,15 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
+if (
+  !searchGzip ||
+  searchGzip > 9 * 1024 ||
+  !indexingGzip ||
+  indexingGzip > 3 * 1024 ||
+  !fontGzip ||
+  fontGzip > 50 * 1024
+)
+  throw Error(JSON.stringify({ searchGzip, indexingGzip, fontGzip }));
 if (!graphGzip || graphGzip > 14 * 1024)
   throw Error("Graph modules exceed 14 KiB gzip: " + graphGzip);
 if (!bookmarkGzip || bookmarkGzip > 8 * 1024)
@@ -165,6 +186,9 @@ try {
       JSON.stringify({
         bytes,
         graphGzip,
+        searchGzip,
+        indexingGzip,
+        fontGzip,
         bookmarkGzip,
         gzip,
         shellGzip,

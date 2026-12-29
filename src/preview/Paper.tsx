@@ -1,3 +1,4 @@
+import { localFonts } from "./pdfFonts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getDocument,
@@ -70,7 +71,7 @@ export default function Paper({ source: s }: { source: Source }) {
         rangeChunkSize: chunk,
         disableAutoFetch: true,
         disableStream: true,
-        useWorkerFetch: false,
+        ...localFonts,
         useWasm: false,
         enableXfa: false,
         disableWorkerRendering: true,

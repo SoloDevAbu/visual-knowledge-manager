@@ -19,20 +19,17 @@ const ID: &str = "00000000000000000000000000000003";
 fn fixture() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     drop(Store::open(dir.path()).unwrap());
-    let mut db = Connection::open(dir.path().join(FILE)).unwrap();
+    let db = Connection::open(dir.path().join(FILE)).unwrap();
     db.execute_batch("PRAGMA foreign_keys=ON;PRAGMA trusted_schema=OFF;")
         .unwrap();
     for w in [W, OTHER] {
         db.execute("INSERT INTO workspaces(id,title,created_at,updated_at,revision) VALUES(?,'Studio',1,2,1)",[w]).unwrap();
     }
     db.execute("INSERT INTO boards(id,workspace,title,created_at,updated_at,revision) VALUES(?1,?1,'Fieldwork',1,2,1)",[W]).unwrap();
-    let tx = db.transaction().unwrap();
-    install(&tx).unwrap();
-    tx.commit().unwrap();
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        9
+        11
     );
     (dir, db)
 }
@@ -96,7 +93,7 @@ fn projections() {
 }
 #[test]
 fn organization() {
-    let (_dir, mut db) = fixture();
+    let (dir, mut db) = fixture();
     note(&db);
     let key = json!({"scope":"item","id":ID});
     for name in ["Draft", "Revised"] {
@@ -132,18 +129,25 @@ fn organization() {
         &mut db,
         json!({"op":"save","id":ID,"smart":true,"name":"Favorites","query":{"text":"","any":false,"rules":rules}}),
     );
-    let data = catalog(&db, W, 0).unwrap();
+    drop(db);
+    let mut reopened = Store::open(dir.path()).unwrap();
+    let db = reopened.search_connection();
+    let data = catalog(db, W, 0).unwrap();
     assert_eq!(data["tags"][0]["uses"], 1);
-    assert_eq!(catalog(&db, OTHER, 0).unwrap()["saved"], json!([]));
+    assert_eq!(catalog(db, OTHER, 0).unwrap()["saved"], json!([]));
     let q: Query = serde_json::from_value(data["saved"][0]["query"].clone()).unwrap();
-    apply(&mut db, json!({"op":"deleteTag","id":ID}));
     assert_eq!(
-        search(&mut db, Some(W), &q, 0, Default::default()).unwrap()["count"],
+        search(db, Some(W), &q, 0, Default::default()).unwrap()["count"],
+        1
+    );
+    apply(db, json!({"op":"deleteTag","id":ID}));
+    assert_eq!(
+        search(db, Some(W), &q, 0, Default::default()).unwrap()["count"],
         0
     );
-    assert_eq!(run(&mut db, "revised", json!([]))["count"], 0);
-    assert_eq!(run(&mut db, "marine", json!([]))["count"], 1);
-    maintain(&db, false).unwrap();
+    assert_eq!(run(db, "revised", json!([]))["count"], 0);
+    assert_eq!(run(db, "marine", json!([]))["count"], 1);
+    maintain(db, false).unwrap();
 }
 fn document(db: &Connection, id: &str) {
     db.execute(
@@ -212,15 +216,41 @@ fn bookmark() {
 #[ignore = "generated Phase 12 library"]
 fn scale() {
     let (dir, mut db) = fixture();
+    // Compare the same inserts on schema 10 and 11. The actual upgrade
+    // duration includes backup, trigger installation and verification.
+    let (legacy, baseline) = fixture();
+    baseline
+        .execute_batch(include_str!("common/pre11.sql"))
+        .unwrap();
+    let batch="WITH RECURSIVE s(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM s WHERE x<100000)
+       INSERT INTO items SELECT printf('%032x',x),printf('%032x',1),'Entry '||x,1,'Coastal habitat',1,1,1 FROM s;";
+    let start = Instant::now();
+    baseline.execute_batch(batch).unwrap();
+    println!("v10 100k batch {:?}", start.elapsed());
+    drop(baseline);
+    let start = Instant::now();
+    let mut upgraded = Store::open(legacy.path()).unwrap();
+    println!("v10 to v11 100k backfill incl backup {:?}", start.elapsed());
+    let conn = upgraded.search_connection();
+    assert_eq!(run(conn, "coastal", json!([]))["count"], 1001);
+    conn.execute_batch("BEGIN IMMEDIATE; DELETE FROM items;")
+        .unwrap();
+    let start = Instant::now();
+    conn.execute_batch(batch).unwrap();
+    println!("v11 100k batch {:?}", start.elapsed());
+    conn.execute_batch("ROLLBACK").unwrap();
+    drop(upgraded);
     let mut from = 0;
     for n in [1000, 10000, 100000] {
         let start = Instant::now();
         for base in (from..n).step_by(500) {
             let tx = db.transaction().unwrap();
+            let mut insert = tx
+                .prepare_cached("INSERT INTO items VALUES(?,?,?,1,?,1,2,1)")
+                .unwrap();
             for i in base..base + 500 {
-                tx.execute(
-                    "INSERT INTO items VALUES(?,? ,?,1,?,1,2,1)",
-                    params![
+                insert
+                    .execute(params![
                         format!("{i:032x}"),
                         W,
                         format!("Journal {i}"),
@@ -229,10 +259,10 @@ fn scale() {
                         } else {
                             "plain entry"
                         }
-                    ],
-                )
-                .unwrap();
+                    ])
+                    .unwrap();
             }
+            drop(insert);
             tx.commit().unwrap();
         }
         from = n;
@@ -289,11 +319,37 @@ fn scale() {
     let t = Instant::now();
     assert_eq!(run(&mut db, "phyto", json!([]))["count"], 100);
     println!("large query {:?}", t.elapsed());
+    db.execute_batch(r#"WITH RECURSIVE s(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM s WHERE x<999)
+        INSERT INTO relationships SELECT printf('%032x',x),printf('%032x',1),printf('%032x',x),printf('%032x',x-1),1,1,1 FROM s;
+        INSERT INTO connectors(id,board,edge,a,b,style,revision)
+        SELECT id,workspace,id,source,target,'{"route":0,"both":false}',1 FROM relationships;"#).unwrap();
+    let gate = Arc::new(std::sync::Barrier::new(3));
+    let mut search_reader = Store::reader(dir.path()).unwrap();
+    let begin = gate.clone();
+    let queries = std::thread::spawn(move || {
+        let mut times = vec![];
+        begin.wait();
+        for _ in 0..50 {
+            let start = Instant::now();
+            let result = run(search_reader.search_connection(), "ocean", json!([]));
+            assert_eq!(result["count"], 999);
+            times.push(start.elapsed());
+        }
+        times.sort();
+        println!(
+            "search with graph reads, edits and indexing median {:?} p95 {:?}",
+            times[25], times[47]
+        );
+    });
     let path = dir.path().join(FILE);
+    let begin = gate.clone();
+    let mut graph = Store::reader(dir.path()).unwrap();
     let reader = std::thread::spawn(move || {
         let db = Connection::open(path).unwrap();
         let mut samples = vec![];
-        for _ in 0..500 {
+        let mut links = vec![];
+        begin.wait();
+        for i in 0..500 {
             let t = Instant::now();
             db.query_row(
                 "SELECT count(*) FROM placement_bounds WHERE b0<=1 AND b1>=1 AND x0<800 AND x1>0",
@@ -302,14 +358,29 @@ fn scale() {
             )
             .unwrap();
             samples.push(t.elapsed());
+            if i < 100 {
+                let start = Instant::now();
+                let q = json!({"op":"neighbors","items":[format!("{i:032x}")],"incoming":true,"offset":0});
+                assert_eq!(
+                    graph.graph(W, serde_json::from_value(q).unwrap()).unwrap()["count"],
+                    1
+                );
+                links.push(start.elapsed());
+            }
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         samples.sort();
-        println!("viewport p95 {:?}", samples[474]);
+        links.sort();
+        println!("viewport p95 {:?}, graph p95 {:?}", samples[474], links[94]);
     });
+    gate.wait();
     let start = Instant::now();
     for i in 0..1000 {
         let id = format!("{i:032x}");
+        if i < 100 {
+            db.execute("UPDATE placements SET x=x+1 WHERE id=?", [&id])
+                .unwrap();
+        }
         document(&db, &id);
         finish_document(
             &db,
@@ -321,7 +392,8 @@ fn scale() {
         )
         .unwrap();
     }
-    println!("1000 documents {:?}", start.elapsed());
+    println!("1000 documents + 100 moves {:?}", start.elapsed());
+    queries.join().unwrap();
     reader.join().unwrap();
     if let Ok(s) = std::fs::read_to_string("/proc/self/status") {
         println!("{:?}", s.lines().find(|s| s.starts_with("VmHWM")))
@@ -461,6 +533,15 @@ fn pages_boards_and_rules() {
     assert_eq!(first["count"], 1);
     assert_eq!(first["hits"][0]["location"]["board"], W);
     q.board = None;
+    let page = search(&mut db, None, &q, 0, Default::default()).unwrap();
+    let next = search(&mut db, None, &q, 20, Default::default()).unwrap();
+    assert_eq!(page["hits"][19]["id"], format!("{:032x}", 19));
+    assert_eq!(next["hits"][0]["id"], format!("{:032x}", 20));
+    maintain(&db, true).unwrap();
+    assert_eq!(
+        search(&mut db, None, &q, 20, Default::default()).unwrap(),
+        next
+    );
     assert_eq!(
         search(&mut db, None, &q, 20, Default::default()).unwrap()["hits"]
             .as_array()
@@ -473,6 +554,12 @@ fn pages_boards_and_rules() {
         search(&mut db, None, &q, 0, Default::default()).unwrap()["count"],
         0
     );
+    q.rules[0].name = Some("unused".into());
+    assert_eq!(
+        search(&mut db, None, &q, 0, Default::default()),
+        Err(Error::Invalid)
+    );
+    q.rules[0].name = None;
     q.rules[0].field = "d.id OR 1=1".into();
     assert_eq!(
         search(&mut db, None, &q, 0, Default::default()),
@@ -534,4 +621,38 @@ fn verified_local_source() {
     assert!(next_document(&db).unwrap().is_none());
     std::fs::write(path, "unverified replacement").unwrap();
     assert!(Document::open(dir.path(), W, &source, &stop).is_err());
+}
+
+#[test]
+fn resolve_rechecks_current_placement_workspace_and_deletion() {
+    let (dir, db) = fixture();
+    note(&db);
+    db.execute("INSERT INTO boards(id,workspace,title,created_at,updated_at,revision) VALUES(?,?,'Inlet',1,2,1)", [ID,W]).unwrap();
+    db.execute("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,created_at,updated_at,revision) VALUES(?1,?2,?2,?1,10,0,1,1,0,1,1,1)", [ID,W]).unwrap();
+    let mut reader = Store::reader(dir.path()).unwrap();
+    let before = run(reader.search_connection(), "marine", json!([]));
+    assert_eq!(before["hits"][0]["location"]["board"], W);
+    let resolve =
+        |reader: &mut Store, w: &str| reader.resolve_hit(w, "item", ID, Some(ID.to_string()));
+    assert_eq!(resolve(&mut reader, OTHER), Err(Error::Missing));
+    db.execute(
+        "UPDATE placements SET board=?, x=400 WHERE item=?",
+        [ID, ID],
+    )
+    .unwrap();
+    let moved = resolve(&mut reader, W).unwrap();
+    assert_eq!(moved["board"], ID);
+    assert_eq!(moved["shape"]["x"], 400.);
+    db.execute("DELETE FROM placements WHERE item=?", [ID])
+        .unwrap();
+    assert_eq!(resolve(&mut reader, W).unwrap(), Value::Null);
+    db.execute("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,created_at,updated_at,revision) VALUES(?1,?2,?2,?3,10,0,1,1,0,1,1,1)", [OTHER,W,ID]).unwrap();
+    assert_eq!(resolve(&mut reader, W).unwrap()["shape"]["id"], OTHER);
+    db.execute_batch("DELETE FROM placements; DELETE FROM items;")
+        .unwrap();
+    assert_eq!(resolve(&mut reader, W), Err(Error::Missing));
+    assert_eq!(
+        run(reader.search_connection(), "marine", json!([]))["count"],
+        0
+    );
 }

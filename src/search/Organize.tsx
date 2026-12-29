@@ -13,12 +13,14 @@ import {
 type Write = (change: Change) => Promise<boolean>;
 export function SavedViews({
   hidden,
+  smart,
   saved,
   query,
   write,
   load,
 }: {
   hidden: boolean;
+  smart?: boolean;
   saved: Saved[];
   query: Query;
   write: Write;
@@ -56,7 +58,7 @@ export function SavedViews({
         <select
           aria-label="Save as"
           name="smart"
-          defaultValue={editing?.smart ? "yes" : "no"}
+          defaultValue={(editing?.smart ?? smart) ? "yes" : "no"}
         >
           <option value="no">Saved search</option>
           <option value="yes">Smart collection</option>
@@ -68,50 +70,53 @@ export function SavedViews({
           </button>
         )}
       </form>
-      {saved.map((view) => {
-        const Icon = view.smart ? FolderSearch : Search;
-        return (
-          <div key={view.id}>
-            <button
-              onClick={() => {
-                load(view);
-                edit(undefined);
-              }}
-            >
-              <Icon size={16} />
-              {view.name}
-            </button>
-            <button
-              aria-label={"Edit " + view.name}
-              onClick={() => {
-                edit(view);
-                load(view);
-              }}
-            >
-              <Pencil size={15} />
-            </button>
-            <button
-              aria-label={"Duplicate " + view.name}
-              onClick={() =>
-                void write({
-                  ...view,
-                  op: "save",
-                  id: newId(),
-                  name: view.name + " copy",
-                })
-              }
-            >
-              <Copy size={15} />
-            </button>
-            <button
-              aria-label={"Remove " + view.name}
-              onClick={() => void write({ op: "deleteSaved", id: view.id })}
-            >
-              <Trash2 size={15} />
-            </button>
-          </div>
-        );
-      })}
+      {saved
+        .slice()
+        .sort((a, b) => Number(b.smart) - Number(a.smart))
+        .map((view) => {
+          const Icon = view.smart ? FolderSearch : Search;
+          return (
+            <div key={view.id}>
+              <button
+                onClick={() => {
+                  load(view);
+                  edit(undefined);
+                }}
+              >
+                <Icon size={16} />
+                {view.name}
+              </button>
+              <button
+                aria-label={"Edit " + view.name}
+                onClick={() => {
+                  edit(view);
+                  load(view);
+                }}
+              >
+                <Pencil size={15} />
+              </button>
+              <button
+                aria-label={"Duplicate " + view.name}
+                onClick={() =>
+                  void write({
+                    ...view,
+                    op: "save",
+                    id: newId(),
+                    name: view.name + " copy",
+                  })
+                }
+              >
+                <Copy size={15} />
+              </button>
+              <button
+                aria-label={"Remove " + view.name}
+                onClick={() => void write({ op: "deleteSaved", id: view.id })}
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          );
+        })}
     </section>
   );
 }

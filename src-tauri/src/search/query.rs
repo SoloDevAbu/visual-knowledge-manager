@@ -65,6 +65,9 @@ impl Query {
         for rule in &self.rules {
             let v = &rule.value;
             ensure(title_ok(v))?;
+            // Saved rules are replayed in catalog pages. Never persist
+            // unbounded, unused payloads via an unrelated field.
+            ensure(rule.name.is_none() || rule.field == "metadata")?;
             let condition = match rule.field.as_str() {
                 "kind" => {
                     ensure(matches!(
@@ -96,7 +99,7 @@ impl Query {
                 "media" => "d.media=? COLLATE NOCASE",
                 "metadata" => {
                     let name = rule.name.as_ref().ok_or(Error::Invalid)?;
-                    ensure(title_ok(name))?;
+                    ensure(title_ok(name) && name.len() <= 64)?;
                     args.push(name.clone());
                     "EXISTS(SELECT 1 FROM search_fields WHERE w=d.w AND seq=d.seq AND name=? AND value=?)"
                 }
@@ -124,7 +127,7 @@ impl Query {
         }
         let term = expression(&self.text)?;
         if !term.is_empty() {
-            sql.push_str(" AND search_fts MATCH ? AND rank MATCH 'bm25(100,1,3)'");
+            sql.push_str(" AND search_fts MATCH ?");
             args.push(term)
         }
         Ok((sql, args))
@@ -147,13 +150,12 @@ fn location(db: &Connection, scope: &str, id: &str, board: Option<&str>) -> Resu
         } else if scope != "workspace" {
             let locations = LOCATIONS.replace("d.id", "?2").replace("d.scope", "?1");
             if let Some((b, p)) = db
-                .query_row(
-                    &format!(
-                        "SELECT board,id FROM ({locations}) WHERE ?3 IS NULL OR board=?3 LIMIT 1"
-                    ),
-                    rusqlite::params![scope, id, board],
-                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-                )
+                .prepare_cached(&format!(
+                    "SELECT board,id FROM ({locations}) WHERE ?3 IS NULL OR board=?3 LIMIT 1"
+                ))?
+                .query_row(rusqlite::params![scope, id, board], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                })
                 .optional()?
             {
                 target = Some(b);
@@ -161,10 +163,9 @@ fn location(db: &Connection, scope: &str, id: &str, board: Option<&str>) -> Resu
             }
         }
         if let Some(b) = &target {
-            let (name, folder) =
-                db.query_row("SELECT title,parent FROM boards WHERE id=?", [b], |r| {
-                    Ok((r.get::<_, String>(0)?, r.get(1)?))
-                })?;
+            let (name, folder) = db
+                .prepare_cached("SELECT title,parent FROM boards WHERE id=?")?
+                .query_row([b], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))?;
             if scope != "board" {
                 trail.push(name)
             }
@@ -175,10 +176,9 @@ fn location(db: &Connection, scope: &str, id: &str, board: Option<&str>) -> Resu
         if trail.len() >= 12 {
             break;
         }
-        let (name, next) =
-            db.query_row("SELECT title,parent FROM containers WHERE id=?", [p], |r| {
-                Ok((r.get::<_, String>(0)?, r.get(1)?))
-            })?;
+        let (name, next) = db
+            .prepare_cached("SELECT title,parent FROM containers WHERE id=?")?
+            .query_row([p], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))?;
         trail.push(name);
         parent = next;
     }
@@ -216,7 +216,17 @@ fn page(db: &Connection, w: Option<&str>, q: &Query, offset: u32) -> Result<Valu
             "d.extra",
         )
     } else {
-        ("JOIN search_fts ON search_fts.rowid=d.seq","rank","highlight(search_fts,0,char(1),char(2)),CASE WHEN length(CAST(d.body AS BLOB))>8192 THEN d.body ELSE snippet(search_fts,1,char(1),char(2),'…',22) END","highlight(search_fts,2,char(1),char(2))")
+        // A lone ORDER BY rank makes FTS5 sort every match before the
+        // workspace and rule filters. Let SQLite maintain a bounded top-K
+        // heap instead. seq breaks score ties deterministically across pages.
+        (
+            "JOIN search_fts ON search_fts.rowid=d.seq",
+            "bm25(search_fts,100,1,3),d.seq",
+            "highlight(search_fts,0,char(1),char(2)),
+             CASE WHEN length(CAST(d.body AS BLOB))>8192 THEN d.body
+             ELSE snippet(search_fts,1,char(1),char(2),'…',22) END",
+            "highlight(search_fts,2,char(1),char(2))",
+        )
     };
     let tx = db.unchecked_transaction()?;
     let from = format!("FROM search_docs d {join} WHERE {predicate}");
@@ -230,17 +240,19 @@ fn page(db: &Connection, w: Option<&str>, q: &Query, offset: u32) -> Result<Valu
     {
         let mut stmt = tx.prepare_cached(&sql)?;
         let mut rows = stmt.query(params_from_iter(args))?;
+        let mut tags_for =
+            tx.prepare_cached("SELECT json_group_array(tag) FROM search_links WHERE seq=?")?;
+        let mut fields_for = tx.prepare_cached(
+            "SELECT json_group_array(json_object('name',name,'kind',kind,'value',value))
+             FROM search_fields WHERE seq=?",
+        )?;
         while let Some(r) = rows.next()? {
             let get = |i| r.get::<_, String>(i);
             let scope = get(0)?;
             let id = get(1)?;
             let seq = r.get::<_, i64>(7)?;
-            let tags: String = tx.query_row(
-                "SELECT json_group_array(tag) FROM search_links WHERE seq=?",
-                [seq],
-                |r| r.get(0),
-            )?;
-            let fields:String=tx.query_row("SELECT json_group_array(json_object('name',name,'kind',kind,'value',value)) FROM search_fields WHERE seq=?",[seq],|r|r.get(0))?;
+            let tags: String = tags_for.query_row([seq], |r| r.get(0))?;
+            let fields: String = fields_for.query_row([seq], |r| r.get(0))?;
             let parse = |s: &str| serde_json::from_str::<Value>(s).map_err(|_| Error::Damaged);
             let extra = get(8)?;
             let snippet = if extra.contains('\x01') {

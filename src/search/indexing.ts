@@ -40,10 +40,15 @@ export async function extract(
     await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")
   ).default;
   signal.throwIfAborted();
+  const { localFonts } = await import("../preview/pdfFonts");
+  signal.throwIfAborted();
   const task = getDocument({
     data: bytes,
     disableFontFace: true,
-    useSystemFonts: false,
+    ...localFonts,
+    useWasm: false,
+    enableXfa: false,
+    disableWorkerRendering: true,
     stopAtErrors: true,
   });
   const stop = () => void task.destroy();

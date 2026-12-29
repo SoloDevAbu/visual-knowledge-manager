@@ -2,6 +2,8 @@ import { Launcher } from "../assets/Launcher";
 import { defer } from "./leave";
 import { Board } from "./Board";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -38,6 +40,7 @@ import { Content } from "../features/library/Content";
 import { Panels, DetailsForm } from "../features/library/Panel";
 import type { Place } from "../data/organization";
 
+const SearchHost = lazy(() => import("../search/SearchHost"));
 function Status() {
   const saving = useTheme((s) => s.saving);
   const status = useTheme((s) => s.status);
@@ -88,6 +91,7 @@ export function Shell() {
   const [page, set] = useState<Route>("home");
   const [panel, open] = useState<Panel>();
   const [error, fail] = useState("");
+  const [search, find] = useState<"library" | "smart">();
   const navigation = useRef(0);
   const drag = useRef<{ n: Place; x: number; y: number; id: number } | null>(
     null,
@@ -153,6 +157,17 @@ export function Shell() {
         return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
+        if (
+          k === "k" &&
+          w &&
+          status.startsWith("Local") &&
+          !e.altKey &&
+          !e.shiftKey &&
+          !document.querySelector("dialog[open]")
+        ) {
+          e.preventDefault();
+          find("library");
+        }
         if (k === "b") {
           e.preventDefault();
           collapse();
@@ -254,7 +269,7 @@ export function Shell() {
           drag.current = null;
         }}
       >
-        {!layout.collapsed && <Navigation key={w} root={root} />}
+        {!layout.collapsed && <Navigation key={w} root={root} find={find} />}
         <main>
           <header>
             <button aria-label="Toggle sidebar" onClick={collapse}>
@@ -372,6 +387,16 @@ export function Shell() {
             </div>
           )}
         </main>
+        {search && (
+          <Suspense>
+            <SearchHost
+              workspace={w}
+              smart={search === "smart"}
+              close={() => find(undefined)}
+              go={go}
+            />
+          </Suspense>
+        )}
         <Launcher key={"files-" + w} workspace={w} />
         {panel && <Panels p={panel} error={error} />}
       </div>

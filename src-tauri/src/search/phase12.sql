@@ -1,9 +1,10 @@
--- Apply inside the future shared migration transaction. No user_version here.
+-- Schema 11 runs inside the verified migration in storage.rs.
 CREATE TABLE search_text(
  asset TEXT PRIMARY KEY REFERENCES file_assets ON DELETE CASCADE,
  hash TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT, failed INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE INDEX search_queue ON search_text(asset) WHERE body IS NULL AND failed=0;
+CREATE INDEX search_failed ON search_text(asset) WHERE failed=1;
 CREATE VIEW search_source(scope,id,w,kind,title,body,created,modified,media,bytes,domain) AS
  SELECT 'workspace',id,id,'workspace',title,'',created_at,updated_at,NULL,NULL,NULL FROM workspaces
  UNION ALL SELECT 'container',id,workspace,kind,title,'',created_at,updated_at,NULL,NULL,NULL FROM containers

@@ -268,3 +268,18 @@
   background: var(--primary);
   filter: brightness(1.08);
 }
+.us-maintenance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.us-maintenance summary {
+  cursor: pointer;
+}
+.us-maintenance button {
+  display: inline-flex;
+  color: var(--accent);
+}

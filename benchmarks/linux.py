@@ -125,7 +125,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (10,):
+            if conn.execute("PRAGMA user_version").fetchone() != (11,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)

@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod bookmarks;
 pub mod canvas;
+pub mod destination;
 pub mod edits;
 pub mod graph;
 mod notes;
@@ -24,9 +25,9 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 10;
+pub const VERSION: i64 = 11;
 pub const FILE: &str = "workspace.sqlite3";
-const MIGRATIONS: [&str; VERSION as usize] = [
+const MIGRATIONS: [&str; 10] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
     include_str!("storage/002.sql"),
     include_str!("storage/003.sql"),
@@ -131,6 +132,12 @@ fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
         tx.execute_batch(sql).map_err(|_| Error::Migration)?;
         tx.pragma_update(None, "user_version", i + 1)?;
     }
+    // v11 includes generated triggers as well as DDL. Keep the backfill
+    // under the same snapshot, rollback and verification boundary.
+    if old < 11 {
+        crate::search::install(&tx).map_err(|_| Error::Migration)?;
+        tx.pragma_update(None, "user_version", 11)?;
+    }
     preferences::read(&tx)?;
     check(&tx)?;
     tx.commit()?;
@@ -138,6 +145,10 @@ fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
 }
 
 impl Store {
+    pub fn search_connection(&mut self) -> &mut Connection {
+        &mut self.0
+    }
+
     pub fn open(root: &Path) -> Result<Self> {
         fs::create_dir_all(root)?;
         let path = root.join(FILE);

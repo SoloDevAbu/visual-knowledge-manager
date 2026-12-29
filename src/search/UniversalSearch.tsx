@@ -9,11 +9,10 @@ import {
   Files,
   LayoutGrid,
   Layers,
-  FileText,
-  Globe,
+  NotebookText,
   Library,
   Clock3,
-  ArrowUpRight,
+  ArrowRight,
   X,
   ChevronLeft,
   ChevronRight,
@@ -39,8 +38,8 @@ const icons = {
   collection: Layers,
   board: LayoutGrid,
   file: Files,
-  note: FileText,
-  bookmark: Globe,
+  note: NotebookText,
+  bookmark: Bookmark,
 };
 const tools = [
   ["Filters", SlidersHorizontal],
@@ -90,12 +89,22 @@ export function UniversalSearch(props: Props) {
   );
 }
 
-function Panel({ port, workspace, close }: Props & { close: () => void }) {
+export function Panel({
+  port,
+  workspace,
+  close,
+  smart,
+  diagnostics,
+}: Props & {
+  close: () => void;
+  smart?: boolean;
+  diagnostics?: React.ReactNode;
+}) {
   const modal = useRef<HTMLDialogElement>(null);
   const [scope, setScope] = useState(workspace);
   const w = scope || workspace;
   const [query, setQuery] = useState(fresh);
-  const [tool, toggle] = useState("");
+  const [tool, toggle] = useState(smart ? "Saved" : "");
   const [offset, page] = useState(0);
   const [catalogPage, more] = useState(0);
   const [refresh, invalidate] = useReducer((n) => n + 1, 0);
@@ -332,6 +341,7 @@ function Panel({ port, workspace, close }: Props & { close: () => void }) {
         <SavedViews
           key={scope}
           hidden={tool !== "Saved"}
+          smart={smart}
           saved={catalog?.saved ?? []}
           query={query}
           load={(v) => update(v.query)}
@@ -369,6 +379,7 @@ function Panel({ port, workspace, close }: Props & { close: () => void }) {
           </button>
         )}
       </div>
+      {diagnostics}
       {error && <p role="alert">{error}</p>}
       <section className="us-results" aria-label="Results">
         {matches && !hits.length && (
@@ -429,7 +440,7 @@ function Panel({ port, workspace, close }: Props & { close: () => void }) {
                       ))}
                   </em>
                 </span>
-                <ArrowUpRight size={16} />
+                <ArrowRight size={16} />
               </button>
             </article>
           );

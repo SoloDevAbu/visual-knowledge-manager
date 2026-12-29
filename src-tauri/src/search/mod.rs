@@ -1,4 +1,4 @@
-//! Isolated Phase 12 migration and worker entry points.
+//! Phase 12 migration and worker entry points.
 mod catalog;
 mod document;
 pub use document::Document;
