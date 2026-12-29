@@ -178,8 +178,12 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         stop(app)
 
     # Reuse the profile after interrupting the application, including any WAL.
+    restart = time.monotonic()
     app = subprocess.Popen([*args, binary], start_new_session=True)
     try:
+        subprocess.run(["xdotool", "search", "--sync", "--onlyvisible", "--name",
+                        "Visual Knowledge Manager"], check=True, timeout=30, stdout=subprocess.DEVNULL)
+        print("Restart to visible window (ms)", round(1000 * (time.monotonic() - restart)))
         time.sleep(4)
         screen(data / "restart.png", "Blueprint")
         screen(data / "note.png", "Offline note")

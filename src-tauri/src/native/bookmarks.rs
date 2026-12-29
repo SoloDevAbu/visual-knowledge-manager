@@ -63,6 +63,9 @@ pub async fn bookmarks(
             workers
                 .files(true, move |db| db.set_privacy(automatic))
                 .await?;
+            if !automatic {
+                pool.revoke_automatic()?;
+            }
             Value::Null
         }
         Action::List { query } => {
@@ -97,6 +100,7 @@ pub async fn bookmarks(
             automatic,
         } => {
             let (ws, key) = (w.clone(), id.clone());
+            let consent = automatic.then(|| pool.consent_epoch()).transpose()?;
             let url = workers
                 .files(false, move |db| {
                     db.bookmark_url(&ws, &key, revision, automatic)
@@ -106,9 +110,14 @@ pub async fn bookmarks(
                 .path()
                 .app_local_data_dir()
                 .map_err(|_| Error::Permission)?;
-            let report = pool.run(id.clone(), w.clone(), url, root).await?;
+            let report = pool.run(id.clone(), w.clone(), url, root, consent).await?;
             workers
-                .files(true, move |db| db.record_fetch(&w, &id, revision, report))
+                .files(true, move |db| {
+                    if automatic && db.privacy()? != Some(true) {
+                        return Err(Error::Cancelled);
+                    }
+                    db.record_fetch(&w, &id, revision, report)
+                })
                 .await?
         }
         Action::Open { id, revision } => {

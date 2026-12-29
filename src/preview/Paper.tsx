@@ -22,6 +22,15 @@ export default function Paper({ source: s }: { source: Source }) {
   useEffect(() => {
     let active = true;
     let dispose = () => {};
+    function stop(message?: string) {
+      if (!active) return;
+      active = false;
+      dispose();
+      if (message) {
+        load(undefined);
+        fail(message);
+      }
+    }
     async function start() {
       const total = s.asset.bytes;
       if (!total || total > 256 * 1024 * 1024) throw Error();
@@ -42,14 +51,19 @@ export default function Paper({ source: s }: { source: Source }) {
             if (active) transport.onDataRange(begin, bytes);
           })
           .catch(() => {
-            if (active) fail(missing());
+            stop(missing());
           });
       };
       const port = new Worker(workerUrl, { type: "module" });
       port.onerror = () => {
-        if (active) fail("The local PDF worker could not start.");
+        stop("The local PDF worker could not start.");
       };
+      dispose = () => port.terminate();
       const worker = PDFWorker.create({ port });
+      dispose = () => {
+        worker.destroy();
+        port.terminate();
+      };
       const task = getDocument({
         worker,
         range: transport,
@@ -75,17 +89,13 @@ export default function Paper({ source: s }: { source: Source }) {
       if (active) load(pdf);
     }
     void start().catch((e) => {
-      if (active)
-        fail(
-          e?.name === "PasswordException"
-            ? "Password-protected PDF. Use an unlocked copy to preview."
-            : missing(),
-        );
+      stop(
+        e?.name === "PasswordException"
+          ? "Password-protected PDF. Use an unlocked copy to preview."
+          : missing(),
+      );
     });
-    return () => {
-      active = false;
-      dispose();
-    };
+    return () => stop();
   }, [s]);
   if (message) return <p role="alert">{message}</p>;
   if (!doc) return <p role="status">Opening PDF…</p>;
@@ -248,9 +258,8 @@ function Reader({ doc }: { doc: PDFDocumentProxy }) {
           ((page - 1 + i + (message.startsWith("Found") ? 1 : 0)) % count) + 1;
         const p = await doc.getPage(n);
         if (token !== search.current.version) return;
-        const text = await p.getTextContent();
+        const text = await p.getTextContent().finally(() => p.cleanup());
         if (token !== search.current.version) return;
-        p.cleanup();
         if (
           text.items
             .map((t) => ("str" in t ? t.str : ""))

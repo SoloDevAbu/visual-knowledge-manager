@@ -255,18 +255,25 @@ export function validateTree(n: PMNode): number {
   depths.set(n, depth);
   return depth;
 }
-export function plainText(doc: PMNode) {
+export function plainText(doc: PMNode, limit = Infinity) {
+  let used = 0;
   const lines: string[] = [];
   let task = "";
   doc.descendants((n) => {
+    if (used >= limit) return false;
     if (n.type.name === "list_item" && n.attrs.checked != null)
       task = n.attrs.checked ? "[x] " : "[ ] ";
-    if (n.type.name === "horizontal_rule") lines.push("---");
+    if (n.type.name === "horizontal_rule") {
+      lines.push("---");
+      used += 4;
+    }
     if (n.isTextblock) {
-      lines.push(task + n.textContent);
+      const line = task + n.textContent;
+      lines.push(line);
+      used += line.length + 1;
       task = "";
       return false;
     }
   });
-  return lines.join("\n");
+  return lines.join("\n").slice(0, limit);
 }

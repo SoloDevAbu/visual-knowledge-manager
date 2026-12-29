@@ -10,7 +10,13 @@ let running = 0;
 function pump() {
   while (running < 3 && queue.length) queue.shift()!();
 }
+export function clear() {
+  tiles.clear();
+  updates.clear();
+}
 export function invalidate(workspace: string, entry: Entry) {
+  if ((updates.get(workspace + entry.id)?.revision ?? 0) > entry.revision)
+    return;
   if (updates.size >= 128) updates.delete(updates.keys().next().value!);
   updates.set(workspace + entry.id, entry);
   for (const hash of [entry.image, entry.icon]) {

@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, RotateCw } from "lucide-react";
 import { read, open, type Source } from "../native/preview";
 
-export function Pixels({ source: s }: { source: Source }) {
+export function Pixels({
+  source: s,
+  painted,
+}: {
+  source: Source;
+  painted?: (ready: true) => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, fail] = useState(false);
   const { width, height } = s.image!;
@@ -25,6 +31,7 @@ export function Pixels({ source: s }: { source: Source }) {
         );
       }
       el.dataset.ready = "true";
+      painted?.(true);
     }
     void paint().catch(() => {
       if (!disposed) fail(true);
@@ -33,7 +40,7 @@ export function Pixels({ source: s }: { source: Source }) {
       disposed = true;
       el.width = el.height = 0;
     };
-  }, [s, height, width]);
+  }, [s, height, width, painted]);
   return error ? (
     <p role="alert">Image changed or unavailable</p>
   ) : (
@@ -75,16 +82,17 @@ export function Photo({ source }: { source: Source }) {
     !!view &&
     z * devicePixelRatio > source.image!.width / w &&
     source.image!.width < w;
+  const [painted, finish] = useState(false);
   const upgrading = useRef(false);
   useEffect(() => {
-    if (!needsSource || upgrading.current) return;
+    if (!painted || !needsSource || upgrading.current) return;
     upgrading.current = true;
     void open(source, source.signal, true)
       .then(setRaster)
       .catch(() => {
         if (!source.signal.aborted) fail(true);
       });
-  }, [source, needsSource]);
+  }, [source, needsSource, painted]);
   function zoom(r: number, a = 0, b = 0) {
     const next = Math.max(Math.min(fit, 0.05), Math.min(z * r, 16));
     move({ x: a - ((a - x) * next) / z, y: b - ((b - y) * next) / z, z: next });
@@ -125,7 +133,7 @@ export function Photo({ source }: { source: Source }) {
             transform: `translate(${x}px,${y}px) rotate(${rotation}deg)`,
           }}
         >
-          <Pixels key={raster.image!.width} source={raster} />
+          <Pixels key={raster.image!.width} source={raster} painted={finish} />
         </div>
       </div>
       <div className="viewer-tools">

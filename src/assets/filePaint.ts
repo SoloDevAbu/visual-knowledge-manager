@@ -37,9 +37,11 @@ export function clear() {
   updates.clear();
 }
 export function latest(badge: FileBadge) {
-  return updates.get(badge.id) ?? badge;
+  const fresh = updates.get(badge.id);
+  return fresh && fresh.revision >= badge.revision ? fresh : badge;
 }
 export function refresh(file: FileBadge) {
+  if (latest(file).revision > file.revision) return;
   if (updates.size >= 128) updates.delete(updates.keys().next().value!);
   updates.set(file.id, file);
 }
@@ -62,7 +64,7 @@ export function thumbnail(workspace: string, file: FileBadge) {
   const entry: Entry = {
     ready: new Promise<void>((done) => {
       waiting.push(() => {
-        if (!cache.has(key)) {
+        if (cache.get(key) !== entry) {
           done();
           return;
         }
@@ -70,7 +72,8 @@ export function thumbnail(workspace: string, file: FileBadge) {
         void files(workspace)
           .thumbnail(file)
           .then((data) => {
-            if (data.byteLength !== 112 * 80 * 4 || !cache.has(key)) return;
+            if (data.byteLength !== 112 * 80 * 4 || cache.get(key) !== entry)
+              return;
             const canvas = document.createElement("canvas");
             canvas.width = 112;
             canvas.height = 80;
@@ -106,7 +109,7 @@ export function draw(
   port: BoardPort,
   allow: boolean,
 ) {
-  const f = updates.get(original.id) ?? original;
+  const f = latest(original);
   const preview = allow ? thumbnail(port.data.target.workspace, f) : undefined;
   if (preview && !watched.has(preview)) {
     watched.add(preview);

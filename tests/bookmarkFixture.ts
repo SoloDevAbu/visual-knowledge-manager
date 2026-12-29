@@ -1,5 +1,5 @@
 // Bind after filesFixture. Every hostname is synthetic and no browser requests are made.
-export function bookmarkFixture(size = 0) {
+export function bookmarkFixture(size = 0, mixed = false) {
   const native = (
     window as unknown as {
       __TAURI_INTERNALS__: {
@@ -87,11 +87,22 @@ export function bookmarkFixture(size = 0) {
             width: 332,
             height: 166,
             z: i,
-            style: 1,
+            style: mixed && i % 4 === 1 ? 2 : 1,
             revision: 1,
             color: 0,
             card: {
-              bookmark: b,
+              bookmark: !mixed || i % 4 === 0 ? b : undefined,
+              file:
+                mixed && i % 4 >= 2
+                  ? {
+                      id: "3".repeat(32),
+                      media: i % 4 === 2 ? "image/jpeg" : "application/pdf",
+                      bytes: 64000,
+                      status: "available",
+                      linked: false,
+                      revision: 1,
+                    }
+                  : undefined,
               revision: 1,
               text: b.description,
               title: b.title,

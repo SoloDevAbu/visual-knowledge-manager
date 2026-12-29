@@ -428,14 +428,22 @@ pub fn thumbnail(root: &Path, w: &str, s: &Source) -> Result<Vec<u8>> {
     let slot = base.join(&hash[..2]);
     if let Ok(mut cached) = open(&slot) {
         let mut head = [0; 96];
-        if cached.metadata()?.len() == (96 + PIXELS) as u64
+        let mut checksum = [0; 32];
+        if cached.metadata()?.len() == (128 + PIXELS) as u64
             && cached.read_exact(&mut head).is_ok()
             && head == key.as_bytes()
         {
             let mut pixels = vec![0; PIXELS];
+            cached.read_exact(&mut checksum)?;
             cached.read_exact(&mut pixels)?;
-            return Ok(pixels);
+            if Sha256::digest(&pixels)[..] == checksum {
+                return Ok(pixels);
+            }
         }
+    }
+    if s.path.is_none() {
+        ensure(stream(&mut file, None, &AtomicBool::new(false), |_, _| {})?.0 == *hash)?;
+        file.rewind()?;
     }
     let mut reader = image::ImageReader::new(BufReader::new(file)).with_guessed_format()?;
     ensure(matches!(
@@ -462,6 +470,7 @@ pub fn thumbnail(root: &Path, w: &str, s: &Source) -> Result<Vec<u8>> {
         .tempfile_in(staging(root)?)?;
     tmp.as_file().lock()?;
     tmp.write_all(key.as_bytes())?;
+    tmp.write_all(&Sha256::digest(&pixels))?;
     tmp.write_all(&pixels)?;
     tmp.as_file().unlock()?;
     tmp.persist(slot).map_err(|e| Error::from(e.error))?;

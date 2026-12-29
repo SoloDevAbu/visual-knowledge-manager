@@ -73,7 +73,7 @@ fn public(ip: IpAddr) -> bool {
                 && !matches!(
                     (a, b, c),
                     (0x2001, 0..=0x1ff | 0xdb8, _)
-                        | (0x2002, _, _)
+                        | (0x2002 | 0x3ffe, _, _)
                         | (0x3fff, 0..=0xfff, _)
                         | (0x2620, 0x4f, 0x8000)
                 )
@@ -98,6 +98,7 @@ fn destination(url: &Url) -> Net<()> {
                             | "test"
                             | "invalid"
                             | "onion"
+                            | "alt"
                             | "lan"
                     )
                 )
@@ -218,7 +219,8 @@ impl Report {
 type Flight = OnceCell<Report>;
 #[derive(Default)]
 struct Active {
-    subscribers: HashMap<String, oneshot::Sender<()>>,
+    epoch: u64,
+    subscribers: HashMap<String, (bool, oneshot::Sender<()>)>,
     requests: HashMap<(String, String), Weak<Flight>>,
     hosts: HashMap<String, Weak<Semaphore>>,
 }
@@ -354,9 +356,20 @@ impl Fetcher {
         report.metadata = Some(meta);
         Ok(report)
     }
+    // Capture before asynchronous authorization. Revocation also invalidates
+    // requests that have not yet reached the subscriber map.
+    pub fn consent_epoch(&self) -> Result<u64> {
+        Ok(self.active.lock().map_err(|_| Error::Worker)?.epoch)
+    }
+    pub fn revoke_automatic(&self) -> Result<()> {
+        let mut a = self.active.lock().map_err(|_| Error::Worker)?;
+        a.epoch = a.epoch.wrapping_add(1);
+        a.subscribers.retain(|_, (automatic, _)| !*automatic);
+        Ok(())
+    }
     pub fn cancel(&self, id: &str) {
         if let Ok(mut a) = self.active.lock() {
-            if let Some(sender) = a.subscribers.remove(id) {
+            if let Some((_, sender)) = a.subscribers.remove(id) {
                 let _ = sender.send(());
             }
         }
@@ -367,9 +380,10 @@ impl Fetcher {
         workspace: String,
         url: String,
         root: PathBuf,
+        consent: Option<u64>,
     ) -> Result<Report> {
         let parsed = parse(&url)?;
-        self.coalesce(id, workspace.clone(), url, async move {
+        self.coalesce(id, workspace.clone(), url, consent, async move {
             match tokio::time::timeout(Duration::from_secs(20), self.fetch(root, workspace, parsed))
                 .await
             {
@@ -385,32 +399,38 @@ impl Fetcher {
         id: String,
         w: String,
         url: String,
+        consent: Option<u64>,
         task: impl std::future::Future<Output = Report>,
     ) -> Result<Report> {
-        let (tx, rx) = oneshot::channel();
+        let (tx, mut rx) = oneshot::channel();
         let flight = {
             let mut a = self.active.lock().map_err(|_| Error::Worker)?;
+            if consent.is_some_and(|epoch| epoch != a.epoch) {
+                return Err(Error::Cancelled);
+            }
             a.requests.retain(|_, v| v.strong_count() > 0);
+            a.subscribers.retain(|_, (_, sender)| !sender.is_closed());
             if a.subscribers.len() >= 12
                 || a.subscribers.contains_key(&id)
                 || (a.requests.len() >= 3 && !a.requests.contains_key(&(w.clone(), url.clone())))
             {
                 return Err(Error::Busy);
             }
-            a.subscribers.insert(id.clone(), tx);
+            a.subscribers.insert(id.clone(), (consent.is_some(), tx));
             shared(a.requests.entry((w, url)).or_default(), OnceCell::new)
         };
         let result = tokio::select! {
             biased;
-            _=rx=>return Err(Error::Cancelled),
+            _=&mut rx=>return Err(Error::Cancelled),
             r=flight.get_or_init(||task)=>r.clone(),
         };
-        self.active
-            .lock()
-            .map_err(|_| Error::Worker)?
-            .subscribers
-            .remove(&id)
-            .ok_or(Error::Cancelled)?;
+        // Cancellation may win while the final response is being cloned.
+        // Never remove a replacement subscription using the same item ID.
+        let mut active = self.active.lock().map_err(|_| Error::Worker)?;
+        if !matches!(rx.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
+            return Err(Error::Cancelled);
+        }
+        active.subscribers.remove(&id);
         Ok(result)
     }
 }

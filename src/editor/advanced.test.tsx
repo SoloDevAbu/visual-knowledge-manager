@@ -115,3 +115,20 @@ it("preserves nested fences and retains text in simplified merged tables", () =>
   expect(result.exact).toBe(false);
   expect(parseMarkdown(result.text).textContent).toBe("Bothonetwo");
 });
+
+it("bounds the projection across task and Unicode boundaries without changing the document", () => {
+  const doc = parseMarkdown("- [x] 🌊\n\n" + "海🌊".repeat(500) + "\n\nEnd");
+  expect(serialize(doc, "海", 1).text).toBe(
+    Array.from(plainText(doc)).slice(0, 320).join(""),
+  );
+  expect(plainText(doc)).toMatch(/End$/);
+  expect(() =>
+    serialize(
+      schema.node("doc", null, [
+        schema.node("paragraph", null, schema.text("海".repeat(55000))),
+      ]),
+      "title",
+      1,
+    ),
+  ).toThrow(/160 KiB/);
+});

@@ -26,6 +26,7 @@ jobs:
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
       - run: node benchmarks/previews.mjs
       - run: node benchmarks/bookmarks.mjs
+      - run: node benchmarks/bookmarks.mjs --mixed
       - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest
@@ -40,6 +41,7 @@ jobs:
           workspaces: src-tauri
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability hierarchy -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas mixed_session -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas spatial -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files file_scale -- --ignored --exact --nocapture

@@ -1,14 +1,22 @@
 # Development roadmap
 
-| Phases  | Focus                                        |
-| ------- | -------------------------------------------- |
-| 0–4.1   | Desktop foundation, then infinite canvas     |
-| 5–9.1   | Notes, media, documents and bookmarks        |
-| 10–14.1 | Connections, knowledge graphs and drawing    |
-| 15–19.1 | Search, capture and productivity             |
-| 20–23.1 | Export, backup and data protection           |
-| 24–27.1 | UI refinement and performance                |
-| 28–33   | Commercialization, QA and production release |
+The revised roadmap has 22 milestones, counting 0 through 19 and the two standalone audits. Later audits are part of their milestones.
+
+| Phase | Focus                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------ |
+| 0–4.1 | Desktop foundation, storage, workspace management, infinite canvas, interactions and audit |
+| 5–9   | Notes, media, documents and bookmarks                                                      |
+| 9.1   | Comprehensive performance, memory, multimedia, storage, security and architecture audit    |
+| 10    | Visual connections, bidirectional links and interactive knowledge graph                    |
+| 11    | Freehand drawing, shapes, annotations, advanced canvas organization and audit              |
+| 12    | Universal full-text search, tags and smart collections                                     |
+| 13    | Global quick capture, reusable templates, productivity tools and audit                     |
+| 14    | Import, export and migration                                                               |
+| 15    | Backup, recovery, version history and data integrity audit                                 |
+| 16    | UI refinement, accessibility, native integration and performance audit                     |
+| 17    | Commercial distribution, licensing, updates, signing and packaging                         |
+| 18    | Comprehensive QA and release candidate                                                     |
+| 19    | Production release v1.0.0                                                                  |
 
 Each phase retains offline functionality, expands regression tests and benchmarks, and reviews security, license and migration implications. Phase 1 adds persistent storage and benchmarks. Phase 2 connects workspace and board management to these operations.
 

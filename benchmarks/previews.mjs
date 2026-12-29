@@ -57,7 +57,7 @@ try {
       const t = performance.now();
       await page.getByText(name, { exact: true }).click();
       await page.locator(selector).first().waitFor();
-      results[name] = Math.round(performance.now() - t);
+      results[name] ??= Math.round(performance.now() - t);
     }
     const close = () => button("Close preview").click();
     await start("Survey notes.pdf", ".pdf-text span");
@@ -123,6 +123,23 @@ try {
       }
       results["heapAfter" + (j + 1) * 10] = await heap();
     }
+    const cycles = [];
+    for (let i = 0; i < 5; i++) {
+      const t = performance.now();
+      for (const [name, selector] of [
+        ["Survey notes.pdf", ".pdf-text span"],
+        ["North inlet.jpg", ".photo-stage canvas[data-ready]"],
+        ["Tide recording.wav", '[aria-label="Seek"]:enabled'],
+        ["Walking route.webm", '[aria-label="Seek"]:enabled'],
+      ]) {
+        await start(name, selector);
+        await close();
+      }
+      cycles.push(performance.now() - t);
+    }
+    cycles.sort((a, b) => a - b);
+    results.cycleMs = [cycles[2], cycles[4]];
+    results.afterMultimedia = await heap();
     results.transfer = await page.evaluate(() => window.metrics);
     await expect(page.locator(".viewer,video")).toHaveCount(0);
     process.stdout.write(JSON.stringify(results) + "\n");
