@@ -181,8 +181,15 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
     restart = time.monotonic()
     app = subprocess.Popen([*args, binary], start_new_session=True)
     try:
-        subprocess.run(["xdotool", "search", "--sync", "--onlyvisible", "--name",
-                        "Visual Knowledge Manager"], check=True, timeout=30, stdout=subprocess.DEVNULL)
+        # A dying window from the previous process can disappear during XQueryTree.
+        while True:
+            probe = subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
+                                    "Visual Knowledge Manager"], capture_output=True)
+            if probe.returncode == 0 and probe.stdout.strip():
+                break
+            if app.poll() is not None or time.monotonic() - restart > 30:
+                raise RuntimeError("Restored window did not appear")
+            time.sleep(.025)
         print("Restart to visible window (ms)", round(1000 * (time.monotonic() - restart)))
         time.sleep(4)
         screen(data / "restart.png", "Blueprint")

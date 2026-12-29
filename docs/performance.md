@@ -394,3 +394,45 @@ Offline-capable Chromium 156 at 1180 × 760 with simulated IPC, 10,000 placement
 Production gzip grew from 872,004 to 880,049 bytes. Shell 93,359, canvas 7,298, editing 12,270 and files 7,324 bytes remain within unchanged gates. An 8 KiB lazy budget covers the 6,632-byte bookmark library, painter and styles. Startup excludes them. The Linux binary exceeded the existing 14,737,744-byte limit in default and thin LTO experiments. Release size optimization and one code generation unit, retaining speed optimization for image, brought it to 12,695,624 bytes with embedded UI (Phase 8 was 14,045,136). Check CPU and binary size on both targets before release.
 
 The offline Linux desktop run before the clipboard adjustment measured 1,838 ms to a nonempty database. On a restored board before opening Bookmarks, summed RSS rose from 268.0 to 269.7 MiB, proportional memory from 176.1 to 177.9 MiB and idle CPU from 0.13% to 0.27% of one core over 15 seconds. RSS remains over target. These single samples do not establish a trend.
+
+## Phase 9.1 audit
+
+Local Linux samples on the Phase 9 merge and audit build. Browser data uses Chromium 156 and production assets with controlled IPC fixtures. Reproduction uses the commands from the manual performance workflow. Distinct process starts, scheduling and host cache state affect tail values. Avoid inferring causal speedups from single runs.
+
+| Workload                                                    | Phase 9 rerun |       Audit |
+| ----------------------------------------------------------- | ------------: | ----------: |
+| Production gzip bytes                                       |       880,049 |     880,261 |
+| Shell gzip bytes                                            |        93,359 |      93,365 |
+| Native executable bytes                                     |    12,695,624 |  12,710,312 |
+| Fresh profile to nonempty SQLite, ms                        |         1,189 |       1,299 |
+| 120 KiB typing p50/p95 ms                                   |       2.4/4.9 |     1.5/3.7 |
+| 120 KiB format p95 ms                                       |           1.3 |         0.9 |
+| 120 KiB Node serialization p50/p95 ms                       |   0.132/0.769 | 0.153/0.341 |
+| 400 cells and 25k code characters, serialization p50/p95 ms |   0.585/1.329 | 0.548/1.718 |
+| Repeated editor open/close p95 ms                           |     65.7/16.9 |   66.8/22.0 |
+| First PDF / raster ms                                       |     1,441/727 |   1,355/342 |
+| 100k asset name page p50/p95 µs                             |       407/647 |     223/352 |
+| 64 MiB ingest ms / duplicate ms                             |       165/250 |     298/211 |
+| 1,000 files s                                               |          2.28 |        3.11 |
+| 6,000 × 3,500 image first open ms                           |           195 |         216 |
+
+The first file rerun overlapped web tests. Treat slower imports, startup, technical-note p95 and editor close as open measurements. Projection avoids joining all blocks and ASCII byte accounting avoids a temporary encoded array. Canonical JSON and all references still require linear work. The 120 KiB p95 remains above Phase 5's 0.216 ms. Table/Markdown parse p95 rose from 13.96 to 15.37 ms. Autosave including debounce measured 793 → 788 ms. The editor's post-GC JS heap ended at 6.65 MB after 36 reopenings. Four retained synthetic board histories plateaued near 13.72 MB above baseline with temporary peaks near 81 MB. Invalidation left 0.13 MB above baseline. Encoded limits do not cap JS heap or GPU allocations.
+
+The lazy PDF module and worker measure 153,473 and 396,859 bytes gzip. Retain the Vite chunk advisory and the separate budgets. Splitting the local worker would add startup complexity without reducing required decoder code. The shell probe saw no eager feature requests. Lazy editor, canvas editing and file modules measure 97,990, 12,269 and 7,344 bytes. Editing has only 19 bytes of headroom. No gate was increased.
+
+- `node benchmarks/bookmarks.mjs --mixed` alternates notes, JPEGs, PDF cards and bookmarks. With 16 visible of 10,000 during simulated refresh and pan, frame intervals measured 16.6/17.0 ms and processing 0.5/0.8 ms median/p95. Across 20 refreshes collected JS heap moved from 3.69 to 4.08 MB.
+- `node benchmarks/canvas.mjs --dense` with 2,970–3,672 visible of 100,000 measured 49.9/50.1 ms on software WebGL2 and 66.7/83.4 ms on forced 2D. Estimated missed frames were 198 and 383 despite 0.9 ms p95 submission. No hardware presentation claim. Retain culling, incremental feedback and bounded per-board layout caching.
+- `node benchmarks/previews.mjs` retains 13 PDF canvases at page 300. After the existing 20 switching cycles, five additional PDF/image/WAV/WebM cycles measured 783/1,031 ms median/max per four previews. Collected JS heap moved from 7.02 to 7.21 MB. All 66 tokens were released. Playback and pan frame p95 was at most 16.8 ms. The simulated transport excludes native memory. A 24 MP RGBA raster previously held up to 96 MB in Rust until close. The final stripe now drops this duplicate allocation while the canvas stays visible. This does not eliminate decoder peaks or guarantee immediate RSS recovery.
+- `cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas mixed_session -- --exact --ignored --nocapture` seeds 100k bookmarks and 100k assets plus linked cards, a 10k-placement board and a large structured note. Seed time was 1.89 s. With one background 128 MiB managed import, 100 serialized cycles took 485 ms. Each cycle includes a 120,000-byte Unicode edit, fixture extraction and metadata commit, then a 100-row viewport read. Median/p95 were 0.77/2.92, 0.53/1.72 and 1.83/3.07 ms respectively. The run ends with SQLite integrity and foreign-key checks.
+
+### Native process accounting
+
+Network-isolated WebKitGTK production, Xvfb, 15 seconds idle per state. The supplied Phase 9 board sample was 269.6 MiB RSS, 177.6 MiB PSS and 0.13% of one CPU. Our fresh Phase 9 board rerun after restart measured 265.2/173.3 MiB. The audit build measured 270.8/178.8 MiB. Both CPU deltas were below tick resolution. Empty-board RSS/PSS went from 278.6/187.6 to 279.4/188.2 MiB. Shell PSS went from 165.6 to 166.5 MiB. In the latter sample the app process accounted for 66.8 MiB and WebKit network/web processes 21.6/77.9 MiB. PSS apportions shared pages. Process attribution includes libraries and allocator retention. It cannot isolate Rust heap. RSS still misses the target.
+
+A first cold-profile probe reached the DB at 1,582 ms, then hit a transient X11 BadWindow during restart. The final probe waits for a new visible window with a deadline before the existing OCR and SQLite checks. The successful repeat (identical executable, concurrent release compilation) measured 1,299 ms to nonempty DB and 108 ms from relaunch to window visibility. These milestones exclude usable paint and do not prove cold or warm hardware targets. The repeated editor, navigation and viewer probes are short stress tests. An extended native soak, physical GPU frame pacing, compositor latency and native IME/codec/input checks remain outstanding.
+
+### Release settings and navigation
+
+A separate package-only A/B used `cargo --config 'profile.release.package.visual-knowledge-manager.opt-level=3' test --locked --release --test files --test canvas -- --ignored --test-threads=1 --nocapture --skip spatial` in src-tauri versus the same command with the package at `"s"`. Hold dependencies, one codegen unit and image optimizations constant. In size/speed order, 64 MiB ingest took 114/160 ms, 1,000 files 2.12/2.38 s and first JPEG open 185/186 ms. Mixed viewport p95 was 2.57/2.09 ms and 120 KiB note write p95 3.38/1.47 ms. Retain size optimization. Speed optimization helped some database samples without a consistent import or decode benefit. This shared-host run cannot isolate filesystem cache noise or codegen-unit effects. Concurrent compilation and browser tests can affect samples.
+
+Chromium navigation switch/open/close p95 measured 36.9/50.7/35.3 ms with collected heap 4.42 → 4.79 MB. Under concurrent Rust work, `AUDIT_ONLY=1 node benchmarks/editing.mjs` measured 83.3/116.6 ms frame intervals and 80.8/110.7 ms input-to-preview on the software WebGL grouped workload (1,000 stored, 54 visible). Forced 2D gave 83.3/100 and 76.2/94.2 ms. Grouped acknowledgement p95 was 14.8 and 7.9 ms with simulated storage. These miss the interactive target. Profile on unconstrained target GPUs before changing rendering strategy.
