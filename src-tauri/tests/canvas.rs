@@ -889,3 +889,80 @@ fn rejects_foreign_references_invalid_tables_and_code_attributes() {
     }
     assert!(db.get(Kind::Item, &id(1000010)).is_err());
 }
+
+#[test]
+#[ignore = "manual mixed storage, import, autosave and simulated refresh workload"]
+fn mixed_session() {
+    use visual_knowledge_manager::{
+        bookmarks::{html, parse, Report},
+        files,
+    };
+    let (dir, mut db) = setup();
+    let conn = Connection::open(dir.path().join(FILE)).unwrap();
+    let t = Instant::now();
+    conn.execute_batch("BEGIN;
+    CREATE TEMP TABLE fixture AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<100000)
+      SELECT i,printf('%032x',i+2000000) AS key,printf('%032x',1) AS w FROM n;
+    INSERT INTO items SELECT key,w,'Site '||i,1,'',i,i,1 FROM fixture;
+    INSERT INTO bookmarks(item,workspace,original,normalized,domain,title,created)
+      SELECT key,w,'https://example.org/'||i,'https://example.org/'||i,'example.org','Site '||i,i FROM fixture;
+    INSERT INTO bookmark_search(rowid,value) SELECT seq,title||' '||original FROM bookmarks;
+    INSERT INTO assets SELECT key,w,key,i,'image/png',i,i,1 FROM fixture;
+    INSERT INTO file_assets SELECT key,w,'File '||i,printf('%064x',i),'synthetic','available' FROM fixture;
+    INSERT INTO items SELECT printf('%032x',i+3000000),w,'Card '||i,1,'Body',i,i,1 FROM fixture WHERE i<=10000 AND i%3<>0;
+    INSERT INTO asset_refs SELECT key,w,printf('%032x',i+3000000),key,i,i,1 FROM fixture WHERE i<=10000 AND i%3=1;
+    INSERT INTO file_cards SELECT item,id FROM asset_refs;
+    INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,style,color,created_at,updated_at,revision)
+      SELECT key,w,printf('%032x',2),CASE WHEN i%3=0 THEN key ELSE printf('%032x',i+3000000) END,
+      (i%100)*350,(i/100)*185,332,166,i,1,0,1,1,1 FROM fixture WHERE i<=9999;
+    COMMIT;").unwrap();
+    println!(
+        "100k bookmarks and assets + mixed board seeded in {:?}",
+        t.elapsed()
+    );
+    drop(conn);
+    let file = dir.path().join("sample.bin");
+    std::fs::File::create(&file)
+        .unwrap()
+        .set_len(128 << 20)
+        .unwrap();
+    let root = dir.path().join("private");
+    std::fs::create_dir(&root).unwrap();
+    let url = parse("https://example.org/").unwrap();
+    let mut samples = [vec![], vec![], vec![]];
+    let start = Instant::now();
+    std::thread::scope(|scope| {
+        let import = scope.spawn(|| {
+            files::ingest(&root, &id(1), &file, false, &Default::default(), |_, _| {}).unwrap()
+        });
+        for i in 0..100 {
+            let change = rich(10, i, &"墨".repeat(40000));
+            let now = Instant::now();
+            db.edit(target(2), edits(0, 1, vec![change])).unwrap();
+            samples[0].push(now.elapsed().as_micros());
+            let now = Instant::now();
+            let report = Report {
+                metadata: Some(html::extract(&url, b"<title>Station</title>")),
+                ..Report::failure("cached")
+            };
+            db.record_fetch(&id(1), &id(2000003), i + 1, report)
+                .unwrap();
+            samples[1].push(now.elapsed().as_micros());
+            let now = Instant::now();
+            assert_eq!(
+                db.viewport(&target(2), &window((i % 20) as f64 * 350., 0., 4000.))
+                    .unwrap()
+                    .len(),
+                100
+            );
+            samples[2].push(now.elapsed().as_micros());
+        }
+        db.register(&id(1), &import.join().unwrap(), None).unwrap();
+    });
+    println!("100 cycles + 128 MiB import in {:?}", start.elapsed());
+    for (label, mut values) in ["save", "refresh", "viewport"].into_iter().zip(samples) {
+        values.sort_unstable();
+        println!("{label} p50/p95 us {}/{}", values[49], values[94]);
+    }
+    db.diagnostics(Default::default()).unwrap();
+}

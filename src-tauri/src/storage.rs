@@ -184,14 +184,14 @@ impl Store {
         Ok(Self(db, None))
     }
 
-    pub fn diagnostics(&self, cancel: Arc<AtomicBool>) -> Result<()> {
+    pub fn diagnostics(&mut self, cancel: Arc<AtomicBool>) -> Result<()> {
         if cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
         self.0
-            .progress_handler(1000, Some(move || cancel.load(Ordering::Acquire)));
+            .progress_handler(1000, Some(move || cancel.load(Ordering::Acquire)))?;
         let result = check(&self.0);
-        self.0.progress_handler(0, None::<fn() -> bool>);
+        self.0.progress_handler(0, None::<fn() -> bool>)?;
         result
     }
 }
@@ -203,7 +203,7 @@ mod tests {
     fn every_connection_enforces_integrity() {
         let dir = tempfile::tempdir().unwrap();
         let writer = Store::open(dir.path()).unwrap();
-        let reader = Store::reader(dir.path()).unwrap();
+        let mut reader = Store::reader(dir.path()).unwrap();
         for store in [&writer, &reader] {
             let pragma = |name| {
                 store

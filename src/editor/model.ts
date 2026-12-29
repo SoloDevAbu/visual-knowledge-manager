@@ -196,7 +196,10 @@ export function readDoc(card?: Card) {
   validateTree(doc);
   return doc;
 }
-const size = (s: string) => new TextEncoder().encode(s).length;
+const encoder = new TextEncoder();
+// ASCII JSON already has one byte per code unit. Avoid allocating its byte copy.
+const size = (s: string) =>
+  /[\u0080-\uffff]/.test(s) ? encoder.encode(s).length : s.length;
 export function serialize(
   doc: Doc,
   title: string,
@@ -218,6 +221,6 @@ export function serialize(
     throw Error(
       "Note exceeds 160 KiB. Shorten it or copy text out before closing.",
     );
-  const text = Array.from(plainText(doc).slice(0, 640)).slice(0, 320).join("");
+  const text = Array.from(plainText(doc, 640)).slice(0, 320).join("");
   return { rich: true, document, title, text, revision };
 }

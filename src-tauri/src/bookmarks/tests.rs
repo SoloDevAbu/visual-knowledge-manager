@@ -45,6 +45,8 @@ fn every_hop_requires_only_public_addresses() {
         "224.0.0.1",
         "example.org:6543",
         "bad.internal",
+        "name.alt",
+        "[3ffe::1]",
     ] {
         assert!(redirect(&base, &format!("//{host}/")).is_err(), "{host}");
     }
@@ -113,6 +115,7 @@ async fn coalesces_and_cancels_without_network() {
             id.to_owned(),
             "w".into(),
             "https://example.org".into(),
+            None,
             async {
                 calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 tokio::task::yield_now().await;
@@ -124,7 +127,13 @@ async fn coalesces_and_cancels_without_network() {
     assert!(a.is_ok() && b.is_ok());
     assert_eq!(calls.into_inner(), 1);
     let (result, _) = tokio::join!(
-        pool.coalesce("3".into(), "w".into(), "x".into(), std::future::pending()),
+        pool.coalesce(
+            "3".into(),
+            "w".into(),
+            "x".into(),
+            None,
+            std::future::pending()
+        ),
         async {
             tokio::task::yield_now().await;
             pool.cancel("3")
@@ -148,7 +157,7 @@ async fn refresh_scale() {
         let dir = d.path().to_owned();
         let owner = w.clone();
         let image = bytes.clone();
-        pool.coalesce(i.to_string(), w.clone(), url.to_string(), async {
+        pool.coalesce(i.to_string(), w.clone(), url.to_string(), None, async {
             tokio::time::sleep(Duration::from_millis(5)).await;
             let (meta, key) = pool
                 .blocking(move || {
@@ -219,4 +228,58 @@ async fn controlled_http_responses_reject_inflation_and_oversize() {
     ] {
         assert!(read_response(bad.into(), false).await.is_err())
     }
+}
+
+#[tokio::test]
+async fn withdrawing_consent_stops_running_and_queued_automatic_work() {
+    let pool = Fetcher::default();
+    let epoch = pool.consent_epoch().unwrap();
+    let run = || {
+        pool.coalesce(
+            "1".into(),
+            "w".into(),
+            "url".into(),
+            Some(epoch),
+            std::future::pending(),
+        )
+    };
+    let (a, b) = tokio::join!(run(), async {
+        tokio::task::yield_now().await;
+        pool.revoke_automatic().unwrap();
+        run().await
+    });
+    assert!(matches!(a, Err(Error::Cancelled)) && matches!(b, Err(Error::Cancelled)));
+    assert!(pool
+        .coalesce("1".into(), "w".into(), "url".into(), None, async {
+            Report::failure("offline")
+        })
+        .await
+        .is_ok());
+}
+
+#[tokio::test]
+async fn cancellation_during_completion_and_dropped_requests() {
+    let pool = Fetcher::default();
+    let result = pool
+        .coalesce("a".into(), "w".into(), "url".into(), None, async {
+            pool.cancel("a");
+            Report::failure("offline")
+        })
+        .await;
+    assert!(matches!(result, Err(Error::Cancelled)));
+    let mut abandoned = Box::pin(pool.coalesce(
+        "a".into(),
+        "w".into(),
+        "url".into(),
+        None,
+        std::future::pending(),
+    ));
+    tokio::select! {biased;_= &mut abandoned=>panic!("unexpected completion"),_=tokio::task::yield_now()=>{}}
+    drop(abandoned);
+    assert!(pool
+        .coalesce("a".into(), "w".into(), "url".into(), None, async {
+            Report::failure("offline")
+        })
+        .await
+        .is_ok());
 }

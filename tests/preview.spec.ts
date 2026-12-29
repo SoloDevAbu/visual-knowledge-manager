@@ -82,6 +82,13 @@ test("plain text sections, inert Markdown, CSV and fallback", async ({
   page: p,
 }) => {
   await start(p);
+  await p.evaluate(() => {
+    const terminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () {
+      Reflect.set(window, "workerStopped", true);
+      terminate.call(this);
+    };
+  });
   await p.getByText("Stations.csv").click();
   await expect(p.locator(".viewer td").nth(3)).toHaveText("North, inlet");
   await button(p, "Next asset").click();
@@ -95,6 +102,9 @@ test("plain text sections, inert Markdown, CSV and fallback", async ({
   await expect(p.locator(".doc-body")).toContainText("quality");
   await button(p, "Next asset").click();
   await expect(p.getByRole("alert")).toContainText("PDF");
+  expect(await p.evaluate(() => Reflect.get(window, "workerStopped"))).toBe(
+    true,
+  );
   await p.keyboard.press("Escape");
   await p.getByText("Contact sheets.zip").click();
   await expect(p.getByText(/Preview unavailable/)).toBeVisible();

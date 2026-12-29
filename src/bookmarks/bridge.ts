@@ -27,6 +27,7 @@ export function standalone(raw: string) {
 export function transfers(port: BoardPort, paste: () => void) {
   const { surface, signal } = port;
   const opts = { signal };
+  signal.addEventListener("abort", () => brush?.clear(), { once: true });
   surface.addEventListener(
     "paste",
     (e) => {

@@ -192,9 +192,15 @@ impl Stream {
         ensure(length > 0 && length <= MAX_RESPONSE)?;
         let end = offset.checked_add(length as u64).ok_or(Error::Invalid)?;
         if pixels {
-            let data = &self.image.as_ref().ok_or(Error::Invalid)?.pixels;
+            let data = &mut self.image.as_mut().ok_or(Error::Invalid)?.pixels;
             ensure(end <= data.len() as u64)?;
-            return Ok(data[offset as usize..end as usize].to_vec());
+            // The webview consumes stripes in order. Keep the descriptor and
+            // raster metadata (also a raw-read guard), not a second bitmap.
+            let stripe = data[offset as usize..end as usize].to_vec();
+            if end == data.len() as u64 {
+                *data = Vec::new();
+            }
+            return Ok(stripe);
         }
         ensure(end <= self.size)?;
         let mut buf = vec![0; length];
@@ -213,7 +219,10 @@ pub fn range(header: Option<&str>, size: u64) -> Result<(u64, usize)> {
         .strip_prefix("bytes=")
         .and_then(|h| h.split_once('-'))
         .ok_or(Error::Invalid)?;
-    let number = |v: &str| v.parse::<u64>().map_err(|_| Error::Invalid);
+    let number = |v: &str| {
+        ensure(v.bytes().all(|b| b.is_ascii_digit()))?;
+        v.parse::<u64>().map_err(|_| Error::Invalid)
+    };
     let start = if a.is_empty() {
         size.saturating_sub(number(b)?)
     } else {
@@ -235,7 +244,14 @@ fn http_ranges() {
         range(Some("bytes=100-"), 9999999).unwrap(),
         (100, MAX_RESPONSE)
     );
-    for bad in ["bytes=3-2", "bytes=9-", "bytes=-0", "bytes=2-4,6-7", "x"] {
+    for bad in [
+        "bytes=+1-2",
+        "bytes=3-2",
+        "bytes=9-",
+        "bytes=-0",
+        "bytes=2-4,6-7",
+        "x",
+    ] {
         assert!(range(Some(bad), 9).is_err());
     }
 }

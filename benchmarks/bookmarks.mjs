@@ -15,7 +15,7 @@ try {
     viewport: { width: 1180, height: 760 },
   });
   await page.addInitScript({
-    content: `(${filesFixture})(2);(${bookmarkFixture})(10000)`,
+    content: `(${filesFixture})(2);(${bookmarkFixture})(10000,${process.argv.includes("--mixed")})`,
   });
   await page.goto("http://127.0.0.1:4181/");
   const button = (name) => page.getByRole("button", { name, exact: true });

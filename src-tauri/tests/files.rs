@@ -297,6 +297,10 @@ fn unsafe_paths_and_invalid_images_are_never_decoded_as_documents() {
     let first = thumbnail(&root, &id(1), &source).unwrap();
     assert_eq!(first.len(), PIXELS);
     let slot = root.join("thumbs").join(&source.asset.hash[..2]);
+    let mut bytes = fs::read(&slot).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    fs::write(&slot, bytes).unwrap();
+    assert_eq!(thumbnail(&root, &id(1), &source).unwrap(), first);
     fs::write(&slot, b"corrupt").unwrap();
     assert_eq!(thumbnail(&root, &id(1), &source).unwrap(), first);
     assert_eq!(fs::read_dir(root.join("thumbs")).unwrap().count(), 1);
@@ -604,6 +608,8 @@ fn preview_images_and_order() {
         assert!(!stream.playable());
         assert_eq!(stream.read(0, 432, true, &stop).unwrap().len(), 432);
         assert!(stream.read(1, 432, true, &stop).is_err());
+        assert!(stream.image.is_some());
+        assert!(stream.read(0, 1, true, &stop).is_err());
         images.push(a);
     }
     images.sort_by_key(|a| (a.created, a.badge.id.clone()));
