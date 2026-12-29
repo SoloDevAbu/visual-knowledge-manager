@@ -203,6 +203,7 @@ export function attach({
       }
       compute(g);
     }
+    links.paint?.(selected, preview);
     const extent = marquee ?? (preview ? bounds(preview) : selectionBounds);
     const ctx = feedback.begin(
       v.size,
@@ -745,6 +746,11 @@ export function attach({
     },
     options,
   );
+  const links: import("../graph/Connections").Hooks = {
+    state,
+    hit,
+    clear: () => select([]),
+  };
   let lastTheme = state().dark;
   update();
   bindFiles(
@@ -753,6 +759,7 @@ export function attach({
       data,
       schedule,
       signal,
+      connections: links,
       position: (p) => (p ? at(screenPoint(p)) : state().c),
       ready: () => !gesture && !draft && !busy && !history.busy && alive(),
       top: (n) => edge(data, n),
@@ -768,10 +775,10 @@ export function attach({
   );
   connect(
     data.target.board,
-    ({ shape: p }) => {
+    ({ shape: p, locate }) => {
       centerNote(p);
       select(p.cluster ? [] : [p]);
-      open(p, 2, p);
+      if (!locate) open(p, 2, p);
     },
     signal,
   );

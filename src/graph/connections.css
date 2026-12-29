@@ -1,0 +1,36 @@
+.wire-dot,
+.wire-menu,
+.wire-msg {
+  position: absolute;
+  z-index: 2;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  box-shadow: 0 2px 6px #102a2112;
+  font-weight: 600;
+}
+.wire-dot {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  cursor: crosshair;
+  touch-action: none;
+  border-color: var(--accent);
+}
+.wire-menu {
+  left: 14px;
+  bottom: 18px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.wire-msg {
+  bottom: 62px;
+  left: 14px;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--danger);
+}
+.wire-msg:empty {
+  display: none;
+}

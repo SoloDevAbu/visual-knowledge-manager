@@ -2,6 +2,11 @@ import type { Edit, Shape } from "./geometry";
 import { capacity } from "./scene";
 
 export type Command = {
+  effect?: {
+    key: string;
+    revision: number;
+    run: (undo: boolean, revision: number) => Promise<number>;
+  };
   before: Shape[];
   after: Shape[];
   content?: boolean;
@@ -72,7 +77,7 @@ export class History {
     const from = reverse ? after : before,
       to = reverse ? before : after;
     const rows = to.length ? to : from;
-    if (!rows.length) return;
+    if (!rows.length && !command.effect) return;
     if (rows.length > capacity)
       throw new Error("Select at most 12,000 placements.");
     const existing = new Map<string, Shape>();
@@ -145,7 +150,8 @@ export class History {
     const mergedContent = merge ? previous.content : content;
     const bytes = replay
       ? (command as Entry).bytes
-      : commandBytes({
+      : (command.effect ? 2048 : 0) +
+        commandBytes({
           ...command,
           content: mergedContent,
           before: entryBefore,
@@ -162,7 +168,12 @@ export class History {
     );
     this.busy = true;
     try {
-      await submit(edits, projected);
+      const effect = command.effect;
+      if (effect) {
+        const version = await effect.run(reverse, effect.revision);
+        for (const entry of [...this.past, ...this.future, command])
+          if (entry.effect?.key === effect.key) entry.effect.revision = version;
+      } else await submit(edits, projected);
     } finally {
       this.busy = false;
     }

@@ -1,8 +1,10 @@
 // An empty, volatile browser session. No browser storage or native content.
 import type { Browse, Mutation, NodeRef, Place } from "./organization";
-import type { Shape } from "../canvas/geometry";
+import type { DocumentJSON, Shape } from "../canvas/geometry";
 import { newId } from "./storage";
+export const documents = new Map<string, DocumentJSON>();
 export const previewCards = new Map<string, Map<string, Shape>>();
+export const previewPlace = (id: string) => nodes.get(id);
 const nodes = new Map<string, Place>();
 const members = new Map<string, Set<string>>();
 let seq = 0;

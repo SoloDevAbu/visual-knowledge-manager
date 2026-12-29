@@ -107,3 +107,32 @@ export function contains(a: Rect, b: Rect) {
     a.bottom >= b.bottom
   );
 }
+export function bounds(rows: Shape[]): Rect {
+  const r = {
+    left: Infinity,
+    top: Infinity,
+    right: -Infinity,
+    bottom: -Infinity,
+  };
+  for (const p of rows) {
+    r.left = Math.min(r.left, p.x);
+    r.right = Math.max(r.right, p.x + p.width);
+    r.top = Math.min(r.top, p.y);
+    r.bottom = Math.max(r.bottom, p.y + p.height);
+  }
+  return r;
+}
+export function handles({ left: l, right: r, top: t, bottom: b }: Rect) {
+  const x = (l + r) / 2,
+    y = (t + b) / 2;
+  return {
+    nw: [l, t],
+    ne: [r, t],
+    se: [r, b],
+    sw: [l, b],
+    n: [x, t],
+    e: [r, y],
+    s: [x, b],
+    w: [l, y],
+  };
+}
