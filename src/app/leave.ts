@@ -17,7 +17,7 @@ let next: Destination | undefined;
 let show: ((d: Destination) => void) | undefined;
 export function reveal(d: Destination) {
   const { prefs, patch } = useTheme.getState();
-  if (prefs.board === d.board) show?.(d);
+  if (prefs.board === d.board && show) show(d);
   else {
     next = d;
     patch({ board: d.board });

@@ -27,6 +27,7 @@ jobs:
       - run: node benchmarks/previews.mjs
       - run: node benchmarks/bookmarks.mjs
       - run: node benchmarks/bookmarks.mjs --mixed
+      - run: node benchmarks/graph.mjs
       - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest
@@ -43,6 +44,7 @@ jobs:
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test scalability hierarchy -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas mixed_session -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas spatial -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test graph graph_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files file_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test files preview_scale -- --ignored --exact --nocapture

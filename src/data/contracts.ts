@@ -7,7 +7,7 @@ import type {
   Rect,
   Shape,
 } from "../canvas/geometry";
-export type Destination = { board: string; shape: Shape };
+export type Destination = { locate?: boolean; board: string; shape: Shape };
 export type BoardRef = { workspace: string; board: string };
 import type { Browse, Place, Mutation, NodeRef } from "./organization";
 export type Layout = {

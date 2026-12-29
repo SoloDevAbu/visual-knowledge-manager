@@ -387,11 +387,16 @@ impl Store {
                         )?
                         .exists([id])?,
                     )?;
-                    // A fixed statement pair, no placement list crosses IPC.
+                    // Transaction-local old-to-new keys avoid matching by geometry or item.
+                    tx.execute_batch("CREATE TEMP TABLE copied(old TEXT PRIMARY KEY, fresh TEXT NOT NULL) WITHOUT ROWID;")?;
+                    tx.execute("INSERT INTO copied SELECT id,lower(hex(randomblob(16))) FROM placements WHERE board=?1",[id])?;
                     tx.execute("INSERT INTO boards(id,title,workspace,parent,icon,color,created_at,updated_at,revision)
                    SELECT ?2,?3,workspace,parent,icon,color,?4,?4,1 FROM boards WHERE id=?1",params![id,copy,title,now])?;
                     tx.execute("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,style,color,cluster,created_at,updated_at,revision)
-                   SELECT lower(hex(randomblob(16))),workspace,?2,item,x,y,width,height,z,style,color,cluster,?3,?3,1 FROM placements WHERE board=?1",params![id,copy,now])?;
+                   SELECT (SELECT fresh FROM copied WHERE old=placements.id),workspace,?2,item,x,y,width,height,z,style,color,cluster,?3,?3,1 FROM placements WHERE board=?1",params![id,copy,now])?;
+                    tx.execute("INSERT INTO connectors(id,board,edge,a,b,style,revision)
+                      SELECT lower(hex(randomblob(16))),?2,c.edge,x.fresh,y.fresh,c.style,1 FROM connectors c JOIN copied x ON x.old=c.a JOIN copied y ON y.old=c.b JOIN wire_bounds wb ON wb.seq=c.seq WHERE c.board=?1",params![id,copy])?;
+                    tx.execute_batch("DROP TABLE temp.copied;")?;
                 }
                 Delete {} => {
                     match kind {

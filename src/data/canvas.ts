@@ -4,7 +4,6 @@ import {
   type Camera,
   type Page,
   type Shape,
-  type DocumentJSON,
   type Edit,
   type Stack,
   intersects,
@@ -13,11 +12,11 @@ import { newId } from "./storage";
 import type { BoardRef } from "./contracts";
 
 // A rapid A -> B -> A switch must observe the last queued A acknowledgement.
-const documents = new Map<string, DocumentJSON>();
+
 const pending = new Map<string, Promise<void>>();
 const session = new Map<string, Camera>();
 let writing: Promise<void> = Promise.resolve();
-import { previewCards as preview } from "./preview";
+import { documents, previewCards as preview } from "./preview";
 export function boardData(target: BoardRef, native: boolean) {
   const id = target.board;
   let revision = 0;

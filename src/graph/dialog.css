@@ -1,0 +1,51 @@
+.network-dialog {
+  width: min(450px, 94vw);
+  color: var(--ink);
+  font-size: 13px;
+}
+.network-dialog button,
+.network-dialog select,
+.network-dialog input:not([type="checkbox"]) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--paper);
+  color: var(--ink);
+  min-width: 0;
+  font: inherit;
+}
+.network-dialog button:hover,
+.network-dialog button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.network-dialog button.primary {
+  background: var(--primary);
+  color: white;
+}
+.network-dialog .wire-form {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.wire-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--soft);
+  min-width: 0;
+}
+.wire-form select {
+  width: 100%;
+}
+.wire-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wire-row label {
+  flex: 1;
+}
+.network-dialog .danger {
+  color: var(--danger);
+}

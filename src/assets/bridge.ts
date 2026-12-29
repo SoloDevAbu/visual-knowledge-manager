@@ -4,6 +4,7 @@ import type { Point, Shape } from "../canvas/geometry";
 import type { Command } from "../canvas/history";
 import type { FileBadge, Batch } from "../native/files";
 export type BoardPort = {
+  connections?: import("../graph/Connections").Hooks;
   surface: HTMLElement;
   data: Data;
   signal: AbortSignal;
@@ -27,6 +28,10 @@ let loading = false;
 export function bindFiles(port: BoardPort, paste: () => void) {
   active = port;
   transfers(port, paste);
+  if (port.connections)
+    void import("../graph/Connections").then((m) => {
+      if (!port.signal.aborted) m.install(port, port.connections!);
+    });
   port.signal.addEventListener(
     "abort",
     () => {

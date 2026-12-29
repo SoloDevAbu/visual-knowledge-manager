@@ -35,6 +35,21 @@ async fn initialize(window: WebviewWindow, state: State<'_, Managed>) -> Result<
 }
 
 #[tauri::command]
+async fn graph(
+    window: WebviewWindow,
+    state: State<'_, Managed>,
+    workspace: String,
+    request: String,
+) -> Result<Value> {
+    let db = authorized(window.label(), state.inner())?;
+    visual_knowledge_manager::domain::ensure(request.len() <= 32768)?;
+    let op: visual_knowledge_manager::storage::graph::Request =
+        serde_json::from_str(&request).map_err(|_| Error::Invalid)?;
+    db.files(op.writes(), move |db| db.graph(&workspace, op))
+        .await
+}
+
+#[tauri::command]
 async fn storage(
     window: WebviewWindow,
     state: State<'_, Managed>,
@@ -83,6 +98,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            graph,
             bookmarks::bookmarks,
             bookmarks::bookmark_pixels,
             storage,
