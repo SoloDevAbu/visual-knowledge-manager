@@ -1,3 +1,4 @@
+import { defer } from "../../app/leave";
 import { library } from "../../bookmarks/bridge";
 import { launch } from "../../assets/bridge";
 import { useState } from "react";
@@ -143,6 +144,36 @@ export function Navigation({ root }: { root?: Place }) {
             <button data-nav="" onClick={() => library()}>
               <Bookmark />
               Bookmarks
+            </button>
+            <button
+              data-nav=""
+              onClick={() => {
+                const show = () =>
+                  void import("../../graph/Graph").then((g) =>
+                    g.openGraph(
+                      w,
+                      undefined,
+                      route === "settings" ? () => go("home") : undefined,
+                    ),
+                  );
+                if (!defer(show)) show();
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M6 16 11 7m2 0 5 9M8 18h8" />
+                <circle cx="12" cy="5" r="3" />
+                <circle cx="5" cy="18" r="3" />
+                <circle cx="19" cy="18" r="3" />
+              </svg>
+              Knowledge graph
             </button>
             <h3>
               Projects &amp; folders

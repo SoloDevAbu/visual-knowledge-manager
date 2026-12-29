@@ -54,7 +54,7 @@ def idle(pid, label):
     print(label, "PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
 
 
-def screen(path, expected):
+def screen(path, expected, *, graph=False):
     subprocess.run(["import", "-window", "root", path], check=True)
     source = path
     if dark_header(path):
@@ -64,6 +64,11 @@ def screen(path, expected):
         subprocess.run(["convert", path, "-colorspace", "Gray", "-threshold",
                         "52%", "-negate", source], check=True)
     text = subprocess.check_output(["tesseract", source, "stdout"], text=True)
+    if graph:
+        # Full-screen OCR may join the number to the noun.
+        compact = "".join(text.split())
+        if "2items" not in compact or "0links" not in compact or "example.org" not in text:
+            raise RuntimeError(text)
     if expected not in text:
         raise RuntimeError(text)
 
@@ -120,7 +125,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             saved = conn.execute("SELECT value,revision FROM preferences WHERE key='theme'").fetchone()
             if saved != ("dark", 1):
                 raise RuntimeError("No committed theme")
-            if conn.execute("PRAGMA user_version").fetchone() != (9,):
+            if conn.execute("PRAGMA user_version").fetchone() != (10,):
                 raise RuntimeError("Unexpected schema")
             subprocess.run(["xdotool", "mousemove", "80", "145", "click", "1"], check=True)
             time.sleep(.6)
@@ -222,5 +227,13 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             if bookmark != [(url, "offline", None, 1)]:
                 raise RuntimeError("No offline bookmark placement")
         print("Offline native bookmark creation passed")
+        subprocess.run(["xdotool", "mousemove", "96", "363", "click", "1"], check=True)
+        time.sleep(1)
+        screen(data / "graph.png", "Knowledge graph", graph=True)
+        idle(app.pid, "Open graph")
+        subprocess.run(["xdotool", "key", "Escape"], check=True)
+        time.sleep(.6)
+        screen(data / "board.png", "Blueprint")
+        idle(app.pid, "Closed graph")
     finally:
         stop(app)

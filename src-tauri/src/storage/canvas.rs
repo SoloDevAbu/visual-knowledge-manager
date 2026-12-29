@@ -32,7 +32,7 @@ pub struct Rect {
     pub bottom: f64,
 }
 impl Rect {
-    fn valid(self) -> bool {
+    pub(super) fn valid(self) -> bool {
         self.left < self.right
             && self.top < self.bottom
             && [self.left, self.top, self.right, self.bottom]
