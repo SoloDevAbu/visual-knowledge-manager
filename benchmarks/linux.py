@@ -227,7 +227,20 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             if bookmark != [(url, "offline", None, 1)]:
                 raise RuntimeError("No offline bookmark placement")
         print("Offline native bookmark creation passed")
-        subprocess.run(["xdotool", "mousemove", "96", "363", "click", "1"], check=True)
+        # Exercise the production search reader, destination and writer offline.
+        subprocess.run(["xdotool", "key", "ctrl+k"], check=True)
+        time.sleep(.8)
+        subprocess.run(["xdotool", "type", "Persistent"], check=True)
+        time.sleep(.8)
+        screen(data / "search.png", "Offline note")
+        subprocess.run(["xdotool", "key", "Return"], check=True)
+        time.sleep(1)
+        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+            if conn.execute("SELECT term FROM search_history").fetchall() != [("Persistent",)]:
+                raise RuntimeError("No acknowledged search navigation")
+        print("Offline note search and placement navigation passed")
+        # Search occupies one new sidebar row above Knowledge graph.
+        subprocess.run(["xdotool", "mousemove", "96", "400", "click", "1"], check=True)
         time.sleep(1)
         screen(data / "graph.png", "Knowledge graph", graph=True)
         idle(app.pid, "Open graph")
