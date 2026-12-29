@@ -436,3 +436,23 @@ A first cold-profile probe reached the DB at 1,582 ms, then hit a transient X11 
 A separate package-only A/B used `cargo --config 'profile.release.package.visual-knowledge-manager.opt-level=3' test --locked --release --test files --test canvas -- --ignored --test-threads=1 --nocapture --skip spatial` in src-tauri versus the same command with the package at `"s"`. Hold dependencies, one codegen unit and image optimizations constant. In size/speed order, 64 MiB ingest took 114/160 ms, 1,000 files 2.12/2.38 s and first JPEG open 185/186 ms. Mixed viewport p95 was 2.57/2.09 ms and 120 KiB note write p95 3.38/1.47 ms. Retain size optimization. Speed optimization helped some database samples without a consistent import or decode benefit. This shared-host run cannot isolate filesystem cache noise or codegen-unit effects. Concurrent compilation and browser tests can affect samples.
 
 Chromium navigation switch/open/close p95 measured 36.9/50.7/35.3 ms with collected heap 4.42 → 4.79 MB. Under concurrent Rust work, `AUDIT_ONLY=1 node benchmarks/editing.mjs` measured 83.3/116.6 ms frame intervals and 80.8/110.7 ms input-to-preview on the software WebGL grouped workload (1,000 stored, 54 visible). Forced 2D gave 83.3/100 and 76.2/94.2 ms. Grouped acknowledgement p95 was 14.8 and 7.9 ms with simulated storage. These miss the interactive target. Profile on unconstrained target GPUs before changing rendering strategy.
+
+## Phase 10 graph
+
+Manual performance workflow additions use generated fixtures. Run `cargo test --release --locked --manifest-path src-tauri/Cargo.toml --test graph graph_scale -- --ignored --exact --nocapture` and, after a production frontend build, `node benchmarks/graph.mjs`. Add `--screenshots` for the small illustrated fixture instead of the stress run.
+
+| Linux release SQLite, 100,000 items         | Median ms | p95 ms |
+| ------------------------------------------- | --------: | -----: |
+| Neighbor page and count, 1,000 links        |     0.129 |  0.258 |
+| 10,000 links                                |     0.129 |  0.286 |
+| 50,000 links                                |     0.130 |  0.259 |
+| Move with attached edges, 10,000 connectors |     0.751 |  2.417 |
+| 100-connector viewport page                 |     1.158 |  1.559 |
+
+Each storage sample uses 100 operations. The chain has one adjacent result per direction. Hub latency and end-to-end IPC cost may be higher.
+
+Chromium 156 with simulated IPC, 1,310 × 850. A 60-step drag on 60 cards with 1,000 visible connectors took 33.4/54.9 ms median/p95 per Playwright mouse move plus frame wait. This misses the 16.7 ms target and includes automation overhead. A stationary layer saves rebuilding unrelated paths, but no frame-rate gain was established. With 400 graph nodes and 300 edges, 21 openings measured 0.5/2.8 ms worker computation and 20/29 ms selection through two animation frames. Every close returned to zero workers. Collected JS heap ended 728,824 bytes above the first close. This short test excludes GPU allocations and does not prove a memory plateau.
+
+Phase 9.1 → 10 production bytes, gzip except native. Total frontend 880,261 → 894,491, shell 93,365 → 93,937, canvas 7,298 → 7,604, editing 12,269 → 12,280. All previous gates remain. The new 14 KiB gate covers 13,372 bytes of lazy connectors, graph, worker, browser simulation and styles. The startup resource check excludes them. Linux executable 12,710,312 → 12,832,936 bytes.
+
+Network-isolated WebKitGTK under Xvfb, 15-second idle samples. The restored board measured 271.0 MiB RSS and 179.1 MiB PSS (Phase 9.1 measured 270.8 and 178.8). After creating a second item, the open graph measured 286.8/194.6 MiB and the closed graph 284.9/192.7 MiB, with approximately 0.07% of one core in each state. Only 1.9 MiB PSS was recovered in the short window. The comparison includes bookmark creation and lazy module loading. It cannot isolate graph heap retention. Summed RSS exceeds the memory target. Launch to a nonempty database took 1,383 ms. The 5 ms restart window probe could have matched a closing window and is unsuitable for assessing warm startup.
