@@ -1,3 +1,4 @@
+DROP TABLE annotation_marks; DROP TABLE annotation_pages; DROP INDEX board_containers; ALTER TABLE placements DROP COLUMN art;
 DROP TRIGGER refresh_workspaces_INSERT;
 DROP TRIGGER refresh_workspaces_UPDATE;
 DROP TRIGGER refresh_workspaces_DELETE;

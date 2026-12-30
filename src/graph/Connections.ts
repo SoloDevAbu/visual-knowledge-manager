@@ -180,7 +180,13 @@ export function install(port: BoardPort, h: Hooks) {
   surface.addEventListener(
     "pointerdown",
     (e) => {
-      if (!port.ready() || e.button || surface.dataset.space === "true") return;
+      if (
+        !port.ready() ||
+        e.button ||
+        surface.dataset.hand === "true" ||
+        surface.dataset.space === "true"
+      )
+        return;
       const box = surface.getBoundingClientRect(),
         pt = { x: e.x - box.x, y: e.y - box.y };
       status.textContent = "";

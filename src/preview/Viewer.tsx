@@ -15,21 +15,35 @@ import { active } from "../assets/bridge";
 import { refresh, size } from "../assets/filePaint";
 import { Photo } from "./Photo";
 import { Player } from "./Player";
+import type { Overlay } from "../annotations/AnnotationLayer";
 import "./viewer.css";
+const AnnotationLayer = lazy(() => import("../annotations/AnnotationLayer"));
 const Paper = lazy(() => import("./Paper"));
 const Document = lazy(() => import("./Document"));
 const loading = <p role="status">Preparing preview…</p>;
 
-function content(s: Source) {
+function content(s: Source, workspace: string) {
   if (/\.svgz?$/i.test(s.asset.name))
     return (
       <p role="status">
         SVG previews are disabled. Use a raster image instead.
       </p>
     );
-  if (s.mime === "application/pdf") return <Paper source={s} />;
   if (/^(video|audio)\//.test(s.mime)) return <Player source={s} />;
-  if (s.image) return <Photo source={s} />;
+  if (s.image || s.mime === "application/pdf") {
+    const media = (overlay: Overlay) =>
+      s.image ? (
+        <Photo source={s} overlay={overlay} />
+      ) : (
+        <Paper source={s} overlay={overlay} />
+      );
+    return (
+      <AnnotationLayer workspace={workspace} source={s}>
+        {media}
+      </AnnotationLayer>
+    );
+  }
+
   if (
     s.mime === "text/plain" ||
     /\.(txt|csv|tsv|md|markdown|json|tsx?|jsx?|py|java|rs|go|css|sql|sh|c|h|cpp|html|xml)$/i.test(
@@ -150,6 +164,7 @@ export default function Viewer({
           }
         }
         if (
+          e.target instanceof HTMLTextAreaElement ||
           e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLSelectElement ||
           e.ctrlKey ||
@@ -230,7 +245,7 @@ export default function Viewer({
             {error ? (
               <p role="alert">{error}</p>
             ) : source ? (
-              content(source)
+              content(source, workspace)
             ) : (
               loading
             )}

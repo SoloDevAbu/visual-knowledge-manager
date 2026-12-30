@@ -3,6 +3,21 @@ import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "canvasExtensions",
+              includeDependenciesRecursively: false,
+              test: /src\/canvas\/(advanced|mixed|ownership)\.ts$/,
+            },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwind(),
@@ -32,5 +47,5 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  test: { environment: "jsdom", include: ["src/**/*.test.tsx"] },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

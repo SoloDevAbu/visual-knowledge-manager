@@ -270,18 +270,19 @@ export function Tools(props: Props) {
           <span aria-live="polite">{count} selected</span>
           {editable && button("edit", "Edit card", Pencil)}
           <i />
-          {colors.map((name, i) => (
-            <button
-              key={name}
-              className="swatch"
-              aria-label={name}
-              title={name}
-              aria-pressed={props.color === i}
-              onClick={() => run("color" + i)}
-            >
-              <b style={{ background: palette(props.dark)[i] }} />
-            </button>
-          ))}
+          {props.color !== -1 &&
+            colors.map((name, i) => (
+              <button
+                key={name}
+                className="swatch"
+                aria-label={name}
+                title={name}
+                aria-pressed={props.color === i}
+                onClick={() => run("color" + i)}
+              >
+                <b style={{ background: palette(props.dark)[i] }} />
+              </button>
+            ))}
           <i />
           {count > 1 &&
             (grouped

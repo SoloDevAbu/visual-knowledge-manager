@@ -1,3 +1,4 @@
+import type { Overlay } from "../annotations/AnnotationLayer";
 import { localFonts } from "./pdfFonts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -17,7 +18,13 @@ import { read, type Source } from "../native/preview";
 function missing() {
   return "Could not read this PDF. Check the file, size and access.";
 }
-export default function Paper({ source: s }: { source: Source }) {
+export default function Paper({
+  source: s,
+  overlay,
+}: {
+  source: Source;
+  overlay?: Overlay;
+}) {
   const [doc, load] = useState<PDFDocumentProxy>(),
     [message, fail] = useState("");
   useEffect(() => {
@@ -100,7 +107,7 @@ export default function Paper({ source: s }: { source: Source }) {
   }, [s]);
   if (message) return <p role="alert">{message}</p>;
   if (!doc) return <p role="status">Opening PDF…</p>;
-  return <Reader doc={doc} />;
+  return <Reader doc={doc} overlay={overlay} />;
 }
 
 type SheetProps = {
@@ -110,8 +117,17 @@ type SheetProps = {
   width: number;
   height: number;
   thumb?: boolean;
+  overlay?: Overlay;
 };
-function Sheet({ doc, n, rotation, width, height, thumb }: SheetProps) {
+function Sheet({
+  doc,
+  n,
+  rotation,
+  width,
+  height,
+  thumb,
+  overlay,
+}: SheetProps) {
   const surface = useRef<HTMLDivElement>(null);
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -121,6 +137,7 @@ function Sheet({ doc, n, rotation, width, height, thumb }: SheetProps) {
       page: PDFPageProxy | undefined;
     const box = surface.current!;
     const canvas = document.createElement("canvas");
+    let text: HTMLDivElement | undefined;
     async function paint() {
       page = await doc.getPage(n);
       if (!active) return;
@@ -146,7 +163,7 @@ function Sheet({ doc, n, rotation, width, height, thumb }: SheetProps) {
       });
       await render.promise;
       if (!active || thumb) return;
-      const text = document.createElement("div");
+      text = document.createElement("div");
       text.className = "pdf-text";
       text.style.setProperty(
         "--total-scale-factor",
@@ -169,7 +186,8 @@ function Sheet({ doc, n, rotation, width, height, thumb }: SheetProps) {
       layer?.cancel();
       page?.cleanup();
       canvas.width = canvas.height = 0;
-      box.replaceChildren();
+      canvas.remove();
+      text?.remove();
     };
   }, [doc, n, rotation, width, height, thumb]);
   return (
@@ -178,12 +196,18 @@ function Sheet({ doc, n, rotation, width, height, thumb }: SheetProps) {
       aria-label={(thumb ? "Thumbnail " : "Page ") + n}
       ref={surface}
     >
-      {failed ? "Page unavailable" : null}
+      {failed ? "Page unavailable" : overlay?.(n, rotation)}
     </div>
   );
 }
 
-function Reader({ doc }: { doc: PDFDocumentProxy }) {
+function Reader({
+  doc,
+  overlay,
+}: {
+  doc: PDFDocumentProxy;
+  overlay?: Overlay;
+}) {
   const scroller = useRef<HTMLDivElement>(null),
     rail = useRef<HTMLDivElement>(null);
   const [box, resize] = useState({ w: 650, h: 500 }),
@@ -423,6 +447,7 @@ function Reader({ doc }: { doc: PDFDocumentProxy }) {
                     rotation={rotation}
                     width={width}
                     height={height}
+                    overlay={overlay}
                   />
                 </div>
               ),

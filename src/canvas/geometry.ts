@@ -13,6 +13,8 @@ export type Card = {
 };
 export type Shape = Point &
   Size & {
+    org?: import("../organization/container").Org;
+    vector?: import("../drawing/vector").Vector;
     id: string;
     item: string;
     z: number;
@@ -23,6 +25,7 @@ export type Shape = Point &
     card?: Card;
   };
 export type Edit = Shape & {
+  copy_of?: string;
   whole_group?: string;
   stationary?: boolean;
   remove: boolean;

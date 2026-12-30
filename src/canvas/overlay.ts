@@ -1,3 +1,4 @@
+import { painter } from "./advanced";
 import { drawLink } from "../bookmarks/bridge";
 import { active, fileLabel } from "../assets/bridge";
 import {
@@ -131,6 +132,12 @@ export function cards(
       w = p.width * zoom,
       h = p.height * zoom;
     if (x + w < 0 || y + h < 0 || x > size.width || y > size.height) continue;
+    if (p.org?.hidden) continue;
+    const draw = painter(p);
+    if (draw) {
+      draw.paint(ctx, p, { c, size, dark });
+      continue;
+    }
     // The indexed batch has already drawn all backgrounds. Mask lower
     // labels with each subsequent box, including legacy shapes.
     if (!preview) ctx.clearRect(x, y, w, h);
@@ -205,7 +212,7 @@ export function outline(
   else if (selected.length) {
     if (selected.length > 1 && selected.length <= 200) {
       ctx.lineWidth = 1;
-      for (const p of selected) box(bounds([p]), false);
+      for (const p of selected) if (!p.org?.hidden) box(bounds([p]), false);
     }
     const r = box(extent, false);
     ctx.fillStyle = v.dark ? "#15191a" : "#fff";

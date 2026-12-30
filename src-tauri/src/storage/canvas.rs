@@ -50,6 +50,11 @@ pub struct Viewport {
 }
 #[derive(Debug, Serialize)]
 pub struct Shape {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vector: Option<super::advanced::Vector>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub org: Option<super::advanced::Org>,
+
     pub id: String,
     pub item: String,
     pub x: f64,
@@ -70,9 +75,20 @@ pub(super) const PROJECTION:&str="p.id,p.item,p.x,p.y,p.width,p.height,p.z,p.rev
  CASE WHEN p.style=2 THEN EXISTS(SELECT 1 FROM note_documents d WHERE d.item=p.item) ELSE 0 END,
  CASE WHEN p.style=1 THEN (SELECT json_array(a.id,a.bytes,a.media_type,f.source IS NOT NULL,f.status,a.revision)
  FROM file_cards c JOIN asset_refs r ON c.ref=r.id JOIN file_assets f ON f.id=r.asset JOIN assets a ON a.id=r.asset WHERE c.item=p.item) END,
- CASE WHEN p.style=1 THEN (SELECT json_object('domain',domain,'status',status,'image',image,'icon',icon,'revision',revision) FROM bookmarks WHERE item=p.item) END";
+ CASE WHEN p.style=1 THEN (SELECT json_object('domain',domain,'status',status,'image',image,'icon',icon,'revision',revision) FROM bookmarks WHERE item=p.item) END,p.art";
 pub(super) fn decode(r: &rusqlite::Row) -> rusqlite::Result<Shape> {
+    let art = {
+        r.get::<_, Option<String>>(18)?
+            .map(|s| {
+                serde_json::from_str::<super::advanced::Art>(&s)
+                    .map_err(|_| rusqlite::Error::InvalidQuery)
+            })
+            .transpose()?
+            .unwrap_or_default()
+    };
     Ok(Shape {
+        vector: art.vector,
+        org: art.org,
         id: r.get(0)?,
         item: r.get(1)?,
         x: r.get(2)?,
@@ -234,8 +250,9 @@ impl Store {
         } else {
             ""
         };
+        let visible = "AND json_extract(p.art,'$.org.hidden') IS NOT 1";
         let sql = format!(
-            "SELECT {PROJECTION} {from}
+            "SELECT {PROJECTION} {from} {visible}
  AND p.board=?6 AND p.x<=?4 AND p.x+p.width>=?2 AND p.y<=?5 AND p.y+p.height>=?3
  AND (?7 OR p.x>?10 OR p.x+p.width<?8 OR p.y>?11 OR p.y+p.height<?9)
  {cursor} ORDER BY p.z DESC,p.id DESC LIMIT ?14"

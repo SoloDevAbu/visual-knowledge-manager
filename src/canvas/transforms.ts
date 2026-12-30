@@ -37,8 +37,8 @@ export function resize(
   let mx = 0,
     my = 0;
   for (const p of rows) {
-    mx = Math.max(mx, Math.min(1, 96 / p.width));
-    my = Math.max(my, Math.min(1, 56 / p.height));
+    mx = Math.max(mx, Math.min(1, (p.vector ? 1 : 96) / p.width));
+    my = Math.max(my, Math.min(1, (p.vector ? 1 : 56) / p.height));
   }
   if (lock)
     sx = sy = Math.max(mx, my, Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy);

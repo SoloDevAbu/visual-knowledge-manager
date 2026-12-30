@@ -1,3 +1,5 @@
+pub mod advanced;
+pub mod annotations;
 pub mod assets;
 pub mod bookmarks;
 pub mod canvas;
@@ -25,7 +27,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 11;
+pub const VERSION: i64 = 12;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; 10] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
@@ -137,6 +139,15 @@ fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
     if old < 11 {
         crate::search::install(&tx).map_err(|_| Error::Migration)?;
         tx.pragma_update(None, "user_version", 11)?;
+    }
+    if old < 12 {
+        tx.execute_batch(concat!(
+            include_str!("storage/advanced.sql"),
+            "\n",
+            include_str!("storage/annotations.sql")
+        ))
+        .map_err(|_| Error::Migration)?;
+        tx.pragma_update(None, "user_version", 12)?;
     }
     preferences::read(&tx)?;
     check(&tx)?;

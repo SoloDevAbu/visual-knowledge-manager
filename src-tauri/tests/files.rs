@@ -37,6 +37,9 @@ fn load(path: &Path, linked: bool) -> Info {
 }
 fn card(n: usize, file: &Badge) -> Edit {
     Edit {
+        copy_of: None,
+        vector: None,
+        org: None,
         id: id(n),
         item: id(n + 100),
         revision: 0,

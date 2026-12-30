@@ -31,7 +31,7 @@ impl Store {
         };
         let result=tx.query_row(&format!("SELECT {},p.board,b.title FROM placements p JOIN boards b ON b.id=p.board JOIN items i ON i.id=p.item
  WHERE p.workspace=?1 AND p.item IN ({items}) ORDER BY p.id=?3 DESC,p.id LIMIT 1",canvas::PROJECTION),
- params![w,id,preferred],|r|Ok(json!({"shape":canvas::decode(r)?,"board":r.get::<_,String>(18)?,"name":r.get::<_,String>(19)?}))).optional()?;
+ params![w,id,preferred],|r|Ok(json!({"shape":canvas::decode(r)?,"board":r.get::<_,String>(19)?,"name":r.get::<_,String>(20)?}))).optional()?;
         tx.commit()?;
         Ok(result.unwrap_or_default())
     }

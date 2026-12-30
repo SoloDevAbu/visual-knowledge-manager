@@ -268,6 +268,9 @@ fn spatial() {
 use visual_knowledge_manager::storage::edits::{Card, Edit, Gesture, Stack};
 fn card_edit(n: usize, revision: i64) -> Edit {
     Edit {
+        copy_of: None,
+        vector: None,
+        org: None,
         id: id(n),
         item: id(1000000 + n),
         x: 5.,

@@ -123,6 +123,26 @@ impl Request {
     }
 }
 
+// Large strokes can fill an IPC envelope before the requested row count.
+// Preserve the existing cursor and let the adapter finish the logical page.
+fn shape_page(mut rows: Vec<crate::storage::canvas::Shape>) -> Result<Value> {
+    if rows.iter().any(|p| p.vector.is_some() || p.org.is_some()) {
+        let mut remaining = MAX_RESPONSE - 32;
+        for i in 0..rows.len() {
+            let n = serde_json::to_vec(&rows[i])
+                .map_err(|_| Error::Worker)?
+                .len()
+                + 1;
+            if n > remaining {
+                ensure(i > 0)?;
+                rows.truncate(i);
+                return response(json!({"part":rows}));
+            }
+            remaining -= n;
+        }
+    }
+    response(rows)
+}
 fn response(data: impl Serialize) -> Result<Value> {
     let encoded = serde_json::to_vec(&data).map_err(|_| Error::Worker)?;
     ensure(encoded.len() <= MAX_RESPONSE)?;
@@ -378,7 +398,7 @@ impl Workers {
                 Ok(Value::Null)
             }),
             Request::Stack { target, query } => {
-                Box::new(move |db| response(db.stack(&target, &query)?))
+                Box::new(move |db| shape_page(db.stack(&target, &query)?))
             }
             Request::Camera { target } => Box::new(move |db| response(db.camera(&target)?)),
             Request::Extent { target } => Box::new(move |db| response(db.extent(&target)?)),
@@ -386,7 +406,7 @@ impl Workers {
                 Box::new(move |db| response(db.save_camera(&target, &camera)?))
             }
             Request::Viewport { target, query } => {
-                Box::new(move |db| response(db.viewport(&target, &query)?))
+                Box::new(move |db| shape_page(db.viewport(&target, &query)?))
             }
             Request::Browse { query } => Box::new(move |db| response(db.browse(&query)?)),
             Request::Trail {
