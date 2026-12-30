@@ -264,7 +264,6 @@ impl Store {
         let mut stroke_bytes = 0;
         for e in &chunk.edits {
             e.validate()?;
-            ensure(self.2 || e.vector.is_none() && e.org.is_none())?;
             ensure(
                 e.copy_of
                     .as_deref()
@@ -337,11 +336,7 @@ impl Store {
         }
         let mut roots = std::collections::HashSet::new();
         for edit in &gesture.edits {
-            if self.2 {
-                super::advanced::write(&tx, edit, &target, &mut roots, now)?;
-            } else {
-                edit.write(&tx, &target, now)?;
-            }
+            super::advanced::write(&tx, edit, &target, &mut roots, now)?;
         }
         super::advanced::copy_wires(&tx, &target, &gesture.edits)?;
         super::advanced::check(&tx, &target.board, roots)?;
@@ -371,9 +366,8 @@ impl Store {
         } else {
             String::new()
         };
-        let art = if self.2 { ",p.art" } else { "" };
         let sql = format!(
-            "SELECT {PROJECTION}{art} FROM placements p JOIN items i ON i.id=p.item
+            "SELECT {PROJECTION} FROM placements p JOIN items i ON i.id=p.item
      WHERE p.board=?1 AND p.workspace=?2 {cluster} {cursor} ORDER BY p.z {dir},p.id {dir} LIMIT ?6"
         );
         let mut stmt = self.0.prepare_cached(&sql)?;

@@ -237,7 +237,7 @@ impl Store {
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         for entry in changes {
-            if self.2 {
+            {
                 match entry {
                     Change::Put {
                         id,

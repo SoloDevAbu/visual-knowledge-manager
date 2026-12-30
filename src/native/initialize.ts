@@ -2,7 +2,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Operations, Startup } from "../data/contracts";
 
 export async function initialize(): Promise<Startup | null> {
-  return isTauri() ? invoke<Startup>("initialize") : null;
+  if (!isTauri()) return null;
+  const startup = await invoke<Startup>("initialize");
+  void import("./indexing")
+    .then(({ startIndexing }) => startIndexing())
+    .catch(() => window.dispatchEvent(new Event("indexing-error")));
+  return startup;
 }
 
 export async function request<K extends keyof Operations>(

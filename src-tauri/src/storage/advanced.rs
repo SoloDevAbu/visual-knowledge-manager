@@ -113,15 +113,42 @@ pub(super) fn write(
     now: i64,
 ) -> Result<()> {
     if e.revision > 0 {
-        let old=db.prepare_cached("SELECT cluster,json_extract(art,'$.org.locked'),x,y,width,height,z FROM placements WHERE board=? AND id=? AND art IS NOT NULL")?.query_row(params![t.board,e.id],|r|Ok((r.get::<_,Option<String>>(0)?,r.get::<_,Option<bool>>(1)?.unwrap_or(false),[r.get::<_,f64>(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?]))).optional()?;
-        if let Some((cluster, locked, geometry)) = old {
-            if locked {
+        let old = db
+            .prepare_cached(
+                "SELECT cluster,art,x,y,width,height,z,color,style FROM placements
+             WHERE board=? AND id=? AND art IS NOT NULL",
+            )?
+            .query_row(params![t.board, e.id], |r| {
+                Ok((
+                    r.get::<_, Option<String>>(0)?,
+                    r.get::<_, String>(1)?,
+                    [
+                        r.get::<_, f64>(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ],
+                    r.get::<_, u8>(7)?,
+                    r.get::<_, u8>(8)?,
+                ))
+            })
+            .optional()?;
+        if let Some((cluster, body, geometry, color, style)) = old {
+            let previous: Art = serde_json::from_str(&body).map_err(|_| Error::Damaged)?;
+            ensure(e.remove || previous.vector.is_none() || e.vector.is_some())?;
+            let mut org = previous.org.unwrap_or_default();
+            if org.locked {
+                org.locked = false;
                 ensure(
                     !e.remove
                         && e.card.is_none()
                         && cluster == e.cluster
                         && geometry == [e.x, e.y, e.width, e.height, e.z as f64]
-                        && !e.org.as_ref().is_some_and(|o| o.locked),
+                        && color == e.color
+                        && style == e.style
+                        && previous.vector == e.vector
+                        && e.org.clone().unwrap_or_default() == org,
                 )?
             }
             roots.extend(cluster);
@@ -183,7 +210,7 @@ pub(super) fn check(db: &Connection, board: &str, roots: HashSet<String>) -> Res
 impl Store {
     pub fn overview(&self, target: &BoardRef, frames: bool, after: &str) -> Result<Value> {
         target.validate()?;
-        ensure(self.2 && (after.is_empty() || valid_id(after)))?;
+        ensure(after.is_empty() || valid_id(after))?;
         let sql = if frames {
             "SELECT json_object('id',p.id,'item',p.item,'x',p.x,'y',p.y,'width',p.width,'height',p.height,'style',p.style,'color',p.color,'revision',p.revision,'z',p.z,'cluster',p.cluster,'card',json_object('title',i.title,'text','','revision',i.revision),'org',json_extract(p.art,'$.org'))
  FROM placements p JOIN items i ON p.item=i.id WHERE p.board=? AND p.workspace=? AND p.id>? AND json_extract(p.art,'$.org.kind') IS NOT NULL ORDER BY p.id LIMIT 100"
@@ -209,7 +236,7 @@ pub(super) fn duplicate(tx: &Connection, board: &str) -> Result<()> {
     tx.execute_batch("CREATE UNIQUE INDEX temp.fresh_lookup ON copied(fresh)")?;
     tx.execute("UPDATE placements AS n SET cluster=coalesce((SELECT fresh FROM copied WHERE old=n.cluster),n.cluster),
  art=(SELECT CASE WHEN json_array_length(o.art,'$.org.path')>0 THEN
- json_set(o.art,'$.org.path',(SELECT json_group_array(m.fresh ORDER BY j.key) FROM json_each(o.art,'$.org.path') j JOIN copied m ON m.old=j.value))
+ json_set(o.art,'$.org.path',json((SELECT json_group_array(m.fresh ORDER BY j.key) FROM json_each(o.art,'$.org.path') j JOIN copied m ON m.old=j.value)))
  ELSE o.art END FROM copied c JOIN placements o ON c.old=o.id WHERE c.fresh=n.id)
  WHERE board=?",[board])?;
     Ok(())

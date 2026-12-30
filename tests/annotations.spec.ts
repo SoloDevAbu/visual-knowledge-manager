@@ -6,9 +6,6 @@ const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 async function start(p: Page, name: string) {
   await p.addInitScript(filesFixture, 2);
-  await p.addInitScript(() =>
-    Reflect.set(window, "__VKM_ADVANCED_TEST__", true),
-  );
   await p.goto("/");
   await p.evaluate(previews, {});
   await p.evaluate(annotationFixture, 0);

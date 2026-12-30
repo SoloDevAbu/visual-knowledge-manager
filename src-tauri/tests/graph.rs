@@ -106,7 +106,11 @@ fn migrate_mentions() {
         .unwrap();
     drop(db);
     let sql = Connection::open(dir.path().join(FILE)).unwrap();
-    sql.execute_batch(include_str!("common/pre10.sql")).unwrap();
+    sql.execute_batch(concat!(
+        include_str!("common/pre11.sql"),
+        include_str!("common/pre10.sql")
+    ))
+    .unwrap();
     let doc = json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"reference","attrs":{"item":id(4),"label":"old"}}]}]});
     sql.execute(
         "INSERT INTO note_documents VALUES(?,3,?,'[[old]]')",
@@ -224,4 +228,121 @@ fn reattach_reverse_and_retire() {
     let mut db = Store::open(dir.path()).unwrap();
     assert_eq!(run(&mut db, neighbors(3, false)).unwrap()["count"], 0);
     db.diagnostics(Default::default()).unwrap();
+}
+
+#[test]
+fn search_upgrade_preserves_graph_and_restorable_backup() {
+    use visual_knowledge_manager::{
+        error::Error,
+        search::{maintain, search, Query},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(dir.path()).unwrap();
+    store
+        .apply(&[
+            workspace(1),
+            board(2),
+            item(3),
+            item(4),
+            placement(5, 2, 3),
+            placement(6, 2, 4),
+        ])
+        .unwrap();
+    run(&mut store, put_wire(20, 5, 6, 0)).unwrap();
+    let conn = store.search_connection();
+    conn.execute_batch(include_str!("common/pre11.sql"))
+        .unwrap();
+    let doc = json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"reference","attrs":{"item":id(4),"label":"Kelp"}}]}]});
+    conn.execute(
+        "INSERT INTO note_documents VALUES(?,3,?,'[[Kelp]]')",
+        [id(3), doc.to_string()],
+    )
+    .unwrap();
+    drop(store);
+    let mut store = Store::open(dir.path()).unwrap();
+    let target = Query {
+        text: "kelp".into(),
+        ..Default::default()
+    };
+    let lookup = |store: &mut Store| {
+        search(
+            store.search_connection(),
+            Some(&id(1)),
+            &target,
+            0,
+            Default::default(),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        lookup(&mut store)["hits"][0]["location"]["placement"],
+        id(5)
+    );
+    let mut mentions = neighbors(4, true);
+    mentions["kind"] = json!("mention");
+    assert_eq!(run(&mut store, mentions.clone()).unwrap()["count"], 1);
+    store
+        .search_connection()
+        .execute("UPDATE placements SET x=200 WHERE id=?", [id(6)])
+        .unwrap();
+    assert_eq!(
+        run(&mut store, wires(2)).unwrap()[0]["style"]["label"],
+        "研究"
+    );
+    store
+        .search_connection()
+        .execute(
+            "UPDATE note_documents SET document='{}',plain_text='updated'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(run(&mut store, mentions.clone()).unwrap()["count"], 0);
+    assert_eq!(lookup(&mut store)["count"], 0);
+    drop(store);
+    let mut reopened = Store::open(dir.path()).unwrap();
+    assert_eq!(lookup(&mut reopened)["count"], 0);
+    maintain(reopened.search_connection(), false).unwrap();
+
+    let backup = dir
+        .path()
+        .read_dir()
+        .unwrap()
+        .flatten()
+        .find(|p| {
+            p.file_name()
+                .to_string_lossy()
+                .ends_with("v10.backup.sqlite3")
+        })
+        .unwrap()
+        .path();
+    let restored = tempfile::tempdir().unwrap();
+    let copy = restored.path().join(FILE);
+    std::fs::copy(&backup, &copy).unwrap();
+    // Abort partway through v11. All earlier DDL and the version must roll back.
+    Connection::open(&copy)
+        .unwrap()
+        .execute("CREATE TABLE search_tags(dummy TEXT)", [])
+        .unwrap();
+    assert!(matches!(
+        Store::open(restored.path()),
+        Err(Error::Migration)
+    ));
+    let conn = Connection::open(&copy).unwrap();
+    assert_eq!(
+        conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        10
+    );
+    assert!(conn.prepare("SELECT * FROM search_text").is_err());
+    assert_eq!(
+        conn.query_row("SELECT count(*) FROM wire_bounds", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    drop(conn);
+    std::fs::copy(backup, copy).unwrap();
+    let mut recovered = Store::open(restored.path()).unwrap();
+    assert_eq!(lookup(&mut recovered)["count"], 1);
+    assert_eq!(run(&mut recovered, mentions).unwrap()["count"], 1);
 }

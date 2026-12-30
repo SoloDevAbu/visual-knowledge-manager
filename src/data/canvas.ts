@@ -16,22 +16,30 @@ import type { BoardRef } from "./contracts";
 const pending = new Map<string, Promise<void>>();
 const session = new Map<string, Camera>();
 let writing: Promise<void> = Promise.resolve();
-import { sessionHooks,documents, previewCards as preview } from "./preview";
+import { sessionHooks, documents, previewCards as preview } from "./preview";
 export function boardData(target: BoardRef, native: boolean) {
   const id = target.board;
-  async function page(query:Stack|Page){
- const output:Shape[]=[]
- const limit=query.limit??100
- for(;;){
- const rows="bounds" in query?await request("viewport",{target,query}):await request("stack",{target,query})
- if(Array.isArray(rows))return output.length?output.concat(rows):rows
- output.push(...rows.part)
- const last=rows.part.at(-1)
- if(!last||output.length>=limit)throw "invalid"
- query={...query,limit:limit-output.length,after:[last.z,last.id]}
- }
- }
- let revision = 0;
+  async function page(query: Stack | Page) {
+    const output: Shape[] = [];
+    const limit = query.limit ?? 100;
+    for (;;) {
+      const rows =
+        "bounds" in query
+          ? await request("viewport", { target, query })
+          : await request("stack", { target, query });
+      if (Array.isArray(rows))
+        return output.length ? output.concat(rows) : rows;
+      output.push(...rows.part);
+      const last = rows.part.at(-1);
+      if (!last || output.length >= limit) throw "invalid";
+      query = {
+        ...query,
+        limit: limit - output.length,
+        after: [last.z, last.id],
+      };
+    }
+  }
+  let revision = 0;
   let dirty: Camera | undefined;
   let flight: Promise<void> | undefined;
   async function commit() {
@@ -66,9 +74,11 @@ export function boardData(target: BoardRef, native: boolean) {
       // Even fully escaped card bodies fit below the request ceiling.
       const step = edits.some((e) => e.card?.document)
         ? 1
-        : edits.some(e=>e.vector||e.org)?6: edits.some((e) => e.card)
-          ? 50
-          : 100;
+        : edits.some((e) => e.vector || e.org)
+          ? 6
+          : edits.some((e) => e.card)
+            ? 50
+            : 100;
       for (let offset = 0; offset < edits.length; offset += step) {
         await request("edit", {
           target,
@@ -101,9 +111,12 @@ export function boardData(target: BoardRef, native: boolean) {
         512
       )
         throw "busy";
-      if(edits.some(e=>e.copy_of)){
-      const origins=new Map(edits.map(e=>[e.id,e.copy_of!]))
-      sessionHooks.clone?.(id,new Map(next.map(p=>[origins.get(p.id)!,p])))
+      if (edits.some((e) => e.copy_of)) {
+        const origins = new Map(edits.map((e) => [e.id, e.copy_of!]));
+        sessionHooks.clone?.(
+          id,
+          new Map(next.map((p) => [origins.get(p.id)!, p])),
+        );
       }
       for (const e of edits)
         if (e.card?.document) documents.set(e.item, e.card.document);
@@ -186,7 +199,8 @@ export function boardData(target: BoardRef, native: boolean) {
             rows({ ascending: false, after: query.after })
               .filter(
                 (p) =>
-                  !p.org?.hidden&&intersects(query.bounds, p) &&
+                  !p.org?.hidden &&
+                  intersects(query.bounds, p) &&
                   (!query.exclude || !intersects(query.exclude, p)),
               )
               .slice(0, query.limit),

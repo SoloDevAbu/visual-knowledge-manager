@@ -5,10 +5,17 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
-let drawingGzip=0, advancedGzip=0,annotationGzip=0;
+let boardGzip = 0,
+  iconGzip = 0;
+let drawingGzip = 0,
+  advancedGzip = 0,
+  annotationGzip = 0;
+let searchGzip = 0,
+  indexingGzip = 0,
+  fontGzip = 0;
 let graphGzip = 0;
 const graphAsset =
-  /^(Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
+  /^(graph|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
 let bookmarkGzip = 0;
 let previewGzip = 0,
   pdfGzip = 0,
@@ -25,15 +32,36 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
-    if (/^(addons|vector)-[\w-]+\.(js|css)$/.test(f.name)) drawingGzip+=gzipSync(data).length;
- if (/^(canvasExtensions|advanced|Organization|arrangeWorker)-[\w-]+\.(js|css)$/.test(f.name))advancedGzip+=gzipSync(data).length;
- if (/^AnnotationLayer-[\w-]+\.(js|css)$/.test(f.name))annotationGzip+=gzipSync(data).length;
+    if (/^(BoardView|minus|grid-2x2)-/.test(f.name))
+      boardGzip += gzipSync(data).length;
+    if (
+      /^(chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal)-/.test(
+        f.name,
+      )
+    )
+      iconGzip += gzipSync(data).length;
+    if (/^(addons|vector)-[\w-]+\.(js|css)$/.test(f.name))
+      drawingGzip += gzipSync(data).length;
+    if (
+      /^(canvasExtensions|advanced|Organization|arrangeWorker)-[\w-]+\.(js|css)$/.test(
+        f.name,
+      )
+    )
+      advancedGzip += gzipSync(data).length;
+    if (/^AnnotationLayer-[\w-]+\.(js|css)$/.test(f.name))
+      annotationGzip += gzipSync(data).length;
+    if (/^SearchHost-[\w-]+\.(js|css)$/.test(f.name))
+      searchGzip += gzipSync(data).length;
+    if (/^indexing-[\w-]+\.js$/.test(f.name))
+      indexingGzip += gzipSync(data).length;
+    if (f.parentPath.endsWith("pdf-fonts")) fontGzip += gzipSync(data).length;
     if (graphAsset.test(f.name)) graphGzip += gzipSync(data).length;
     if (/^(Bookmarks|bookPaint)-[\w-]+\.(js|css)$/.test(f.name))
       bookmarkGzip += gzipSync(data).length;
     if (/^(Viewer|Document|papaparse\.min)-[\w-]+\.(js|css)$/.test(f.name))
       previewGzip += gzipSync(data).length;
-    if (/^Paper-[\w-]+\.js$/.test(f.name)) pdfGzip += gzipSync(data).length;
+    if (/^(Paper|pdf|pdfFonts|pdf\.worker\.min)-[\w-]+\.js$/.test(f.name))
+      pdfGzip += gzipSync(data).length;
     if (/^pdf\.worker\.min-[\w-]+\.mjs$/.test(f.name))
       workerGzip += gzipSync(data).length;
     if (/^(AssetPanel|filePaint)-[\w-]+\.(js|css)$/.test(f.name))
@@ -62,7 +90,15 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
-  graphGzip -drawingGzip-advancedGzip-annotationGzip-
+  boardGzip -
+  iconGzip -
+  drawingGzip -
+  advancedGzip -
+  annotationGzip -
+  searchGzip -
+  indexingGzip -
+  fontGzip -
+  graphGzip -
   bookmarkGzip -
   previewGzip -
   pdfGzip -
@@ -74,7 +110,35 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
-if(!drawingGzip||drawingGzip>13*1024||!advancedGzip||advancedGzip>10*1024||!annotationGzip||annotationGzip>5*1024)throw Error(JSON.stringify({drawingGzip,advancedGzip,annotationGzip}))
+if (
+  !boardGzip ||
+  boardGzip > 3 * 1024 ||
+  iconGzip > 1536 ||
+  !drawingGzip ||
+  drawingGzip > 13 * 1024 ||
+  !advancedGzip ||
+  advancedGzip > 10 * 1024 ||
+  !annotationGzip ||
+  annotationGzip > 5 * 1024
+)
+  throw Error(
+    JSON.stringify({
+      boardGzip,
+      iconGzip,
+      drawingGzip,
+      advancedGzip,
+      annotationGzip,
+    }),
+  );
+if (
+  !searchGzip ||
+  searchGzip > 9 * 1024 ||
+  !indexingGzip ||
+  indexingGzip > 3 * 1024 ||
+  !fontGzip ||
+  fontGzip > 50 * 1024
+)
+  throw Error(JSON.stringify({ searchGzip, indexingGzip, fontGzip }));
 if (!graphGzip || graphGzip > 14 * 1024)
   throw Error("Graph modules exceed 14 KiB gzip: " + graphGzip);
 if (!bookmarkGzip || bookmarkGzip > 8 * 1024)
@@ -137,7 +201,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -169,7 +233,15 @@ try {
     process.stdout.write(
       JSON.stringify({
         bytes,
-        drawingGzip,advancedGzip,annotationGzip,graphGzip,
+        boardGzip,
+        iconGzip,
+        drawingGzip,
+        advancedGzip,
+        annotationGzip,
+        graphGzip,
+        searchGzip,
+        indexingGzip,
+        fontGzip,
         bookmarkGzip,
         gzip,
         shellGzip,

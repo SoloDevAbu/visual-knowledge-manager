@@ -106,10 +106,13 @@ export type Operations = {
     },
     null,
   ];
-  stack: [{ target: BoardRef; query: Stack }, Shape[]|{part:Shape[]}];
+  stack: [{ target: BoardRef; query: Stack }, Shape[] | { part: Shape[] }];
   camera: [{ target: BoardRef }, Camera];
   saveCamera: [{ target: BoardRef; camera: Camera }, number];
-  viewport: [{ target: BoardRef; query: Viewport }, Shape[]|{part:Shape[]}];
+  viewport: [
+    { target: BoardRef; query: Viewport },
+    Shape[] | { part: Shape[] },
+  ];
   extent: [{ target: BoardRef }, Rect | null];
   browse: [{ query: Browse }, Place[]];
   trail: [NodeRef, Place[]];

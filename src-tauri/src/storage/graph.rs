@@ -120,8 +120,8 @@ impl Store {
                     .query_map(params![w, item, after], |r| {
                         Ok(json!({
                          "shape":canvas::decode(r)?,
-                         "board":r.get::<_,String>(18)?,
-                         "name":r.get::<_,String>(19)?
+                         "board":r.get::<_,String>(19)?,
+                         "name":r.get::<_,String>(20)?
                         }))
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -162,11 +162,7 @@ impl Store {
                 after,
             } => {
                 ensure(valid_id(&board) && r.valid() && after >= 0)?;
-                let visible = if self.2 {
-                    "AND json_extract(p.art,'$.org.hidden') IS NOT 1 AND json_extract(q.art,'$.org.hidden') IS NOT 1"
-                } else {
-                    ""
-                };
+                let visible="AND json_extract(p.art,'$.org.hidden') IS NOT 1 AND json_extract(q.art,'$.org.hidden') IS NOT 1";
                 rows(db,&format!("SELECT json_object('seq' ,c.seq,'id',c.id,'revision',c.revision,'style',json(c.style),
  'a',json_object('id',p.id,'item',p.item,'x',p.x,'y',p.y,'width',p.width,'height',p.height),
  'b',json_object('id',q.id,'item',q.item,'x',q.x,'y',q.y,'width',q.width,'height',q.height))

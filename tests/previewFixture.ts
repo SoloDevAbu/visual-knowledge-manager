@@ -149,6 +149,9 @@ export function previews({
   native.invoke = async (cmd, args) => {
     if (cmd === "files" && JSON.parse(args.request!).op === "list")
       return { rows: items, usage: 1024 };
+    // Dedicated annotation scenarios override this empty read-only layer.
+    if (cmd === "annotations" && JSON.parse(args.request!).action.op === "read")
+      return { revision: 0, rows: [], more: false };
     if (cmd === "preview_begin") {
       token = String(++count);
       index = items.findIndex((a) => a.id === args.id);

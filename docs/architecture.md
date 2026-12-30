@@ -100,6 +100,6 @@ The graph uses the same demand-driven Canvas 2D approach, distinct from board co
 
 An isolated Vite production entry constructing Sigma 3.0.3 and Graphology 0.26.0 (both MIT) measured 36,515 bytes gzip before controls or layout. They offer WebGL graph rendering and broader algorithms. At this bounded scale a finite layout and existing browser primitives avoid a second GPU context and any new production dependencies. See [measurements](performance.md). No head-to-head GPU throughput claim.
 
-### Coordination with Phase 12
+### Universal search
 
-Integrate Phase 10 first. Base the next ordered migration on schema 10 and keep its triggers, test downgrade fixtures and native version checks in sync. The main-window-only graph command accepts workspace and a JSON request via src/native/graph.ts. Keep its operation names separate from storage, preserve the bounded worker queues and reuse destination.locate to focus a placement without launching an editor. Keep the sidebar entry in Navigation and note-save guard when adding new routes. No Phase 12 code or schema is assumed.
+The [search panel and indexing service](search.md) share committed item identities with the graph. Navigation resolves current board placements through the same canvas projection and save guard. See [storage](storage.md) for migration and worker details.

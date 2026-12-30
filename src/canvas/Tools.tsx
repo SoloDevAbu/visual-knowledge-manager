@@ -9,7 +9,7 @@ import {
   Redo2,
   Grid2X2,
   Ellipsis,
-  PenLine,
+  Pencil,
   Trash2,
   Group,
   Ungroup,
@@ -268,20 +268,21 @@ export function Tools(props: Props) {
           aria-label="Selection"
         >
           <span aria-live="polite">{count} selected</span>
-          {editable && button("edit", "Edit card", PenLine)}
+          {editable && button("edit", "Edit card", Pencil)}
           <i />
-          {props.color!==-1&&colors.map((name, i) => (
-            <button
-              key={name}
-              className="swatch"
-              aria-label={name}
-              title={name}
-              aria-pressed={props.color === i}
-              onClick={() => run("color" + i)}
-            >
-              <b style={{ background: palette(props.dark)[i] }} />
-            </button>
-          ))}
+          {props.color !== -1 &&
+            colors.map((name, i) => (
+              <button
+                key={name}
+                className="swatch"
+                aria-label={name}
+                title={name}
+                aria-pressed={props.color === i}
+                onClick={() => run("color" + i)}
+              >
+                <b style={{ background: palette(props.dark)[i] }} />
+              </button>
+            ))}
           <i />
           {count > 1 &&
             (grouped

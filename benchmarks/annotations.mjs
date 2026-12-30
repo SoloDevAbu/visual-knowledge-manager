@@ -1,4 +1,4 @@
-/* global window,requestAnimationFrame,performance */
+/* global requestAnimationFrame,performance */
 import { preview } from "vite";
 import process from "node:process";
 import { chromium, expect } from "@playwright/test";
@@ -29,9 +29,6 @@ try {
     return (await cdp.send("Runtime.getHeapUsage")).usedSize;
   }
   await p.addInitScript(filesFixture, 2);
-  await p.addInitScript(() =>
-    Reflect.set(window, "__VKM_ADVANCED_TEST__", true),
-  );
   await p.goto("http://127.0.0.1:4194/");
   await p.evaluate(previews, { pages: 350 });
   await p.evaluate(annotationFixture, shots ? 0 : 200);

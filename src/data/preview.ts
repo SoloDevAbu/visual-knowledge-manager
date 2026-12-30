@@ -1,11 +1,12 @@
-import {copyKeys} from "../canvas/ownership";
 // An empty, volatile browser session. No browser storage or native content.
 import type { Browse, Mutation, NodeRef, Place } from "./organization";
 import type { DocumentJSON, Shape } from "../canvas/geometry";
 export const documents = new Map<string, DocumentJSON>();
 export const previewCards = new Map<string, Map<string, Shape>>();
 export const previewPlace = (id: string) => nodes.get(id);
-export const sessionHooks:{clone?:(board:string,pairs:Map<string,Shape>)=>void}={}
+export const sessionHooks: {
+  clone?: (board: string, pairs: Map<string, Shape>) => void;
+} = {};
 const nodes = new Map<string, Place>();
 const members = new Map<string, Set<string>>();
 let seq = 0;
@@ -109,6 +110,10 @@ export const preview = {
       });
       return;
     }
+    const duplicate =
+      a.type === "duplicate" && previewCards.has(id)
+        ? (await import("../canvas/ownership")).duplicate
+        : undefined;
     const old = get(id);
     if (old.revision !== expected || old.workspace !== workspace)
       throw "conflict";
@@ -123,15 +128,8 @@ export const preview = {
         n.favorite = a.value;
         break;
       case "duplicate":
-        if (previewCards.has(id)) {
-          if (previewCards.size >= 64) throw "busy";
-          const copy = new Map<string, Shape>();
-          const original=[...previewCards.get(id)!.values()],keys=copyKeys(original);
-          for (const p of original) {
-            const row={...p,...keys(p),revision:1}
-            copy.set(row.id,row);
-          }
-          sessionHooks.clone?.(a.copy,new Map(original.map(p=>[p.id,copy.get(keys(p).id)!])));previewCards.set(a.copy, copy);
+        if (duplicate) {
+          duplicate(id, a.copy);
         }
         nodes.set(a.copy, {
           ...old,

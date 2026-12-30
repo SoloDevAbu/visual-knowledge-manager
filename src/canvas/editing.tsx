@@ -1,5 +1,5 @@
-import {editable} from "./mixed"
-import {attachAdvanced,type Advanced} from "./advanced";
+import { editable } from "./mixed";
+import { attachAdvanced } from "./advanced";
 import { library, canvasShortcut, markCopy } from "../bookmarks/bridge";
 import { bindFiles, launch, spaceKey } from "../assets/bridge";
 import { connect } from "../app/leave";
@@ -54,7 +54,7 @@ type Host = {
   fail: (e: unknown) => void;
   state: () => View;
   pan: (dx: number, dy: number) => void;
-  move:(c:View["c"])=>void;
+  move: (c: View["c"]) => void;
   centerNote: (p: Shape) => void;
   panning: () => boolean;
 };
@@ -83,7 +83,8 @@ export function attach({
   state,
   pan,
   panning,
-  move,centerNote,
+  move,
+  centerNote,
   fail,
 }: Host) {
   const history = historyFor(data.target.board);
@@ -93,7 +94,7 @@ export function attach({
   const alive = () => !signal.aborted;
   const workspace = data.target.workspace;
   const options = { signal };
-  let port:Advanced|undefined;let selectionBounds: Rect;
+  let selectionBounds: Rect;
   let selected: Shape[] = [],
     ids = new Set<string>(),
     draft: Draft | undefined,
@@ -120,7 +121,8 @@ export function attach({
   }
   function update() {
     if (!alive()) return;
-    port?.onTools?.();const first = selected[0];
+    port?.onTools?.();
+    const first = selected[0];
     surface.dataset.selected = String(selected.length);
     surface.dataset.busy = String(busy);
     ui(
@@ -128,10 +130,12 @@ export function attach({
         count={selected.length}
         grouped={selected.some((p) => p.cluster)}
         editable={editable(first) && selected.length === 1}
-        color={first?.vector||first?.org?.kind?-1:
-          selected.every((p) => p.color === first?.color)
-            ? first?.color
-            : undefined
+        color={
+          first?.vector || first?.org?.kind
+            ? -1
+            : selected.every((p) => p.color === first?.color)
+              ? first?.color
+              : undefined
         }
         undo={!!history.past.length}
         redo={!!history.future.length}
@@ -206,7 +210,8 @@ export function attach({
       }
       compute(g);
     }
-    port?.onPaint?.();links.paint?.(selected, preview);
+    port?.onPaint?.();
+    links.paint?.(selected, preview);
     const extent = marquee ?? (preview ? bounds(preview) : selectionBounds);
     const ctx = feedback.begin(
       v.size,
@@ -320,7 +325,7 @@ export function attach({
     }
   }
   function open(at: Point, style: number, shape?: Shape) {
-    if(shape&&!editable(shape))return;
+    if (shape && !editable(shape)) return;
     if (shape?.card?.bookmark) {
       update();
       requestAnimationFrame(() => library({ id: shape.item }));
@@ -531,7 +536,8 @@ export function attach({
   surface.addEventListener(
     "pointerdown",
     (e) => {
-      if(surface.dataset.hand==="true")return; if (draft && e.button === 1) return;
+      if (surface.dataset.hand === "true") return;
+      if (draft && e.button === 1) return;
       if (gesture || busy || panning() || menu || draft) {
         e.stopImmediatePropagation();
         return;
@@ -756,8 +762,13 @@ export function attach({
     clear: () => select([]),
   };
   let lastTheme = state().dark;
-  update();
-  port=attachAdvanced({state,selection:()=>selected,select,hit,run,
+  const port = attachAdvanced(
+    {
+      state,
+      selection: () => selected,
+      select,
+      hit,
+      run,
       surface,
       data,
       schedule,
@@ -773,9 +784,12 @@ export function attach({
           update();
         });
       },
-    },move,error);bindFiles(port,
-    () => run("paste"),
+    },
+    move,
+    error,
   );
+  update();
+  bindFiles(port, () => run("paste"));
   connect(
     data.target.board,
     ({ shape: p, locate }) => {
@@ -798,7 +812,9 @@ export function attach({
         lastTheme = v.dark;
         update();
       }
-      const first=rows.findIndex(p=>p.vector||p.org?.kind||v.c.zoom>=.48&&p.card);
+      const first = rows.findIndex(
+        (p) => p.vector || p.org?.kind || (v.c.zoom >= 0.48 && p.card),
+      );
       const ctx = labels.begin(v.size, first !== -1);
       if (ctx) cards(layout, ctx, rows, v, false, first);
       if (raf) cancelAnimationFrame(raf);

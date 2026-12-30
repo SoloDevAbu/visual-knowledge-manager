@@ -1,4 +1,4 @@
-export {copies,copy,remember,currentClip} from "./mixed";
+export { copies, copy, remember, currentClip } from "./mixed";
 import type { boardData } from "../data/canvas";
 import type { Shape, Rect, Stack } from "./geometry";
 import { order, capacity } from "./scene";

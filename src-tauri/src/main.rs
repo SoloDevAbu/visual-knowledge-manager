@@ -1,8 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #[path = "native/bookmarks.rs"]
 mod bookmarks;
+#[path = "native/indexing.rs"]
+mod indexing;
 #[path = "native/preview.rs"]
 mod preview;
+#[path = "native/search.rs"]
+mod search;
 #[path = "native/transfers.rs"]
 mod transfers;
 
@@ -112,19 +116,44 @@ fn main() {
         .manage(transfers::Transfers::default())
         .manage(visual_knowledge_manager::bookmarks::Fetcher::default())
         .manage(preview::Preview::default())
+        .manage(search::Searches::default())
+        .manage(indexing::Indexing::default())
         .register_asynchronous_uri_scheme_protocol("vkm-media", preview::media)
         .on_window_event(transfers::drops)
         .setup(|app| {
+            let handle = app.handle().clone();
+            let queued = std::sync::Arc::new(AtomicBool::new(false));
             let workers = app
                 .path()
                 .app_local_data_dir()
                 .map_err(|_| Error::Permission)
-                .and_then(Workers::new);
+                .and_then(|root| {
+                    Workers::watch(root, move || {
+                        if queued.swap(true, Ordering::AcqRel) {
+                            return;
+                        }
+                        let queued = queued.clone();
+                        let handle = handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+                            queued.store(false, Ordering::Release);
+                            if let Some(window) = handle.get_webview_window("main") {
+                                let _ = window
+                                    .eval("window.dispatchEvent(new Event('search-changed'))");
+                            }
+                        });
+                    })
+                });
             app.manage(workers);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            search::universal_search,
+            indexing::index_next,
+            indexing::index_read,
+            indexing::index_finish,
+            indexing::index_close,
             graph,
             annotations,
             overview,
@@ -158,6 +187,8 @@ fn main() {
             }
             if let tauri::RunEvent::Exit = event {
                 app.state::<transfers::Transfers>().cancel();
+                let _ = app.state::<search::Searches>().cancel(None);
+                app.state::<indexing::Indexing>().cancel();
                 if let Ok(workers) = app.state::<Managed>().inner() {
                     workers.shutdown()
                 }

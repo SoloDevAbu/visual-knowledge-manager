@@ -25,7 +25,7 @@ export type Shape = Point &
     card?: Card;
   };
 export type Edit = Shape & {
-  copy_of?:string;
+  copy_of?: string;
   whole_group?: string;
   stationary?: boolean;
   remove: boolean;

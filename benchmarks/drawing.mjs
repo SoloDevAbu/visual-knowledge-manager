@@ -160,7 +160,6 @@ async function sketch() {
 }
 
 function mixed() {
-  window.__VKM_ADVANCED_TEST__ = true;
   const ipc = window.__TAURI_INTERNALS__,
     invoke = ipc.invoke;
   const points = Array.from({ length: 24 }, (_, i) => [

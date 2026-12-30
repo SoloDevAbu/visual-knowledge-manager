@@ -1,4 +1,4 @@
-//! One bounded FIFO writer and two independently scheduled readers. Connections
+//! One FIFO writer, two shared readers and one dedicated search reader. Connections
 //! live on their owning thread and open only on the first request.
 use crate::{
     domain::*,
@@ -152,6 +152,7 @@ fn response(data: impl Serialize) -> Result<Value> {
 struct Pool {
     writer: SyncSender<Task>,
     readers: SyncSender<Task>,
+    search: SyncSender<Task>,
     handles: Vec<JoinHandle<()>>,
 }
 
@@ -164,21 +165,33 @@ pub struct Workers {
 
 impl Workers {
     pub fn new(root: PathBuf) -> Result<Self> {
+        Self::watch(root, || {})
+    }
+    pub fn watch(root: PathBuf, notify: impl Fn() + Send + Sync + 'static) -> Result<Self> {
+        let notify = Arc::new(notify);
+        let (search, searches) = sync_channel::<Task>(CAPACITY);
+        let searches = Arc::new(Mutex::new(searches));
         let (writer, writes) = sync_channel::<Task>(CAPACITY);
         let (readers, reads) = sync_channel::<Task>(CAPACITY);
         let reads = Arc::new(Mutex::new(reads));
         let writes = Arc::new(Mutex::new(writes));
         let recent = Log::default();
         let mut handles = Vec::new();
-        for i in 0..3 {
+        for i in 0..4 {
+            let notify = notify.clone();
             let write = i == 0;
-            let queue = if write { writes.clone() } else { reads.clone() };
+            let queue = match i {
+                0 => writes.clone(),
+                3 => searches.clone(),
+                _ => reads.clone(),
+            };
             let path = root.clone();
             let log = recent.clone();
             let handle = thread::Builder::new()
                 .name(format!("storage-{i}"))
                 .spawn(move || {
                     let mut store = None;
+                    let dirty = Arc::new(AtomicBool::new(false));
                     loop {
                         // Drop the receiver lock before running work.
                         // Sleep indefinitely unless the writer has abandoned
@@ -204,7 +217,27 @@ impl Workers {
                             };
                             if store.is_none() {
                                 store = Some(if write {
-                                    Store::open(&path)?
+                                    let mut db = Store::open(&path)?;
+                                    let changed = dirty.clone();
+                                    db.search_connection().update_hook(Some(
+                                        move |_: rusqlite::hooks::Action,
+                                              _: &str,
+                                              table: &str,
+                                              _: i64| {
+                                            if matches!(
+                                                table,
+                                                "search_docs"
+                                                    | "search_tags"
+                                                    | "search_saved"
+                                                    | "search_history"
+                                                    | "placements"
+                                                    | "search_text"
+                                            ) {
+                                                changed.store(true, Ordering::Relaxed);
+                                            }
+                                        },
+                                    ))?;
+                                    db
                                 } else {
                                     Store::reader(&path)?
                                 });
@@ -223,6 +256,9 @@ impl Workers {
                                 codes.push_back(*err);
                             }
                         }
+                        if dirty.swap(false, Ordering::Relaxed) && result.is_ok() {
+                            notify();
+                        }
                         let _ = task.reply.send(result);
                     }
                 })
@@ -233,6 +269,7 @@ impl Workers {
             pool: Mutex::new(Some(Pool {
                 writer,
                 readers,
+                search,
                 handles,
             })),
             ready: Arc::new(AtomicBool::new(false)),
@@ -256,9 +293,27 @@ impl Workers {
     }
 
     fn submit(&self, write: bool, job: Work) -> Result<oneshot::Receiver<Result<Value>>> {
+        self.dispatch(Some(write), job)
+    }
+    pub async fn search(
+        &self,
+        job: impl FnOnce(&mut Store) -> Result<Value> + Send + 'static,
+    ) -> Result<Value> {
+        if !self.ready.load(Ordering::Acquire) {
+            return Err(Error::Worker);
+        }
+        self.dispatch(None, Work::Database(Box::new(job)))?
+            .await
+            .map_err(|_| Error::Worker)?
+    }
+    fn dispatch(&self, write: Option<bool>, job: Work) -> Result<oneshot::Receiver<Result<Value>>> {
         let guard = self.pool.lock().map_err(|_| Error::Worker)?;
         let pool = guard.as_ref().ok_or(Error::Worker)?;
-        let sender = if write { &pool.writer } else { &pool.readers };
+        let sender = match write {
+            Some(true) => &pool.writer,
+            Some(false) => &pool.readers,
+            None => &pool.search,
+        };
         let (reply, receiver) = oneshot::channel();
         sender.try_send(Task { job, reply }).map_err(|e| match e {
             TrySendError::Full(_) => Error::Busy,
@@ -394,7 +449,7 @@ impl Workers {
         if let Some(pool) = pool {
             self.ready.store(false, Ordering::Release);
             let _ = self.cancel();
-            drop((pool.readers, pool.writer));
+            drop((pool.readers, pool.writer, pool.search));
             for handle in pool.handles {
                 let _ = handle.join();
             }

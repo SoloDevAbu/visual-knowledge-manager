@@ -6,7 +6,7 @@ use std::{fs, sync::atomic::AtomicBool};
 use visual_knowledge_manager::{
     error::{Error, Result},
     files::ingest,
-    storage::{assets::Asset, Store, FILE},
+    storage::{assets::Asset, Store, FILE, VERSION},
 };
 fn query(db: &mut Store, ws: usize, asset: &Asset, page: u32, action: Value) -> Result<Value> {
     db.annotations(&id(ws),serde_json::from_value(json!({"asset":asset.badge.id,"hash":asset.hash,"revision":asset.badge.revision,"page":page,"action":action})).unwrap())
@@ -36,11 +36,13 @@ fn annotations_isolate_pages_replacements_and_revisions() {
     ])
     .unwrap();
     let conn = Connection::open(root.join(FILE)).unwrap();
-    // Disposable fixture until the next ordered migration is registered.
-    if !conn.table_exists(None, "annotation_pages").unwrap() {
-        conn.execute_batch(include_str!("../src/storage/annotations.sql"))
-            .unwrap();
-    }
+    assert_eq!(
+        conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+            .unwrap(),
+        VERSION
+    );
+    assert!(conn.table_exists(None, "annotation_pages").unwrap());
+    assert!(conn.table_exists(None, "annotation_marks").unwrap());
     let original = dir.path().join("source.pdf");
     let import = |bytes: &[u8]| {
         fs::write(&original, bytes).unwrap();
@@ -79,6 +81,32 @@ fn annotations_isolate_pages_replacements_and_revisions() {
         query(&mut db, 1, &asset, 1, read()).unwrap()["rows"][0]["mark"],
         pen()
     );
+    let mut wrong_hash = asset.clone();
+    wrong_hash.hash = "f".repeat(64);
+    assert_eq!(
+        query(&mut db, 1, &wrong_hash, 1, read()),
+        Err(Error::Conflict)
+    );
+    // Writes to a second page have their own revision and a capped cursor.
+    for i in 0..101 {
+        let mut action = write(i, pen());
+        action["id"] = json!(id(i as usize + 100));
+        query(&mut db, 1, &asset, 2, action).unwrap();
+    }
+    let page = query(&mut db, 1, &asset, 2, read()).unwrap();
+    assert_eq!(page["rows"].as_array().unwrap().len(), 100);
+    assert_eq!(page["more"], true);
+    let next = query(
+        &mut db,
+        1,
+        &asset,
+        2,
+        json!({"op":"read","after":page["rows"][99]["id"]}),
+    )
+    .unwrap();
+    assert_eq!(next["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(next["rows"][0]["id"], id(200));
+    assert_eq!(next["more"], false);
     assert_eq!(fs::read(&original).unwrap(), b"%PDF-one");
     let replaced = db
         .register(&id(1), &import(b"%PDF-two"), Some((&asset.badge.id, 1)))
