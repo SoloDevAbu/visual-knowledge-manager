@@ -1,3 +1,4 @@
+import {changes,sources} from "./mixed";
 import type { Edit, Shape } from "./geometry";
 import { capacity } from "./scene";
 
@@ -76,7 +77,7 @@ export class History {
     const { before, after, content } = command;
     const from = reverse ? after : before,
       to = reverse ? before : after;
-    const rows = to.length ? to : from;
+    const {rows,targets}=changes(from,to,replay)
     if (!rows.length && !command.effect) return;
     if (rows.length > capacity)
       throw new Error("Select at most 12,000 placements.");
@@ -84,7 +85,7 @@ export class History {
     for (const p of from) existing.set(p.id, p);
     const next: Shape[] = [];
     const edits: Edit[] = rows.map((p) => {
-      const prev = existing.get(p.id);
+      const prev = existing.get(p.id); const remove=!targets.has(p.id);
       const last = this.revisions.get(p.id);
       const revision = prev ? ((replay ? last : prev.revision) ?? 0) : 0;
       if (prev && (!revision || (last !== undefined && last !== revision)))
@@ -93,12 +94,12 @@ export class History {
       const write =
         !!p.card &&
         !p.card.bookmark &&
-        !!to.length &&
+        !remove &&
         ((!prev && !replay) || !!content);
       const itemRevision = this.items.get(p.item) ?? p.card?.revision ?? 0;
       if (p.card && !replay && p.card.revision !== itemRevision)
         throw "conflict";
-      if (to.length)
+      if (!remove)
         next.push({
           ...p,
           revision: (restore ?? revision) + 1,
@@ -111,7 +112,7 @@ export class History {
       return {
         ...p,
         revision,
-        restore,
+        restore,copy_of:sources.get(p),
         item_revision: !write && p.card ? itemRevision : undefined,
         style: p.style ?? 0,
         color: p.color ?? 0,
@@ -127,7 +128,7 @@ export class History {
             p.width === prev.width &&
             p.height === prev.height) ||
           undefined,
-        remove: !to.length,
+        remove,
         card:
           write && p.card ? { ...p.card, revision: itemRevision } : undefined,
       };
@@ -188,8 +189,7 @@ export class History {
       this.revisions.set(p.id, p.revision!);
       if (p.card) this.items.set(p.item, p.card.revision);
     }
-    if (!to.length)
-      for (const e of edits) this.revisions.set(e.id, e.revision!);
+    for(const e of edits)if(e.remove)this.revisions.set(e.id,e.revision!);
     if (reverse) this.future.push(this.past.pop()!);
     else if (replay) this.past.push(this.future.pop()!);
     else {
@@ -218,7 +218,7 @@ export class History {
         const ids = new Set<string>(),
           items = new Set<string>();
         for (const c of this.past)
-          for (const p of c.after.length ? c.after : c.before) {
+          for (const p of [...c.after,...c.before]) {
             ids.add(p.id);
             items.add(p.item);
           }

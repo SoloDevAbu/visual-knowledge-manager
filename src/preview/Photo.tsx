@@ -1,3 +1,4 @@
+import type { Overlay } from "../annotations/AnnotationLayer";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, RotateCw } from "lucide-react";
 import { read, open, type Source } from "../native/preview";
@@ -53,7 +54,13 @@ export function Pixels({
   );
 }
 
-export function Photo({ source }: { source: Source }) {
+export function Photo({
+  source,
+  overlay,
+}: {
+  source: Source;
+  overlay?: Overlay;
+}) {
   const frame = useRef<HTMLDivElement>(null),
     drag = useRef<{ x: number; y: number } | null>(null);
   const [rotation, rotate] = useState(0),
@@ -134,6 +141,7 @@ export function Photo({ source }: { source: Source }) {
           }}
         >
           <Pixels key={raster.image!.width} source={raster} painted={finish} />
+          {painted && overlay?.(0, rotation)}
         </div>
       </div>
       <div className="viewer-tools">

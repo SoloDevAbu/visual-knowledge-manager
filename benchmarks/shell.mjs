@@ -5,6 +5,7 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+let drawingGzip=0, advancedGzip=0,annotationGzip=0;
 let graphGzip = 0;
 const graphAsset =
   /^(Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
@@ -24,6 +25,9 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    if (/^(addons|vector)-[\w-]+\.(js|css)$/.test(f.name)) drawingGzip+=gzipSync(data).length;
+ if (/^(canvasExtensions|advanced|Organization|arrangeWorker)-[\w-]+\.(js|css)$/.test(f.name))advancedGzip+=gzipSync(data).length;
+ if (/^AnnotationLayer-[\w-]+\.(js|css)$/.test(f.name))annotationGzip+=gzipSync(data).length;
     if (graphAsset.test(f.name)) graphGzip += gzipSync(data).length;
     if (/^(Bookmarks|bookPaint)-[\w-]+\.(js|css)$/.test(f.name))
       bookmarkGzip += gzipSync(data).length;
@@ -58,7 +62,7 @@ const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
 const shellGzip =
   gzip -
-  graphGzip -
+  graphGzip -drawingGzip-advancedGzip-annotationGzip-
   bookmarkGzip -
   previewGzip -
   pdfGzip -
@@ -70,6 +74,7 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
+if(!drawingGzip||drawingGzip>13*1024||!advancedGzip||advancedGzip>10*1024||!annotationGzip||annotationGzip>5*1024)throw Error(JSON.stringify({drawingGzip,advancedGzip,annotationGzip}))
 if (!graphGzip || graphGzip > 14 * 1024)
   throw Error("Graph modules exceed 14 KiB gzip: " + graphGzip);
 if (!bookmarkGzip || bookmarkGzip > 8 * 1024)
@@ -132,7 +137,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -164,7 +169,7 @@ try {
     process.stdout.write(
       JSON.stringify({
         bytes,
-        graphGzip,
+        drawingGzip,advancedGzip,annotationGzip,graphGzip,
         bookmarkGzip,
         gzip,
         shellGzip,

@@ -28,6 +28,9 @@ jobs:
       - run: node benchmarks/bookmarks.mjs
       - run: node benchmarks/bookmarks.mjs --mixed
       - run: node benchmarks/graph.mjs
+      - run: node benchmarks/drawing.mjs
+      - run: node benchmarks/organization.mjs
+      - run: node benchmarks/annotations.mjs
       - run: node --expose-gc benchmarks/history.mjs
   storage:
     runs-on: ubuntu-latest

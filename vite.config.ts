@@ -3,11 +3,14 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react(), tailwind()],
+  build:{rolldownOptions:{output:{codeSplitting:{groups:[
+ {name:"canvasExtensions",includeDependenciesRecursively:false,test:/src\/canvas\/(advanced|mixed)\.ts$/},
+ ]}}}},
   server: {
     host: "127.0.0.1",
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  test: { environment: "jsdom", include: ["src/**/*.test.tsx"] },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

@@ -1,0 +1,29 @@
+.viewer .markup-tools {
+  padding: 4px 12px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.markup-tools input[type="color"] {
+  width: 38px;
+}
+.markup-tools input[type="range"] {
+  width: 72px;
+}
+.markup-tools [role="alert"] {
+  color: var(--danger);
+}
+.markup-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.markup-layer canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  cursor: crosshair;
+  touch-action: none;
+}

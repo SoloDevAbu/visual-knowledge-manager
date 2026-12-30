@@ -1,3 +1,5 @@
+pub mod advanced;
+pub mod annotations;
 pub mod assets;
 pub mod bookmarks;
 pub mod canvas;
@@ -39,7 +41,7 @@ const MIGRATIONS: [&str; VERSION as usize] = [
     include_str!("storage/010.sql"),
 ];
 
-pub struct Store(Connection, Option<edits::Pending>);
+pub struct Store(Connection, Option<edits::Pending>, bool);
 
 fn connect(path: &Path, write: bool) -> Result<Connection> {
     // macOS temporary directories can be reached via a /var symlink.
@@ -175,7 +177,8 @@ impl Store {
         if mode != "wal" {
             return Err(Error::Disk);
         }
-        Ok(Self(db, None))
+        let advanced = db.prepare("SELECT art FROM placements LIMIT 0").is_ok();
+        Ok(Self(db, None, advanced))
     }
 
     pub fn reader(root: &Path) -> Result<Self> {
@@ -183,7 +186,8 @@ impl Store {
         if version(&db)? != VERSION {
             return Err(Error::Damaged);
         }
-        Ok(Self(db, None))
+        let advanced = db.prepare("SELECT art FROM placements LIMIT 0").is_ok();
+        Ok(Self(db, None, advanced))
     }
 
     pub fn diagnostics(&mut self, cancel: Arc<AtomicBool>) -> Result<()> {

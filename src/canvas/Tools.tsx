@@ -270,7 +270,7 @@ export function Tools(props: Props) {
           <span aria-live="polite">{count} selected</span>
           {editable && button("edit", "Edit card", PenLine)}
           <i />
-          {colors.map((name, i) => (
+          {props.color!==-1&&colors.map((name, i) => (
             <button
               key={name}
               className="swatch"

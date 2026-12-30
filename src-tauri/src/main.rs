@@ -35,6 +35,33 @@ async fn initialize(window: WebviewWindow, state: State<'_, Managed>) -> Result<
 }
 
 #[tauri::command]
+async fn annotations(
+    window: WebviewWindow,
+    state: State<'_, Managed>,
+    workspace: String,
+    request: String,
+) -> Result<Value> {
+    let db = authorized(window.label(), state.inner())?;
+    visual_knowledge_manager::domain::ensure(request.len() <= 160 * 1024)?;
+    let op: visual_knowledge_manager::storage::annotations::Request =
+        serde_json::from_str(&request).map_err(|_| Error::Invalid)?;
+    db.files(op.writes(), move |db| db.annotations(&workspace, op))
+        .await
+}
+
+#[tauri::command]
+async fn overview(
+    window: WebviewWindow,
+    state: State<'_, Managed>,
+    target: visual_knowledge_manager::storage::canvas::BoardRef,
+    frames: bool,
+    after: String,
+) -> Result<Value> {
+    let db = authorized(window.label(), state.inner())?;
+    db.files(false, move |db| db.overview(&target, frames, &after))
+        .await
+}
+#[tauri::command]
 async fn graph(
     window: WebviewWindow,
     state: State<'_, Managed>,
@@ -99,6 +126,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             initialize,
             graph,
+            annotations,
+            overview,
             bookmarks::bookmarks,
             bookmarks::bookmark_pixels,
             storage,

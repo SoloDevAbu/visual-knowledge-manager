@@ -1,10 +1,11 @@
+import {copyKeys} from "../canvas/ownership";
 // An empty, volatile browser session. No browser storage or native content.
 import type { Browse, Mutation, NodeRef, Place } from "./organization";
 import type { DocumentJSON, Shape } from "../canvas/geometry";
-import { newId } from "./storage";
 export const documents = new Map<string, DocumentJSON>();
 export const previewCards = new Map<string, Map<string, Shape>>();
 export const previewPlace = (id: string) => nodes.get(id);
+export const sessionHooks:{clone?:(board:string,pairs:Map<string,Shape>)=>void}={}
 const nodes = new Map<string, Place>();
 const members = new Map<string, Set<string>>();
 let seq = 0;
@@ -125,11 +126,12 @@ export const preview = {
         if (previewCards.has(id)) {
           if (previewCards.size >= 64) throw "busy";
           const copy = new Map<string, Shape>();
-          for (const p of previewCards.get(id)!.values()) {
-            const key = newId();
-            copy.set(key, { ...p, id: key, revision: 1 });
+          const original=[...previewCards.get(id)!.values()],keys=copyKeys(original);
+          for (const p of original) {
+            const row={...p,...keys(p),revision:1}
+            copy.set(row.id,row);
           }
-          previewCards.set(a.copy, copy);
+          sessionHooks.clone?.(a.copy,new Map(original.map(p=>[p.id,copy.get(keys(p).id)!])));previewCards.set(a.copy, copy);
         }
         nodes.set(a.copy, {
           ...old,

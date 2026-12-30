@@ -1,8 +1,8 @@
-import { newId } from "../data/storage";
+export {copies,copy,remember,currentClip} from "./mixed";
 import type { boardData } from "../data/canvas";
-import type { Shape, Point, Rect, Stack } from "./geometry";
+import type { Shape, Rect, Stack } from "./geometry";
 import { order, capacity } from "./scene";
-import { bounds, translate } from "./transforms";
+
 export type Data = ReturnType<typeof boardData>;
 export const tooMany =
   "Selection exceeds 12,000 placements. Select a smaller area.";
@@ -132,73 +132,4 @@ async function normalize(
     after: rows.map((p, i) => ({ ...p, z: i })),
     selection,
   };
-}
-type Clip = { workspace: string; rows: Shape[]; count: number };
-let clipboard: Clip | undefined;
-export function copy(workspace: string, selected: Shape[]) {
-  const encoder = new TextEncoder();
-  if (
-    !selected.length ||
-    selected.length > capacity ||
-    selected.some(
-      (p) =>
-        ![p.x, p.y, p.width, p.height, p.z].every(Number.isFinite) ||
-        p.width <= 0 ||
-        p.height <= 0 ||
-        !/^[a-f0-9]{32}$/.test(p.item) ||
-        !Number.isInteger(p.z) ||
-        p.z < -2147483648 ||
-        p.z > 2147483647 ||
-        (p.style !== 0 &&
-          (!p.card ||
-            ![1, 2].includes(p.style ?? 0) ||
-            !p.card.title.trim() ||
-            (p.card.rich && !p.card.document) ||
-            encoder.encode(p.card.text).length > 1500)),
-    )
-  )
-    throw new Error("Cannot copy an invalid or incomplete card.");
-  // Bound temporary strings even for a rejected selection.
-  let bytes = 2;
-  for (let i = 0; i < selected.length; i += 50) {
-    bytes +=
-      encoder.encode(JSON.stringify(selected.slice(i, i + 50))).length -
-      (i ? 1 : 2);
-    if (bytes > 200 * 1024)
-      throw new Error("Clipboard limit is 200 KiB. Select fewer cards.");
-  }
-  return { workspace, rows: [...selected].sort(order), count: 0 };
-}
-export function remember(clip: Clip) {
-  clipboard = clip;
-}
-export function currentClip(workspace: string) {
-  if (!clipboard || clipboard.workspace !== workspace)
-    throw new Error("Copy cards within this workspace first.");
-  return clipboard;
-}
-export function copies(clip: Clip, z: number, point?: Point): Shape[] {
-  const groups = new Map<string, string>();
-  const b = bounds(clip.rows);
-  const d = 24 * (clip.count + 1);
-  return translate(
-    clip.rows,
-    point ? point.x - (b.left + b.right) / 2 + 24 * clip.count : d,
-    point ? point.y - (b.top + b.bottom) / 2 + 24 * clip.count : d,
-  ).map((p, i) => {
-    if (p.cluster && !groups.has(p.cluster)) groups.set(p.cluster, newId());
-    return {
-      ...p,
-      id: newId(),
-      item: p.card && !p.card.bookmark ? newId() : p.item,
-      revision: 0,
-      card: p.card?.bookmark
-        ? p.card
-        : p.card
-          ? { ...p.card, revision: 0 }
-          : undefined,
-      z: z + i,
-      cluster: p.cluster ? groups.get(p.cluster) : null,
-    };
-  });
 }

@@ -1,0 +1,150 @@
+.organizer,
+.board-map,
+.slide-tools {
+  position: absolute;
+  z-index: 5;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 4px 20px #102a2118;
+}
+.organizer {
+  top: 14px;
+  left: 72px;
+  width: min(300px, calc(100% - 84px));
+  padding: 14px;
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  z-index: 6;
+}
+.organizer,
+.organizer fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.org-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.organizer :is(input, select) {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  background: var(--base);
+  border-radius: 7px;
+  color: var(--ink);
+}
+.organizer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.organizer button {
+  font-size: 12px;
+  padding: 6px 9px;
+  line-height: 1.5;
+  border-radius: 8px;
+  background: var(--base);
+  overflow-wrap: anywhere;
+}
+.organizer .org-line button {
+  flex: 1;
+}
+.organizer .org-line strong + button {
+  flex: none;
+  font-size: 16px;
+  padding: 2px 9px;
+}
+.organizer button:hover,
+.organizer button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--active);
+}
+.organizer button.go {
+  background: var(--primary);
+  color: white;
+}
+.organizer small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.board-area .organizer [role="alert"] {
+  position: static;
+  color: var(--danger);
+}
+.organizer hr {
+  border-color: var(--line);
+}
+.board-map {
+  bottom: 16px;
+  right: 16px;
+  overflow: hidden;
+  z-index: 2;
+}
+.board-map canvas {
+  display: block;
+  width: 176px;
+  height: 108px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.board-map:focus-within {
+  outline: 2px solid var(--accent);
+}
+.board-map i {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  border: 1px solid var(--accent);
+  background: #40ba9f24;
+}
+.board-map button {
+  background: var(--paper);
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+}
+@media (max-width: 1024px) {
+  .board-map {
+    bottom: 122px;
+  }
+}
+.board-area.presenting > :not(.surface, .org-host, [role="alert"]) {
+  display: none;
+}
+.slide-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.slide-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 94%;
+  padding: 5px;
+}
+.slide-tools button {
+  flex: none;
+}
+.slide-tools span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}

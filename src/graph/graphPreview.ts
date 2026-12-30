@@ -1,9 +1,20 @@
+import {newId} from "../data/storage"
 // Browser preview is volatile. Never persist or contact the network.
-import { documents, previewCards, previewPlace } from "../data/preview";
+import { sessionHooks,documents, previewCards, previewPlace } from "../data/preview";
 import type { Queries, Edge, Item, Wire } from "../native/graph";
 const wires = new Map<string, Wire & { board: string }>(),
   links = new Map<string, Queries["link"][0]>();
 let seq = 0;
+sessionHooks.clone=(board,pairs)=>{
+ const batch=[]
+ for(const v of wires.values()){
+ const a=pairs.get(v.a.id),b=pairs.get(v.b.id)
+ if(a&&b)batch.push({...v,id:newId(),board,a,b,seq:++seq,revision:1})
+ }
+ if(wires.size+batch.length>3000)throw "busy"
+ for(const v of batch)wires.set(v.id,v)
+}
+
 // Session documents are immutable. Cache only their target IDs.
 const references = new WeakMap<object, Set<string>>();
 function targets(doc: object) {
@@ -95,7 +106,7 @@ export function simulate(
           v.board === args.board &&
           v.seq > args.after &&
           rows?.has(v.a.id) &&
-          rows.has(v.b.id),
+          rows.has(v.b.id)&&!rows.get(v.a.id)?.org?.hidden&&!rows.get(v.b.id)?.org?.hidden,
       )
       .sort((a, b) => a.seq - b.seq)
       .slice(0, 100)
