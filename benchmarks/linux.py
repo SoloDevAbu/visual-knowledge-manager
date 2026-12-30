@@ -248,5 +248,24 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         time.sleep(.6)
         screen(data / "board.png", "Blueprint")
         idle(app.pid, "Closed graph")
+        # Synthetic mouse samples exercise WebKitGTK, IPC and SQLite together.
+        subprocess.run(["xdotool", "mousemove", "940", "530", "click", "1",
+                        "key", "p", "sleep", ".3", "mousedown", "1",
+                        "sleep", ".1", "mousemove", "865", "590", "sleep", ".1",
+                        "mousemove", "835", "562", "sleep", ".1", "mouseup", "1"], check=True)
+        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+            for keys, count in [([], 1), (["v", "ctrl+z"], 0), (["ctrl+shift+z"], 1)]:
+                if keys:
+                    subprocess.run(["xdotool", "key", *keys], check=True)
+                for _ in range(30):
+                    time.sleep(.1)
+                    strokes = conn.execute("SELECT count(*) FROM placements WHERE "
+                                           "json_extract(art,'$.vector.kind')='pen' AND "
+                                           "json_array_length(art,'$.vector.points')>=6").fetchone()
+                    if strokes == (count,):
+                        break
+                else:
+                    raise RuntimeError(f"Expected {count} pen strokes after {keys}, saw {strokes}")
+        print("Offline drawing, undo and redo passed")
     finally:
         stop(app)

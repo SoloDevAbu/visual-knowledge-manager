@@ -456,3 +456,33 @@ Chromium 156 with simulated IPC, 1,310 × 850. A 60-step drag on 60 cards with 1
 Phase 9.1 → 10 production bytes, gzip except native. Total frontend 880,261 → 894,491, shell 93,365 → 93,937, canvas 7,298 → 7,604, editing 12,269 → 12,280. All previous gates remain. The new 14 KiB gate covers 13,372 bytes of lazy connectors, graph, worker, browser simulation and styles. The startup resource check excludes them. Linux executable 12,710,312 → 12,832,936 bytes.
 
 Network-isolated WebKitGTK under Xvfb, 15-second idle samples. The restored board measured 271.0 MiB RSS and 179.1 MiB PSS (Phase 9.1 measured 270.8 and 178.8). After creating a second item, the open graph measured 286.8/194.6 MiB and the closed graph 284.9/192.7 MiB, with approximately 0.07% of one core in each state. Only 1.9 MiB PSS was recovered in the short window. The comparison includes bookmark creation and lazy module loading. It cannot isolate graph heap retention. Summed RSS exceeds the memory target. Launch to a nonempty database took 1,383 ms. The 5 ms restart window probe could have matched a closing window and is unsuitable for assessing warm startup.
+
+## Phase 11 advanced canvas audit
+
+Use the manual performance workflow or build production assets and run `node benchmarks/drawing.mjs`, `node benchmarks/annotations.mjs`, `node benchmarks/organization.mjs`, `node benchmarks/graph.mjs` and `node --expose-gc benchmarks/history.mjs`. For isolated SQLite fixtures run `cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test advanced --test graph -- --ignored --nocapture --test-threads=1`.
+
+Linux software Chromium and simulated IPC, median/p95 milliseconds. The first four comparisons are development A/B samples before integrating Phase 12. The last three repeat Phase 10 fixtures after integration. Automated events and frame waits include scheduling overhead. They cannot establish physical pen or GPU latency.
+
+| Workload                                       |        Before |         After |
+| ---------------------------------------------- | ------------: | ------------: |
+| Drawing submission, 10k stored, 1,148 visible  |     16 / 31.5 |     3.4 / 5.3 |
+| Drawing submission, 100k stored, 1,148 visible |     17 / 24.6 |       3.8 / 7 |
+| PDF annotation gesture through acknowledgement |  86.7 / 249.8 |     58 / 91.3 |
+| PDF jump plus two frames                       | 132.2 / 392.3 | 100.7 / 134.2 |
+| 1k connectors, mouse move plus frame           |   33.4 / 54.9 |   33.4 / 55.9 |
+| Graph worker layout, 400 nodes                 |     0.5 / 2.8 |     0.7 / 2.1 |
+| Graph selection plus two frames                |       20 / 29 |   21.8 / 26.8 |
+
+The 512-outline cache thrashed on mixed boards with half pen strokes. Raising the entry cap to 1,024 while keeping 65,536 samples reduced repeat path construction. Frame intervals fell from 33.3/50 to 16.7/16.8 ms. For 120 simulated strokes, dispatch of 48 pressure samples took 0.3/0.6 ms. Collected JS heap rose from 4.08 to 5.50 MB after drawing and 5.83 MB after ten reopens. The 350-page PDF fixture seeded 200 marks per visited page, added 90 gestures and jumped 20 times. Append-only changes reuse the bitmap. Selection, order or geometry changes invalidate it. Heap including fixture data rose from 5.78 to 6.84 to 7.56 MB. No markup layers or workers remained mounted on close. Shared runner variation limits attribution.
+
+Repeated graph closure left 561,664 extra JS heap bytes versus 728,824 previously. Workers returned to zero. Dense connector drag still misses 16.7 ms despite caching stationary paths. History retained about 13.75 MB by the sixth board and 0.17 MB after invalidation, with an 81 MB sampled peak. A 1,000-element collapse at depth ten accounted for 1,139,749 history bytes and took 0.52/17.68 ms. A 10k grid took 5.72/29.69 ms in isolated computation, supporting worker dispatch. A 500-item mind map took 0.33/2.29 ms and 5k minimap projections took 0.017/0.24 ms excluding IPC and painting.
+
+Release SQLite with search indexing enabled measured 3.64/6.54 ms per 50-stroke commit across 5,000 strokes and 2.69/2.88 ms per 100-stroke page including JSON conversion. For 100k items, adjacency page plus count took 0.115/0.177, 0.118/0.583 and 0.115/0.176 ms at 1k, 10k and 50k relationships. The 10k-link p95 rose from 0.286 ms. A 10k-wire move and page measured 0.538/0.781 and 0.923/1.081 ms.
+
+### Production assets
+
+Phase 10 → integrated Phases 12 and 11 gzip bytes. Total 894,491 → 977,819, shell 93,937 → 93,833, engine 7,604 → 8,120 and editing 12,280 → 11,961. The Linux binary grew from 12,832,936 to 13,406,120 bytes. This comparison includes the merged indexing, search and PDF fonts. The board view and its CSS now load on demand. Separate gates cover the view and shared board icons (2,771/3,072), deferred common icons (1,353/1,536), drawing and shared vector rendering (11,804/13,312), organization, worker and command extensions (8,738/10,240), and annotation overlay (4,479/5,120). Startup resource checks reject early loads. The existing shell plus engine limit remains 102,400 bytes. Measure the total board cost including these deferred chunks when comparing future implementations.
+
+### Native offline run
+
+Network-isolated WebKitGTK under Xvfb, 15-second idle intervals, summed process RSS / proportional PSS in MiB. The empty board measured 285.0 / 191.7 at 0% of one core. After restart the populated board measured 273.0 / 181.1 at 0.40% versus Phase 10 at 271.0 / 179.1 and 0.07%. Opening the graph after bookmark creation and search measured 299.4 / 204.9 at 0.33%, then 298.7 / 204.2 at 0% after closing. Only 0.7 MiB PSS returned in this window, down from 1.9 MiB. Both closed-graph measures exceed the memory target. Heap collection and worker teardown in Chromium do not imply immediate release of native WebKit processes, graphics allocations or loaded modules. This run includes search and cannot attribute the increase to a single feature. Launch to nonempty database took 1,938 ms versus 1,383 previously. Restart to window detection took 130 ms. Neither probe measures time to interactive. Synthetic X11 mouse input committed pen samples in SQLite, removed them on undo and restored them on redo.
