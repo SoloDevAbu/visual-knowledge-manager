@@ -17,6 +17,7 @@ export type BoardPort = {
 export type Launch = {
   kind: "library" | "pick" | "drop" | "card" | "preview";
   shape?: Shape;
+  asset?: string;
   batch?: Batch;
   error?: string;
   point?: Point;
@@ -43,9 +44,9 @@ export function bindFiles(port: BoardPort, paste: () => void) {
     { once: true },
   );
 }
-export function launch(kind: Launch["kind"], shape?: Shape) {
+export function launch(kind: Launch["kind"], shape?: Shape, asset?: string) {
   window.dispatchEvent(
-    new CustomEvent("vkm-files", { detail: { kind, shape } }),
+    new CustomEvent("vkm-files", { detail: { kind, shape, asset } }),
   );
 }
 export function fileLabel(

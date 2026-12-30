@@ -311,7 +311,7 @@ export default function AssetPanel({
       reset(initial);
       open(true);
       dialog.current?.showModal();
-      const id = request.shape?.card?.file?.id;
+      const id = request.asset ?? request.shape?.card?.file?.id;
       if (id) void action("check", id);
     } else void start(request);
   });

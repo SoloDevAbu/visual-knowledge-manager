@@ -3,6 +3,9 @@ let finish: (() => Promise<boolean>) | undefined;
 export function guardNote(done?: () => Promise<boolean>) {
   finish = done;
 }
+export function finishEditing() {
+  return finish?.() ?? Promise.resolve(true);
+}
 export function defer(action: () => void) {
   if (!finish) return false;
   void finish().then((ok) => {
@@ -20,7 +23,7 @@ export function reveal(d: Destination) {
   if (prefs.board === d.board && show) show(d);
   else {
     next = d;
-    patch({ board: d.board });
+    if (prefs.board !== d.board) patch({ board: d.board });
   }
 }
 export function connect(

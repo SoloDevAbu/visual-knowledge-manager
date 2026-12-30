@@ -3,6 +3,7 @@ import { library } from "../../bookmarks/bridge";
 import { launch } from "../../assets/bridge";
 import { useState } from "react";
 import {
+  Search,
   PanelsTopLeft,
   Star,
   Clock3,
@@ -85,7 +86,13 @@ function Links({ parent }: { parent?: string }) {
     </Pages>
   );
 }
-export function Navigation({ root }: { root?: Place }) {
+export function Navigation({
+  root,
+  find,
+}: {
+  root?: Place;
+  find: (kind: "library" | "smart") => void;
+}) {
   const { w, route, go, show, drop } = useLibrary();
   const [open, set] = useState<string[]>([]);
   const layout = useTheme((s) => s.prefs.layout);
@@ -134,6 +141,16 @@ export function Navigation({ root }: { root?: Place }) {
         {link("home", House)}
         {w && (
           <>
+            {!preview && (
+              <button
+                data-nav=""
+                onClick={() => find("library")}
+                title="Ctrl / Cmd + K"
+              >
+                <Search />
+                Search
+              </button>
+            )}
             {link("all", PanelsTopLeft)}
             {link("favorites", Star)}
             {link("recent", Clock3)}
@@ -204,6 +221,12 @@ export function Navigation({ root }: { root?: Place }) {
               </button>
             </h3>
             <Links />
+            {!preview && (
+              <button data-nav="" onClick={() => find("smart")}>
+                <Search />
+                Smart collections
+              </button>
+            )}
           </>
         )}
       </nav>
