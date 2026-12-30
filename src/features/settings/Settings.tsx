@@ -16,6 +16,10 @@ export function Settings() {
           onChange={toggle}
         />
       </label>
+      <h2>Keyboard</h2>
+      <button onClick={() => window.dispatchEvent(new Event("vkm-shortcuts"))}>
+        Keyboard shortcuts
+      </button>
       <h2>Privacy</h2>
       <button onClick={() => library({ privacy: true })}>
         Bookmark metadata settings

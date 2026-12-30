@@ -41,7 +41,7 @@ fn detail(db: &Connection, w: &str, id: &str) -> Result<Value> {
     ensure(valid_id(w) && valid_id(id))?;
     Ok(db.prepare_cached(&format!("SELECT {FIELDS} FROM bookmarks b JOIN items i ON i.id=b.item WHERE b.workspace=? AND b.item=?"))?.query_row([w,id],row)?)
 }
-fn project(db: &Connection, w: &str, id: &str) -> Result<Value> {
+pub(crate) fn project(db: &Connection, w: &str, id: &str) -> Result<Value> {
     let (seq,url,domain,title,description,meta):(i64,String,String,Option<String>,Option<String>,Option<String>)=
         db.prepare_cached("SELECT seq,original,domain,custom_title,custom_description,metadata FROM bookmarks WHERE workspace=? AND item=?")?
         .query_row([w,id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)))?;

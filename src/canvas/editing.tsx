@@ -316,7 +316,11 @@ export function attach({
       update();
     }
   }
+  function visited(p: Shape) {
+    window.dispatchEvent(new CustomEvent("vkm-visited", { detail: p }));
+  }
   function open(at: Point, style: number, shape?: Shape) {
+    if (shape) visited(shape);
     if (shape?.card?.bookmark) {
       update();
       requestAnimationFrame(() => library({ id: shape.item }));
@@ -727,7 +731,8 @@ export function attach({
       const mod = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
       const action = canvasShortcut(e, k);
-      const nudge = !mod && selected.length && k.startsWith("arrow");
+      const nudge =
+        !mod && !e.altKey && selected.length && k.startsWith("arrow");
       if (!action && !nudge && k !== "escape" && !gesture) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -779,6 +784,7 @@ export function attach({
       centerNote(p);
       select(p.cluster ? [] : [p]);
       if (!locate) open(p, 2, p);
+      else visited(p);
     },
     signal,
   );

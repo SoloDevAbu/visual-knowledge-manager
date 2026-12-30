@@ -249,7 +249,7 @@ impl Body {
     }
 }
 
-pub(super) fn encode(
+pub(crate) fn encode(
     db: &rusqlite::Connection,
     workspace: &str,
     doc: &Value,

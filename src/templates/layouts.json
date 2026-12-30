@@ -1,0 +1,447 @@
+[
+  {
+    "name": "Brainstorming",
+    "category": "Ideas",
+    "description": "Explore a question from four directions, then commit to a small test.",
+    "cards": [
+      [
+        300,
+        135,
+        260,
+        150,
+        1,
+        "How might we…",
+        "Frame one challenge without suggesting a solution."
+      ],
+      [
+        0,
+        0,
+        230,
+        130,
+        4,
+        "Change perspective",
+        "What would a newcomer notice?"
+      ],
+      [
+        0,
+        290,
+        230,
+        130,
+        2,
+        "Remove a constraint",
+        "What becomes possible without a deadline?"
+      ],
+      [
+        630,
+        0,
+        230,
+        130,
+        5,
+        "Build on strengths",
+        "Which existing resource could we reuse?"
+      ],
+      [
+        630,
+        290,
+        230,
+        130,
+        3,
+        "Test one idea",
+        "Choose the smallest useful experiment."
+      ]
+    ],
+    "links": [
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [0, 4]
+    ]
+  },
+  {
+    "name": "Research & references",
+    "category": "Learning",
+    "description": "Pair sources with evidence and trace them back to the working question.",
+    "cards": [
+      [
+        0,
+        0,
+        260,
+        265,
+        1,
+        "Research question",
+        "What would a convincing answer look like?"
+      ],
+      [
+        335,
+        0,
+        230,
+        120,
+        2,
+        "Primary source",
+        "Attach a paper and record the page number."
+      ],
+      [
+        335,
+        165,
+        230,
+        120,
+        2,
+        "Counterpoint",
+        "Locate a source that challenges the premise."
+      ],
+      [
+        640,
+        0,
+        240,
+        120,
+        4,
+        "Evidence",
+        "Separate an observation from its interpretation."
+      ],
+      [
+        640,
+        165,
+        240,
+        120,
+        4,
+        "Caveats",
+        "Check sample size, bias and missing context."
+      ],
+      [
+        0,
+        330,
+        880,
+        110,
+        5,
+        "Synthesis",
+        "Summarize what the evidence supports and identify what remains uncertain."
+      ]
+    ],
+    "links": [
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [2, 4]
+    ]
+  },
+  {
+    "name": "Project planning",
+    "category": "Work",
+    "description": "Move work through a three-stage pipeline with a shared definition of done.",
+    "cards": [
+      [0, 0, 250, 100, 2, "01  Backlog", "Prioritize by impact."],
+      [325, 0, 250, 100, 4, "02  In progress", "Limit work in flight."],
+      [650, 0, 250, 100, 1, "03  Complete", "Confirm acceptance criteria."],
+      [
+        0,
+        135,
+        250,
+        170,
+        0,
+        "Next deliverable",
+        "Name the outcome, owner and due date."
+      ],
+      [
+        325,
+        135,
+        250,
+        170,
+        0,
+        "Current focus",
+        "List blockers and decisions needed."
+      ],
+      [
+        650,
+        135,
+        250,
+        170,
+        0,
+        "Ready for handoff",
+        "Add evidence and follow-up notes."
+      ],
+      [
+        0,
+        350,
+        900,
+        90,
+        5,
+        "Definition of done",
+        "What needs to be true before moving a deliverable to Complete?"
+      ]
+    ],
+    "links": [
+      [0, 1],
+      [1, 2]
+    ]
+  },
+  {
+    "name": "Mind mapping",
+    "category": "Ideas",
+    "description": "Branch from a central concept into two themes with supporting examples.",
+    "cards": [
+      [
+        363,
+        125,
+        204,
+        160,
+        1,
+        "Central concept",
+        "Describe the topic in one sentence."
+      ],
+      [0, 145, 230, 120, 5, "Theme A", "Follow a recurring pattern."],
+      [700, 145, 230, 120, 2, "Theme B", "Consider an alternative pattern."],
+      [0, 0, 230, 95, 5, "Example", "A concrete instance."],
+      [0, 310, 230, 95, 5, "Connection", "An unexpected link."],
+      [700, 0, 230, 95, 2, "Example", "A contrasting instance."],
+      [700, 310, 230, 95, 2, "Connection", "A related discipline."]
+    ],
+    "links": [
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [1, 4],
+      [2, 5],
+      [2, 6]
+    ]
+  },
+  {
+    "name": "Study & revision",
+    "category": "Learning",
+    "description": "Use active recall, check your answers and schedule the next review.",
+    "cards": [
+      [
+        0,
+        0,
+        250,
+        290,
+        5,
+        "Key questions",
+        "Write prompts you can answer without looking at your notes."
+      ],
+      [
+        315,
+        0,
+        290,
+        125,
+        2,
+        "From memory",
+        "Explain the idea in your own words."
+      ],
+      [
+        315,
+        165,
+        290,
+        125,
+        3,
+        "Corrections",
+        "Record misconceptions and missing details."
+      ],
+      [
+        670,
+        0,
+        220,
+        290,
+        1,
+        "Worked example",
+        "Apply the corrected concept to a fresh problem."
+      ],
+      [
+        0,
+        335,
+        890,
+        105,
+        4,
+        "Review schedule",
+        "Set a date to retry the hardest question tomorrow, next week and next month."
+      ]
+    ],
+    "links": [
+      [0, 1],
+      [1, 2],
+      [2, 3]
+    ]
+  },
+  {
+    "name": "Meeting notes",
+    "category": "Work",
+    "description": "Turn discussion into decisions and named follow-up actions.",
+    "cards": [
+      [
+        0,
+        0,
+        860,
+        100,
+        1,
+        "Meeting brief",
+        "Date • participants • desired outcome"
+      ],
+      [
+        0,
+        145,
+        260,
+        270,
+        0,
+        "Agenda",
+        "Prioritize topics and timebox each one."
+      ],
+      [
+        300,
+        145,
+        260,
+        270,
+        2,
+        "Discussion",
+        "Capture important points and questions."
+      ],
+      [600, 145, 260, 115, 5, "Decisions", "Record agreements and rationale."],
+      [600, 305, 260, 110, 4, "Actions", "Owner • deliverable • due date"]
+    ],
+    "links": [[3, 4]]
+  },
+  {
+    "name": "Personal planning",
+    "category": "Personal",
+    "description": "Balance weekly priorities, commitments and time for yourself.",
+    "cards": [
+      [
+        0,
+        0,
+        275,
+        440,
+        1,
+        "This week",
+        "Choose three outcomes that would make the week meaningful."
+      ],
+      [315, 0, 265, 195, 4, "Today", "Pick the smallest useful first step."],
+      [620, 0, 265, 195, 2, "Later", "Set aside ideas that can wait."],
+      [
+        315,
+        235,
+        265,
+        205,
+        5,
+        "Time to recharge",
+        "Reserve a break before the calendar fills up."
+      ],
+      [
+        620,
+        235,
+        265,
+        205,
+        3,
+        "Reflection",
+        "What helped? What will you change next week?"
+      ]
+    ],
+    "links": []
+  },
+  {
+    "name": "Moodboard",
+    "category": "Ideas",
+    "description": "Collect visual references, materials, color cues and a creative direction.",
+    "cards": [
+      [
+        0,
+        0,
+        350,
+        280,
+        5,
+        "Hero reference",
+        "Place a key image here. What mood should it evoke?"
+      ],
+      [385, 0, 230, 115, 3, "Palette", "Name three core tones."],
+      [650, 0, 230, 115, 4, "Light", "Describe the atmosphere."],
+      [
+        385,
+        150,
+        495,
+        130,
+        0,
+        "Type & voice",
+        "Pair a headline sample with a short line of copy."
+      ],
+      [0, 315, 225, 130, 2, "Textures", "Collect material samples."],
+      [
+        260,
+        315,
+        620,
+        130,
+        1,
+        "Creative direction",
+        "Write a one-line brief connecting the strongest references."
+      ]
+    ],
+    "links": []
+  },
+  {
+    "name": "SWOT analysis",
+    "category": "Work",
+    "description": "Compare internal capabilities against external opportunities and risks.",
+    "cards": [
+      [
+        0,
+        0,
+        395,
+        195,
+        1,
+        "Strengths",
+        "Internal • What advantage can we build on?"
+      ],
+      [
+        435,
+        0,
+        395,
+        195,
+        3,
+        "Weaknesses",
+        "Internal • Which gaps slow us down?"
+      ],
+      [
+        0,
+        235,
+        395,
+        195,
+        2,
+        "Opportunities",
+        "External • Which change could create an opening?"
+      ],
+      [
+        435,
+        235,
+        395,
+        195,
+        4,
+        "Threats",
+        "External • What might undermine the plan?"
+      ]
+    ],
+    "links": []
+  },
+  {
+    "name": "Content planning",
+    "category": "Work",
+    "description": "Build an editorial brief and follow it through publication and review.",
+    "cards": [
+      [0, 0, 250, 115, 5, "Audience", "What does the reader need?"],
+      [320, 0, 250, 115, 1, "Story angle", "Write a working headline."],
+      [640, 0, 250, 115, 2, "Distribution", "Pick channels and formats."],
+      [0, 165, 250, 230, 0, "Outline", "Hook • main points • call to action"],
+      [320, 165, 250, 230, 4, "Production", "Author • assets • review date"],
+      [
+        640,
+        165,
+        250,
+        230,
+        3,
+        "After publication",
+        "Record feedback and measure the intended outcome."
+      ]
+    ],
+    "links": [
+      [0, 1],
+      [1, 2],
+      [3, 4],
+      [4, 5]
+    ]
+  }
+]

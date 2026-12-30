@@ -108,7 +108,7 @@ export function network(
     }
   }
   function queue() {
-    frame ||= requestAnimationFrame(draw);
+    if (!controller.signal.aborted) frame ||= requestAnimationFrame(draw);
   }
   function fit(reset = false) {
     if (!pts.length) return;
@@ -262,6 +262,7 @@ export function network(
     },
     dispose() {
       controller.abort();
+      worker.onmessage = worker.onerror = null;
       worker.terminate();
       observer.disconnect();
       cancelAnimationFrame(frame);

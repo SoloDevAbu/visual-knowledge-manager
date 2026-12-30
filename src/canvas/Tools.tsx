@@ -238,6 +238,7 @@ export function Tools(props: Props) {
       aria-label={label}
       aria-pressed={active}
       disabled={disabled}
+      data-command={key}
       onClick={() => run(key)}
     >
       <Icon />

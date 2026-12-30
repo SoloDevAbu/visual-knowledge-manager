@@ -249,6 +249,11 @@ export class WindowLoader {
     }
     this.redraw();
   }
+  reload() {
+    clearTimeout(this.refinement);
+    this.filled = this.active = this.next = undefined;
+    this.redraw();
+  }
   dispose() {
     clearTimeout(this.refinement);
     this.stopped = true;

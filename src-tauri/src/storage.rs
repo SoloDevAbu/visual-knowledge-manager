@@ -4,7 +4,7 @@ pub mod canvas;
 pub mod destination;
 pub mod edits;
 pub mod graph;
-mod notes;
+pub(crate) mod notes;
 pub mod organization;
 mod preferences;
 mod records;

@@ -40,6 +40,7 @@ import { Content } from "../features/library/Content";
 import { Panels, DetailsForm } from "../features/library/Panel";
 import type { Place } from "../data/organization";
 
+const Productivity = lazy(() => import("../productivity/Productivity"));
 const SearchHost = lazy(() => import("../search/SearchHost"));
 function Status() {
   const saving = useTheme((s) => s.saving);
@@ -143,47 +144,6 @@ export function Shell() {
   function create(folder = false) {
     show({ mode: "new", kind: folder ? "folder" : "board", parent });
   }
-  useEffect(() => {
-    function key(e: globalThis.KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        panel ||
-        e.isComposing ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLElement && e.target.isContentEditable)
-      )
-        return;
-      const k = e.key.toLowerCase();
-      if (e.ctrlKey || e.metaKey) {
-        if (
-          k === "k" &&
-          w &&
-          status.startsWith("Local") &&
-          !e.altKey &&
-          !e.shiftKey &&
-          !document.querySelector("dialog[open]")
-        ) {
-          e.preventDefault();
-          find("library");
-        }
-        if (k === "b") {
-          e.preventDefault();
-          collapse();
-        }
-        if (k === "n" && w && ready) {
-          e.preventDefault();
-          create(e.shiftKey);
-        }
-      } else if (k === "f2" && current && !settings) {
-        e.preventDefault();
-        show({ mode: "rename", node: current });
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
   const change: Controller["change"] = async (n, action) => {
     if (defer(() => void change(n, action))) return;
     const origin = navigation.current;
@@ -288,6 +248,14 @@ export function Shell() {
               {typeof route === "string" && names[route]}
             </div>
             <Status />
+            {ready && (
+              <Suspense>
+                <Productivity
+                  {...{ collapse, create }}
+                  find={() => find("library")}
+                />
+              </Suspense>
+            )}
             <button
               className="theme"
               aria-label={dark ? "Use light theme" : "Use dark theme"}
