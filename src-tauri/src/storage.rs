@@ -7,7 +7,7 @@ pub mod destination;
 pub mod documents;
 pub mod edits;
 pub mod graph;
-mod notes;
+pub(crate) mod notes;
 pub mod organization;
 pub mod portable;
 mod preferences;
@@ -29,7 +29,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 12;
+pub const VERSION: i64 = 13;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; 10] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
@@ -150,6 +150,26 @@ fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
         ))
         .map_err(|_| Error::Migration)?;
         tx.pragma_update(None, "user_version", 12)?;
+    }
+    if old < 13 {
+        // Development builds installed these extensions independently on first
+        // use. Preserve existing rows and fail the upgrade on incompatible DDL.
+        tx.execute_batch(concat!(
+            include_str!("inbox/inbox.sql"),
+            "\n",
+            include_str!("templates/catalog.sql"),
+            "\n",
+            include_str!("native/productivity.sql")
+        ))
+        .map_err(|_| Error::Migration)?;
+        tx.prepare(
+            "SELECT c.seq,c.workspace,c.item,c.kind,c.state,c.receipt,d.singleton,d.workspace,d.board,
+                    t.id,t.workspace,t.name,t.preview,t.body,t.version,s.id,s.data
+             FROM capture_entries c INDEXED BY capture_recent, capture_destination d,
+                  board_templates t INDEXED BY template_names, productivity_session s LIMIT 0",
+        )
+        .map_err(|_| Error::Migration)?;
+        tx.pragma_update(None, "user_version", 13)?;
     }
     preferences::read(&tx)?;
     check(&tx)?;

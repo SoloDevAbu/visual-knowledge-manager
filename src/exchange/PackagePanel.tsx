@@ -7,6 +7,8 @@ type Report = {
   boards: number;
   items: number;
   assets: number;
+  captures: number;
+  templates: number;
   missing: number;
   bytes: number;
 };
@@ -206,7 +208,8 @@ export function PackagePanel({ workspace, board, busy, done, open }: Props) {
             </strong>
             <p>
               {r.boards} boards · {r.items} items · {r.assets} assets ·{" "}
-              {r.missing} unresolved · {r.bytes.toLocaleString()} bytes
+              {r.captures} captures · {r.templates} templates · {r.missing}{" "}
+              unresolved · {r.bytes.toLocaleString()} bytes
             </p>
             {review ? (
               <>

@@ -250,10 +250,13 @@ export class WindowLoader {
       if (this.active && intersects(this.active, p)) this.scene.add(p);
     // Invalidate a partial page chain. A complete window can be patched in place.
     if (this.running || this.limited || this.scene.size === capacity) {
-      this.filled = undefined;
-      this.active = undefined;
-      this.next = undefined;
+      return this.reload();
     }
+    this.redraw();
+  }
+  reload() {
+    clearTimeout(this.refinement);
+    this.filled = this.active = this.next = undefined;
     this.redraw();
   }
   dispose() {

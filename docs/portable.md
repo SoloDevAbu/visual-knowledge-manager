@@ -4,10 +4,10 @@ A `.vkm` file transfers a snapshot into a **new workspace**. An import never rep
 
 ## Scope
 
-- Workspace exports include projects, folders, collections and membership, boards and cameras, all items and structured documents, file references, bookmarks and overrides, drawing and container geometry, annotations, relationships and live connectors, tags, fields, smart collections and saved searches.
-- A board export includes its folder lineage, collection membership, placed items and their assets, annotations, applicable tags and fields, and edges between included items. Other boards, saved queries and unplaced items stay behind. An internal note mention outside the selection becomes an unavailable reference in the new workspace.
+- Workspace exports include projects, folders, collections and membership, boards and cameras, all items and structured documents, file references, bookmarks and overrides, drawing and container geometry, annotations, relationships and live connectors, tags, fields, smart collections, saved searches, custom board templates and all quick captures (inbox, archived and filed).
+- A board export includes its folder lineage, collection membership, placed items and their assets, annotations, applicable tags and fields, and edges between included items. Other boards, saved queries, custom templates, capture state and unplaced items stay behind. A placed capture still transfers as an ordinary item. An internal note mention outside the selection becomes an unavailable reference in the new workspace.
 - Managed file bytes are included once per distinct hash. Choose **embed** to verify and copy linked files as managed data. Missing or changed sources stop that export. With embedding off, linked assets retain the filename, hash and references but require relinking. No source path grants access on the receiving device. Legacy metadata-only assets remain metadata-only.
-- Bookmark cache images, generated indexes, extracted search text, private settings, search history, transient UI state and undo history are excluded. No external requests occur. Filenames, bookmark URLs, note bodies and other user-authored fields can still disclose private information.
+- Bookmark cache images, generated indexes, extracted search text, private settings, search history, capture destination, tabs, command pins, shortcut preferences, other transient UI state and undo history are excluded. No external requests occur. Filenames, bookmark URLs, note bodies and other user-authored fields can still disclose private information.
 
 ## Binary layout
 
@@ -20,6 +20,13 @@ The format is an uncompressed stream with no arbitrary archive paths, symlinks, 
 5. The final 32 raw bytes are SHA-256 of everything preceding the footer. Additional bytes are invalid.
 
 Limits are 64 GiB per package, 2 GiB framed records, 1 MiB per frame, 1,000,000 records and 100,000 asset rows. Document, placement, hierarchy and annotation validators enforce their smaller domain limits. File I/O uses 128 KiB blocks. The in-memory inventory scales with unique assets. Budget free space for staged records, embedded bytes, SQLite growth and WAL.
+
+### Schema 13 workspace records
+
+Earlier v1 packages without these optional rows remain readable. Older readers reject unfamiliar rows. Board-only packages cannot carry either record.
+
+- `capture[item,kind,state]` entries appear in capture sequence order. A restore generates fresh retry receipts and verifies file and bookmark identities. No global capture routing changes.
+- `template[id,name,version,part,last,bodyFragment]` entries follow all other rows. Consecutive parts start at zero and end with `last=1` (otherwise zero). Fragments contain 131,072 Unicode characters each except the final one, which can be shorter. At most 16 parts and 2 MiB of UTF-8 are allowed per snapshot. Versions 1 and 2 are accepted. Import remaps internal and external item links, group keys, connectors and assets, regenerates gallery previews and applies the layout inside a rolled-back savepoint to check placement and relationship invariants.
 
 ## Restore guarantees
 

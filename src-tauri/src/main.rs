@@ -1,14 +1,22 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #[path = "native/bookmarks.rs"]
 mod bookmarks;
+#[path = "native/capture.rs"]
+mod capture;
 #[path = "native/exchange.rs"]
 mod exchange;
+#[path = "native/inbox.rs"]
+mod inbox;
 #[path = "native/indexing.rs"]
 mod indexing;
 #[path = "native/preview.rs"]
 mod preview;
+#[path = "native/productivity.rs"]
+mod productivity;
 #[path = "native/search.rs"]
 mod search;
+#[path = "native/templates.rs"]
+mod templates;
 #[path = "native/transfers.rs"]
 mod transfers;
 
@@ -122,7 +130,11 @@ fn main() {
         .manage(search::Searches::default())
         .manage(indexing::Indexing::default())
         .register_asynchronous_uri_scheme_protocol("vkm-media", preview::media)
-        .on_window_event(transfers::drops)
+        .manage(capture::Capture::default())
+        .on_window_event(|window, event| {
+            transfers::drops(window, event);
+            capture::events(window, event);
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             let queued = std::sync::Arc::new(AtomicBool::new(false));
@@ -148,6 +160,7 @@ fn main() {
                     })
                 });
             app.manage(workers);
+            capture::setup(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -156,6 +169,14 @@ fn main() {
             exchange::documents,
             exchange::source_bytes,
             exchange::exchange_bytes,
+            productivity::productivity,
+            capture::capture_save,
+            capture::capture_control,
+            capture::capture_pick,
+            capture::capture_shortcut,
+            inbox::capture_targets,
+            inbox::inbox,
+            templates::templates,
             search::universal_search,
             indexing::index_next,
             indexing::index_read,
@@ -182,8 +203,9 @@ fn main() {
                 match &event {
                     tauri::RunEvent::WindowEvent {
                         event: tauri::WindowEvent::CloseRequested { api, .. },
+                        label,
                         ..
-                    } => api.prevent_close(),
+                    } if label == "main" => api.prevent_close(),
                     tauri::RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
                     _ => return,
                 }
@@ -193,6 +215,7 @@ fn main() {
                 return;
             }
             if let tauri::RunEvent::Exit = event {
+                capture::shutdown(app);
                 app.state::<transfers::Transfers>().cancel();
                 app.state::<exchange::Sessions>().stop();
                 let _ = app.state::<search::Searches>().cancel(None);

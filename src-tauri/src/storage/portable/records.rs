@@ -68,6 +68,8 @@ pub(super) enum Row {
     Tag(String, String, Option<String>),
     Assign(String, String, String),
     Field(String, String, String, String, String),
+    Capture(String, String, String),
+    Template(String, String, u8, u8, u8, String),
     Saved(String, String, u8, String),
 }
 
@@ -120,5 +122,6 @@ const SELECT:&[&str]=&[
     "SELECT json_object('tag',json_array(id,name,color)) FROM search_tags WHERE w=?1 AND (?2 IS NULL OR id IN (SELECT tag FROM search_links WHERE w=?1 AND seq IN included_docs))",
     "SELECT json_object('assign',json_array(d.scope,d.id,l.tag)) FROM search_links l JOIN search_docs d USING(w,seq) WHERE d.w=?1 AND d.seq IN included_docs",
     "SELECT json_object('field',json_array(d.scope,d.id,f.name,f.kind,f.value)) FROM search_fields f JOIN search_docs d USING(w,seq) WHERE d.w=?1 AND d.seq IN included_docs",
+    "SELECT json_object('capture',json_array(item,kind,state)) FROM capture_entries WHERE workspace=?1 AND ?2 IS NULL ORDER BY seq",
     "SELECT json_object('saved',json_array(id,name,smart,query)) FROM search_saved WHERE w=?1 AND ?2 IS NULL",
 ];

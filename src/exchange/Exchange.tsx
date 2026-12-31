@@ -14,8 +14,10 @@ const Documents = lazy(() =>
   import("../documents/Documents").then((m) => ({ default: m.Documents })),
 );
 export default function Exchange({
+  initial,
   close,
 }: {
+  initial: string;
   close: (changed: boolean) => void;
 }) {
   const { w, current, go } = useLibrary();
@@ -27,7 +29,7 @@ export default function Exchange({
   const [selection] = useState(() =>
     active?.data.target.board === board ? (active?.selection?.() ?? []) : [],
   );
-  const [tab, set] = useState(board ? "Board" : w ? "Documents" : "Package");
+  const [tab, set] = useState(initial);
   const [running, busy] = useState(false);
   const changed = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);

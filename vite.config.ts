@@ -5,9 +5,15 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   build: {
     rolldownOptions: {
+      input: { main: "index.html", Capture: "capture.html" },
       output: {
         codeSplitting: {
           groups: [
+            {
+              name: "runtime",
+              includeDependenciesRecursively: false,
+              test: /node_modules\/(react|react-dom|scheduler)\//,
+            },
             {
               name: "storage",
               includeDependenciesRecursively: false,

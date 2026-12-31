@@ -40,7 +40,7 @@ import { Content } from "../features/library/Content";
 import { Panels, DetailsForm } from "../features/library/Panel";
 import type { Place } from "../data/organization";
 
-const Exchange = lazy(() => import("../exchange/Exchange"));
+const Productivity = lazy(() => import("../productivity/Productivity"));
 const SearchHost = lazy(() => import("../search/SearchHost"));
 function Status() {
   const saving = useTheme((s) => s.saving);
@@ -89,8 +89,7 @@ export function Shell() {
   const mutate = useTheme((s) => s.mutate);
   const status = useTheme((s) => s.status);
   const storageError = useTheme((s) => s.error);
-  const [exchange, display] = useState(false),
-    [epoch, refresh] = useState(0);
+  const [epoch, refresh] = useState(0);
   const [page, set] = useState<Route>("home");
   const [panel, open] = useState<Panel>();
   const [error, fail] = useState("");
@@ -146,48 +145,6 @@ export function Shell() {
   function create(folder = false) {
     show({ mode: "new", kind: folder ? "folder" : "board", parent });
   }
-  useEffect(() => {
-    function key(e: globalThis.KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        panel ||
-        exchange ||
-        e.isComposing ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLElement && e.target.isContentEditable)
-      )
-        return;
-      const k = e.key.toLowerCase();
-      if (e.ctrlKey || e.metaKey) {
-        if (
-          k === "k" &&
-          w &&
-          status.startsWith("Local") &&
-          !e.altKey &&
-          !e.shiftKey &&
-          !document.querySelector("dialog[open]")
-        ) {
-          e.preventDefault();
-          find("library");
-        }
-        if (k === "b") {
-          e.preventDefault();
-          collapse();
-        }
-        if (k === "n" && w && ready) {
-          e.preventDefault();
-          create(e.shiftKey);
-        }
-      } else if (k === "f2" && current && !settings) {
-        e.preventDefault();
-        show({ mode: "rename", node: current });
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
   const change: Controller["change"] = async (n, action) => {
     if (defer(() => void change(n, action))) return;
     const origin = navigation.current;
@@ -293,16 +250,13 @@ export function Shell() {
             </div>
             <Status />
             {ready && (
-              <button
-                aria-label="Import and export"
-                title="Import and export"
-                onClick={() => {
-                  const start = () => display(true);
-                  if (!defer(start)) start();
-                }}
-              >
-                ⇅
-              </button>
+              <Suspense>
+                <Productivity
+                  {...{ collapse, create }}
+                  refreshBoard={() => refresh((n) => n + 1)}
+                  find={() => find("library")}
+                />
+              </Suspense>
             )}
             <button
               className="theme"
@@ -407,16 +361,6 @@ export function Shell() {
             </div>
           )}
         </main>
-        {exchange && (
-          <Suspense>
-            <Exchange
-              close={(changed) => {
-                display(false);
-                if (changed) refresh((n) => n + 1);
-              }}
-            />
-          </Suspense>
-        )}
         {search && (
           <Suspense>
             <SearchHost

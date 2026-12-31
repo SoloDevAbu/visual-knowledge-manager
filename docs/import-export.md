@@ -1,6 +1,6 @@
 # Moving work between installations
 
-Open **Import and export** in the header. Finish active edits first. The desktop app uses native pickers. Browser preview supports only board downloads.
+Open **Import and export** in the header or choose **Export board**, **Import files or export notes** or **Import or export portable package** from the command palette. The active note must save successfully before the transfer opens. Tab shortcuts pause while the dialog is open. The desktop app uses native pickers. Browser preview supports only board downloads.
 
 | Source                                               | Destination                             | Behavior                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@ Open **Import and export** in the header. Finish active edits first. The desktop
 - Native capabilities expire after 30 minutes of inactivity. Only the main window can request transfers. Rust owns paths, checks regular files and rejects unsafe names, symlinks and application data paths. Binary chunks stay under the 256 KiB IPC limit. New files publish without overwriting. Cancellation discards staged output. A forced exit may leave temporary files in an external destination. Package import has separate recovery receipts.
 - Choose up to 10,000 entries, 32 directory levels and UTF-8 text sources up to 480 KiB. The editor's 160 KiB structured limit still applies. Split large notes before importing. Only selected, unambiguous relative links can resolve. Bookmark HTML is read in a detached template. Standalone HTML has a restrictive CSP. Folder exports allow 10,000 notes, 4 MiB each and 1 GiB total.
 - Loose imports commit per record. Cancellation keeps completed records. Failed card creation after file registration can leave an unplaced asset. Review failures before retrying. Duplicate suggestions by note title or bookmark URL are not proof of identical content. Packages validate and commit as one transaction.
-- No migration or additional Tauri permissions. After Phase 13 merges, reconcile templates, inbox, relevant productivity records, command palette actions and unsaved tab guards before shipping. Phase 15 can reuse the bounded package reader and staging protocol. The transfer format does not replace a backup.
+- Uses schema 13 without another migration or additional Tauri permissions. Entire-workspace packages preserve custom templates and inbox, archived and filed capture records. Board-only packages transfer placed items without the capture queue. Open tabs, commands, keyboard bindings and the global capture destination stay local. Phase 15 can reuse the bounded package reader and staging protocol. The transfer format does not replace a backup.
 
 ## Measurements
 

@@ -51,26 +51,26 @@ impl Vector {
 #[serde(deny_unknown_fields, default)]
 pub struct Org {
     #[serde(skip_serializing_if = "Option::is_none")]
-    kind: Option<String>,
+    pub(crate) kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) inner: Option<String>,
+    pub(crate) inner: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) path: Vec<String>,
+    pub(crate) path: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rank: Option<i32>,
     locked: bool,
     collapsed: bool,
-    hidden: bool,
+    pub(crate) hidden: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Art {
+pub(crate) struct Art {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vector: Option<Vector>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub org: Option<Org>,
 }
-pub(super) fn validate(e: &Edit) -> Result<usize> {
+pub(crate) fn validate(e: &Edit) -> Result<usize> {
     if let Some(v) = &e.vector {
         ensure(
             e.style == 1
@@ -106,7 +106,7 @@ pub(super) fn validate(e: &Edit) -> Result<usize> {
         .and_then(|v| v.points.as_ref())
         .map_or(0, |p| p.len() * 2))
 }
-pub(super) fn write(
+pub(crate) fn write(
     db: &Connection,
     e: &Edit,
     t: &BoardRef,
@@ -178,7 +178,7 @@ pub(super) fn write(
 }
 // Verify the resulting hierarchy once per touched root, after all chunks and
 // before commit. Prefix equality rules out cycles and missing intermediate parents.
-pub(super) fn check(db: &Connection, board: &str, roots: HashSet<String>) -> Result<()> {
+pub(crate) fn check(db: &Connection, board: &str, roots: HashSet<String>) -> Result<()> {
     let mut stmt=db.prepare_cached("SELECT id,json_extract(art,'$.org') FROM placements WHERE board=? AND cluster=? LIMIT 12001")?;
     for root in roots {
         let mut members = HashMap::new();

@@ -96,6 +96,8 @@ export function canvasFixture({
     __TAURI_INTERNALS__: {
       async invoke(cmd: string, args: { request: string }) {
         if (cmd === "editing") return null;
+        if (cmd === "productivity")
+          return { tabs: [], pinned: [], recent: [], keys: {} };
         if (cmd === "initialize")
           return {
             version: "fixture",

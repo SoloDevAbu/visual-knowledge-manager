@@ -13,6 +13,8 @@ test("simulated native package review, cancellation, and fresh workspace confirm
       boards: 4,
       items: 21,
       assets: 7,
+      captures: 3,
+      templates: 2,
       bytes: 1200,
       missing: 1,
     };
@@ -38,6 +40,7 @@ test("simulated native package review, cancellation, and fresh workspace confirm
   await click("Import and export");
   await click("Choose .vkm file…");
   await expect(page.getByText(/Review import/)).toContainText("Field journal");
+  await expect(page.getByText(/3 captures · 2 templates/)).toBeVisible();
   await expect(page.getByText(/1 unresolved/)).toBeVisible();
   const ops = () => page.evaluate(() => Reflect.get(window, "ops"));
   expect(await ops()).toEqual(["package", "inspect"]);

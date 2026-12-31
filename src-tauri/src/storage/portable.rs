@@ -29,6 +29,8 @@ const MAX_DATA: u64 = 2 << 30;
 const MAX_ROWS: usize = 1_000_000;
 const MAX_ASSETS: usize = 100_000;
 const MAX_RECORD: usize = 1 << 20;
+const TEMPLATE_CHARS: usize = 131072;
+const TEMPLATE_BYTES: usize = 2 << 20;
 const BLOCK: usize = 128 * 1024;
 type Progress<'a> = &'a dyn Fn(u64, u64);
 
@@ -46,7 +48,17 @@ struct Blob {
     bytes: u64,
     media: String,
 }
+struct PartialTemplate {
+    id: String,
+    name: String,
+    version: u8,
+    next: u8,
+    bytes: usize,
+}
 struct Inventory {
+    captures: usize,
+    templates: usize,
+    partial: Option<PartialTemplate>,
     manifest: Manifest,
     blobs: BTreeMap<String, Blob>,
     records: usize,
@@ -86,6 +98,9 @@ impl Inventory {
                 && manifest.board.as_deref().is_none_or(valid_id),
         )?;
         Ok(Self {
+            captures: 0,
+            templates: 0,
+            partial: None,
             manifest,
             blobs: BTreeMap::new(),
             records: 0,
@@ -102,7 +117,51 @@ impl Inventory {
         self.metadata += 4 + len as u64;
         ensure(len <= MAX_RECORD && self.records <= MAX_ROWS && self.metadata <= MAX_DATA)?;
         ensure((self.records == 1) == matches!(row, Row::Workspace(..)))?;
+        ensure(self.partial.is_none() || matches!(row, Row::Template(..)))?;
         match row {
+            Row::Capture(id, kind, state) => {
+                ensure(
+                    self.manifest.board.is_none()
+                        && valid_id(id)
+                        && matches!(kind.as_str(), "file" | "bookmark" | "text" | "note")
+                        && matches!(state.as_str(), "inbox" | "filed" | "archived"),
+                )?;
+                self.captures += 1;
+            }
+            Row::Template(id, name, version, part, last, fragment) => {
+                ensure(
+                    self.manifest.board.is_none()
+                        && valid_id(id)
+                        && title_ok(name)
+                        && matches!(version, 1 | 2)
+                        && *part < 16
+                        && *last <= 1,
+                )?;
+                let count = fragment.chars().count();
+                ensure(
+                    count > 0 && count <= TEMPLATE_CHARS && (*last == 1 || count == TEMPLATE_CHARS),
+                )?;
+                let current = self.partial.get_or_insert_with(|| PartialTemplate {
+                    id: id.clone(),
+                    name: name.clone(),
+                    version: *version,
+                    next: 0,
+                    bytes: 0,
+                });
+                ensure(
+                    current.id == *id
+                        && current.name == *name
+                        && current.version == *version
+                        && current.next == *part,
+                )?;
+                current.next += 1;
+                current.bytes += fragment.len();
+                ensure(current.bytes <= TEMPLATE_BYTES)?;
+                if *last == 1 {
+                    self.partial = None;
+                    self.templates += 1;
+                }
+            }
             Row::Board(id, ..) => {
                 ensure(self.manifest.board.as_ref().is_none_or(|b| b == id))?;
                 self.boards += 1;
@@ -157,9 +216,10 @@ impl Inventory {
         Ok(false)
     }
     fn summary(&self, workspace: &str, checksum: &str, bytes: u64) -> Result<Value> {
+        ensure(self.partial.is_none())?;
         ensure(self.records > 0 && (self.manifest.board.is_none() || self.boards == 1))?;
         Ok(
-            json!({"workspace":workspace,"title":self.manifest.title,"boards":self.boards,"items":self.items,"assets":self.assets,"bytes":bytes,"missing":self.missing,"checksum":checksum}),
+            json!({"workspace":workspace,"captures":self.captures,"templates":self.templates,"title":self.manifest.title,"boards":self.boards,"items":self.items,"assets":self.assets,"bytes":bytes,"missing":self.missing,"checksum":checksum}),
         )
     }
 }
@@ -245,6 +305,41 @@ pub fn export(
             if inv.records.is_multiple_of(256) {
                 progress(sink.bytes, 0)
             }
+        }
+    }
+    // A template snapshot can be larger than a record. Split at Unicode
+    // boundaries before JSON quoting, keeping at most one snapshot in memory.
+    if board.is_none() {
+        let mut stmt = tx.prepare(
+            "SELECT id,name,version,body FROM board_templates WHERE workspace=? ORDER BY id",
+        )?;
+        let mut rows = stmt.query([workspace])?;
+        while let Some(row) = rows.next()? {
+            let id: String = row.get(0)?;
+            let name: String = row.get(1)?;
+            let version: u8 = row.get(2)?;
+            let body: String = row.get(3)?;
+            ensure(!body.is_empty() && body.len() <= TEMPLATE_BYTES)?;
+            let mut rest = body.as_str();
+            for part in 0..16 {
+                check(cancel)?;
+                let end = rest
+                    .char_indices()
+                    .nth(TEMPLATE_CHARS)
+                    .map_or(rest.len(), |(i, _)| i);
+                let (fragment, tail) = rest.split_at(end);
+                let data =
+                    json!({"template":[id,name,version,part,u8::from(tail.is_empty()),fragment]})
+                        .to_string();
+                inv.track(&parse(data.as_bytes())?, data.len())?;
+                sink.frame(data.as_bytes())?;
+                rest = tail;
+                if rest.is_empty() {
+                    break;
+                }
+            }
+            ensure(rest.is_empty())?;
+            progress(sink.bytes, 0);
         }
     }
     sink.frame(&[])?;

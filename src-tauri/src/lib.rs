@@ -3,6 +3,8 @@ pub mod domain;
 pub mod error;
 pub mod exchange;
 pub mod files;
+pub mod inbox;
 pub mod search;
 pub mod storage;
+pub mod templates;
 pub mod worker;

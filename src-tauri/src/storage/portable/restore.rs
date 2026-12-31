@@ -4,14 +4,29 @@ use crate::{
     bookmarks::{self, html::Metadata},
     domain::{valid_revision, Fields},
     search,
+    templates::Layout,
 };
 use rusqlite::{Connection, TransactionBehavior};
+
+fn wire_style(style: &str) -> Result<String> {
+    let s: Style = parse(style.as_bytes())?;
+    ensure(
+        s.route < 3
+            && s.color < 6
+            && (1..=6).contains(&s.width)
+            && s.dash < 3
+            && s.label.len() <= 128
+            && !s.label.contains(char::is_control),
+    )?;
+    Ok(json!(s).to_string())
+}
 
 struct Context<'a> {
     tx: &'a Connection,
     workspace: &'a str,
     salt: &'a [u8; 32],
     manifest: &'a Manifest,
+    template_body: String,
 }
 impl Context<'_> {
     // The private random salt keeps cross-table keys consistent without a
@@ -39,7 +54,97 @@ impl Context<'_> {
         }
         Ok(())
     }
-    fn insert(&self, row: Row) -> Result<()> {
+    fn template(&self, id: &str, name: &str, version: u8, raw: &str) -> Result<()> {
+        let mut layout: Layout = parse(raw.as_bytes())?;
+        ensure(
+            (1..=128).contains(&layout.cards.len())
+                && layout.items.len() <= layout.cards.len()
+                && layout.links.len() <= 256
+                && layout.wires.len() <= 256,
+        )?;
+        let key = |v: &str| self.remap(v);
+        let mut items = std::collections::BTreeMap::new();
+        for (old, mut item) in layout.items {
+            ensure(
+                title_ok(&item.title)
+                    && item.text.len() <= 65536
+                    && (usize::from(item.note.is_some())
+                        + usize::from(item.asset.is_some())
+                        + usize::from(item.bookmark.is_some()))
+                        <= 1,
+            )?;
+            if let Some((v, raw, plain)) = &mut item.note {
+                ensure(matches!(*v, 2 | 3) && raw.len() <= 163840)?;
+                let mut doc: Value = parse(raw.as_bytes())?;
+                self.rewrite(&mut doc, 0)?;
+                (*raw, *plain) = notes::encode(self.tx, self.workspace, &doc, &item.text)?;
+            }
+            if let Some(asset) = &mut item.asset {
+                *asset = key(asset)?;
+                ensure(
+                    self.tx
+                        .prepare_cached("SELECT 1 FROM file_assets WHERE workspace=? AND id=?")?
+                        .exists([self.workspace, asset.as_str()])?,
+                )?;
+            }
+            if let Some(b) = &mut item.bookmark {
+                let url = bookmarks::parse(&b.original)?;
+                b.normalized = url.as_str().to_owned();
+                b.domain = url.host_str().ok_or(Error::Invalid)?.to_owned();
+                ensure(
+                    b.custom_title.as_deref().is_none_or(title_ok)
+                        && b.description.as_ref().is_none_or(|d| d.len() <= 1024)
+                        && item.text.len() <= 1024,
+                )?;
+            }
+            items.insert(key(&old)?, item);
+        }
+        layout.items = items;
+        let mut used = std::collections::HashSet::new();
+        for card in &mut layout.cards {
+            card.id = key(&card.id)?;
+            card.item = key(&card.item)?;
+            used.insert(card.item.clone());
+            if let Some(token) = &mut card.cluster {
+                *token = key(token)?;
+            }
+            if let Some(art) = &mut card.art {
+                ensure(version == 2 && json!(&art).to_string().len() <= 32768)?;
+                if let Some(org) = &mut art.org {
+                    for token in org.path.iter_mut().chain(org.inner.iter_mut()) {
+                        *token = key(token)?;
+                    }
+                }
+            }
+        }
+        ensure(used.len() == layout.items.len())?;
+        let mut edges = std::collections::HashSet::new();
+        for (edge, a, b, _) in &mut layout.links {
+            *edge = key(edge)?;
+            ensure(edges.insert(edge.clone()))?;
+            *a = key(a)?;
+            *b = key(b)?;
+        }
+        for (edge, a, b, raw) in &mut layout.wires {
+            *edge = key(edge)?;
+            *a = key(a)?;
+            *b = key(b)?;
+            *raw = wire_style(raw)?;
+        }
+        let preview = layout.preview();
+        let body = serde_json::to_string(&layout).map_err(|_| Error::Invalid)?;
+        ensure(body.len() <= TEMPLATE_BYTES && preview.len() <= 16384)?;
+        // Exercise the exact template placement, group and edge checks in a
+        // savepoint. A failure aborts the outer workspace restore transaction.
+        self.tx.execute_batch("SAVEPOINT verify_template")?;
+        layout.apply(self.tx, self.workspace, None, name)?;
+        self.tx
+            .execute_batch("ROLLBACK TO verify_template; RELEASE verify_template")?;
+        self.tx.prepare_cached("INSERT INTO board_templates(id,workspace,name,preview,body,version) VALUES(?,?,?,?,?,?)")?
+          .execute(params![key(id)?,self.workspace,name,preview,body,version])?;
+        Ok(())
+    }
+    fn insert(&mut self, row: Row) -> Result<()> {
         use Row::*;
         let tx = self.tx;
         let w = self.workspace;
@@ -273,16 +378,8 @@ impl Context<'_> {
                 }
             }
             Wire(id, board, edge, a, b, style) => {
-                let s: Style = parse(style.as_bytes())?;
-                ensure(
-                    s.route < 3
-                        && s.color < 6
-                        && (1..=6).contains(&s.width)
-                        && s.dash < 3
-                        && s.label.len() <= 128
-                        && !s.label.contains(char::is_control),
-                )?;
-                tx.prepare_cached("INSERT INTO connectors(id,board,edge,a,b,style,revision) VALUES(?,?,?,?,?,?,1)")?.execute(params![key(&id)?,key(&board)?,key(&edge)?,key(&a)?,key(&b)?,json!(s).to_string()])?;
+                let style = wire_style(&style)?;
+                tx.prepare_cached("INSERT INTO connectors(id,board,edge,a,b,style,revision) VALUES(?,?,?,?,?,?,1)")?.execute(params![key(&id)?,key(&board)?,key(&edge)?,key(&a)?,key(&b)?,style])?;
             }
             Annotation(asset, hash, page, id, raw) => {
                 ensure(hash_ok(&hash) && page <= 5000 && raw.len() <= 65536)?;
@@ -301,6 +398,18 @@ impl Context<'_> {
             Field(scope, id, name, kind, value) => catalog(
                 json!({"op":"field","item":{"scope":scope,"id":key(&id)?},"name":name,"kind":kind,"value":value}),
             )?,
+            Capture(item, kind, state) => {
+                // Retry tickets are specific to the old installation.
+                tx.prepare_cached("INSERT INTO capture_entries(workspace,item,kind,state,receipt) VALUES(?,?,?,?,randomblob(32))")?
+                    .execute(params![w,key(&item)?,kind,state])?;
+            }
+            Template(id, name, version, _, last, fragment) => {
+                self.template_body.push_str(&fragment);
+                if last == 1 {
+                    self.template(&id, &name, version, &self.template_body)?;
+                    self.template_body.clear();
+                }
+            }
             Saved(id, name, smart, raw) => {
                 ensure(smart <= 1 && self.manifest.board.is_none())?;
                 let mut q: search::Query = parse(raw.as_bytes())?;
@@ -329,7 +438,8 @@ pub(super) fn apply(
         db.0.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let id = stage.id.clone();
     let salt = stage.salt;
-    let context = Context {
+    let mut context = Context {
+        template_body: String::new(),
         tx: &tx,
         workspace: &id,
         salt: &salt,
@@ -348,6 +458,16 @@ pub(super) fn apply(
         context.insert(parse(&b)?)?;
     }
     drop(input);
+    if inv.captures > 0 {
+        ensure(
+            !tx.prepare(
+                "SELECT 1 FROM capture_entries c WHERE c.workspace=? AND (
+           (c.kind='bookmark') != EXISTS(SELECT 1 FROM bookmarks WHERE item=c.item) OR
+           (c.kind='file') != EXISTS(SELECT 1 FROM file_cards WHERE item=c.item)) LIMIT 1",
+            )?
+            .exists([&id])?,
+        )?;
+    }
     ensure(!tx.prepare("WITH RECURSIVE tree(id,depth) AS (
       SELECT id,1 FROM containers WHERE workspace=?1 AND parent IS NULL UNION ALL
       SELECT c.id,t.depth+1 FROM containers c JOIN tree t ON t.id=c.parent WHERE c.workspace=?1 AND t.depth<=64)

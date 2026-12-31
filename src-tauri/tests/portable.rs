@@ -253,6 +253,159 @@ fn managed_and_linked_assets_transfer_once_without_source_paths() {
         assert_eq!(fs::read(objects[0].path()).unwrap(), bytes);
     }
 }
+
+#[test]
+fn workspace_transfers_inbox_and_chunked_templates_without_changing_capture_destination() {
+    use visual_knowledge_manager::{
+        inbox::{save, Capture},
+        templates::Command,
+    };
+    let (dir, mut store) = fixture();
+    let root = dir.path();
+    let w = id(1);
+    store.apply(&[board(11)]).unwrap();
+    for (n, kind, body) in [
+        (20, "note", "Sea ice".into()),
+        (21, "bookmark", "https://example.org/ice".into()),
+        (22, "note", "Placeholder".into()),
+        (23, "note", "tide ".repeat(12000)),
+        (24, "note", "浮氷 ".repeat(4096)),
+    ] {
+        save(
+            &mut store,
+            Capture {
+                id: id(n),
+                workspace: w.clone(),
+                board: (n >= 22).then(|| id(11)),
+                tags: vec![],
+                kind: kind.into(),
+                title: format!("Capture {n}"),
+                body,
+                asset: None,
+            },
+        )
+        .unwrap();
+    }
+    let files = tempfile::tempdir().unwrap();
+    let file = files.path().join("Survey.csv");
+    fs::write(&file, "site,temperature\nBay,-2").unwrap();
+    let info = files::ingest(root, &w, &file, false, &stop(), quiet).unwrap();
+    let asset = store.register(&w, &info, None).unwrap().badge.id;
+    save(
+        &mut store,
+        Capture {
+            id: id(25),
+            workspace: w.clone(),
+            board: Some(id(11)),
+            tags: vec![],
+            kind: "file".into(),
+            title: "Capture 25".into(),
+            body: String::new(),
+            asset: Some(asset.clone()),
+        },
+    )
+    .unwrap();
+    let db = store.search_connection();
+    db.execute(
+        "UPDATE capture_entries SET state='archived' WHERE item=?",
+        [id(21)],
+    )
+    .unwrap();
+    // A reference outside the template must point into the new inbox after applying it.
+    let doc = json!({"type":"doc","content":[{"type":"paragraph","attrs":{"align":"left"},"content":[{"type":"reference","attrs":{"item":id(20),"label":"Ice"}}]}]});
+    db.execute("UPDATE items SET content='[[Ice]]' WHERE id=?", [id(22)])
+        .unwrap();
+    db.execute(
+        "UPDATE note_documents SET document=?,plain_text='[[Ice]]' WHERE item=?",
+        params![doc.to_string(), id(22)],
+    )
+    .unwrap();
+    let save = json!({"op":"save","name":"Field kit","board":id(11)});
+    let old = Command::parse(&w, &save.to_string())
+        .unwrap()
+        .run(db, &w)
+        .unwrap();
+    assert!(
+        count(
+            db,
+            &w,
+            "SELECT length(body) FROM board_templates WHERE workspace=?"
+        ) > 131072
+    );
+
+    let mut package = pack(root, None, false);
+    let summary = portable::inspect(&mut package.0, &stop()).unwrap();
+    assert_eq!(summary["captures"], 6);
+    assert_eq!(summary["templates"], 1);
+    let target = load(&mut store, root, package);
+    let board_only = load(&mut store, root, pack(root, Some(11), false));
+    drop(store);
+    let mut store = Store::open(root).unwrap();
+    let db = store.search_connection();
+    for table in ["board_templates", "capture_entries"] {
+        assert_eq!(
+            count(
+                db,
+                &board_only,
+                &format!("SELECT count(*) FROM {table} WHERE workspace=?")
+            ),
+            0
+        );
+    }
+    assert_eq!(
+        count(
+            db,
+            &w,
+            "SELECT count(*) FROM capture_destination WHERE workspace=?"
+        ),
+        1
+    );
+    assert_eq!(count(db,&target,"SELECT count(*) FROM capture_entries c
+        JOIN items i ON i.id=c.item AND i.workspace=c.workspace
+        JOIN items prior ON prior.title=i.title AND prior.workspace!=i.workspace
+        JOIN capture_entries original ON original.item=prior.id
+        WHERE c.workspace=? AND original.kind=c.kind AND original.state=c.state AND c.receipt!=original.receipt"),6);
+    let copy: String = db
+        .query_row(
+            "SELECT id FROM board_templates WHERE workspace=? AND name='Field kit'",
+            [&target],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_ne!(old["id"], copy);
+    let apply = json!({"op":"apply","id":copy,"name":"New expedition"});
+    let applied = Command::parse(&target, &apply.to_string())
+        .unwrap()
+        .run(db, &target)
+        .unwrap();
+    let board = applied["board"].as_str().unwrap();
+    assert_eq!(
+        count(
+            db,
+            board,
+            "SELECT count(*) FROM placements p JOIN mentions m ON m.source=p.item
+        JOIN capture_entries c ON c.item=m.target AND c.workspace=p.workspace
+        WHERE p.board=? AND c.state='inbox'"
+        ),
+        1
+    );
+    let applied_asset:String = db.query_row("SELECT r.asset FROM placements p JOIN asset_refs r ON r.item=p.item AND r.workspace=p.workspace
+        JOIN asset_refs original ON original.asset=r.asset AND original.workspace=r.workspace
+        JOIN capture_entries c ON c.item=original.item AND c.kind='file'
+        WHERE p.board=? AND p.item!=c.item", [board], |r|r.get(0)).unwrap();
+    assert_ne!(applied_asset, asset);
+    let plain: String = db
+        .query_row(
+            "SELECT d.plain_text FROM note_documents d JOIN placements p ON d.item=p.item
+        JOIN items i ON i.id=d.item WHERE p.board=? AND i.title='Capture 24'",
+            [board],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(plain, "浮氷 ".repeat(4096));
+    store.diagnostics(Default::default()).unwrap();
+}
+
 fn malicious(extra: Value) -> (File, String) {
     let mut data = b"VKM\x1a\r\n\x01\0".to_vec();
     for row in [
@@ -283,6 +436,12 @@ fn invalid_input_bad_digests_and_cancellation_leave_no_rows_or_files() {
         json!({"container":[id(6),"folder",id(6),"loop",0,0,1,1,1]}),
         json!({"item":[id(2),"overwrite","",1,1]}),
         json!({"reference":[id(9),id(2),id(5),1,1]}),
+        json!({"capture":[id(2),"file","inbox"]}),
+        json!({"capture":[id(2),"note","illegal"]}),
+        json!({"capture":[id(9),"note","inbox"]}),
+        json!({"template":[id(3),"Invalid",2,0,1,"{}"]}),
+        json!({"template":[id(3),"Incomplete",2,0,0,"{"]}),
+        json!({"template":[id(3),"Gap",2,1,1,"{}"]}),
         json!({"sql":["DELETE FROM items"]}),
     ] {
         let (mut f, sum) = malicious(bad);
@@ -461,4 +620,31 @@ fn package_scale() {
         64 << 20
     );
     println!("bytes={} export={write:?} inspect={inspect:?} cancel_at_16MiB_and_cleanup={until_cancel:?} stage={stage:?} commit={commit:?}",summary["bytes"]);
+}
+
+#[test]
+fn native_schema_12_export_remains_readable_after_productivity_migration() {
+    let (dir, mut db) = fixture();
+    let mut file = File::open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../docs/examples/Studio.vkm"
+    ))
+    .unwrap();
+    let report = portable::inspect(&mut file, &stop()).unwrap();
+    assert_eq!(report["templates"], 0);
+    assert_eq!(report["captures"], 0);
+    let workspace = load(
+        &mut db,
+        dir.path(),
+        (file, report["checksum"].as_str().unwrap().to_owned()),
+    );
+    assert_eq!(
+        count(
+            db.search_connection(),
+            &workspace,
+            "SELECT count(*) FROM placements WHERE workspace=?"
+        ),
+        2
+    );
+    db.diagnostics(Default::default()).unwrap();
 }
