@@ -65,6 +65,22 @@ def resource(root, label):
     return ticks
 
 
+def geometry(window):
+    info = dict(line.split("=") for line in xdo("getwindowgeometry", "--shell", window).splitlines())
+    return tuple(int(info[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+
+
+def workspace_painted(window):
+    # The enabled palette and green Create button are below the header,
+    # outside the sidebar. A mapped but blank window cannot satisfy this.
+    x, y, w, h = geometry(window)
+    if w <= 244 or h <= 40:
+        return False
+    image = ImageGrab.grab(bbox=(x + 244, y + 40, x + w, y + h), xdisplay="")
+    return sum(n for n, (r, g, b) in image.getcolors(w * h)
+               if g - r > 20 and g > b) > 3000
+
+
 def trigger(other):
     xdo("windowfocus", "--sync", other)
     assert xdo("getwindowfocus", "-f") == other
@@ -72,9 +88,7 @@ def trigger(other):
     xdo("key", "--delay", "2", "ctrl+shift+space")
     capture = wait(lambda: lookup("Quick capture"))
     mapped = elapsed(start)
-    geometry = dict(line.split("=") for line in
-                    xdo("getwindowgeometry", "--shell", capture).splitlines())
-    x, y, w, h = [int(geometry[k]) for k in ("X", "Y", "WIDTH", "HEIGHT")]
+    x, y, w, h = geometry(capture)
     # Green Save button painted in the lower right.
     def painted():
         image = ImageGrab.grab(bbox=(x + w - 160, y + h - 64, x + w, y + h), xdisplay="")
@@ -130,6 +144,8 @@ app.mainloop()
         print("DB opened ms", elapsed(start))
         main = wait(lambda: lookup("Visual Knowledge Manager"))
         print("Main mapped ms", elapsed(start))
+        wait(lambda: workspace_painted(main))
+        print("Fresh profile workspace paint ms", elapsed(start))
         other = wait(lambda: lookup("Capture fixture"))
         time.sleep(2)
         conn = sqlite3.connect(db)
@@ -177,10 +193,23 @@ app.mainloop()
         assert not lookup("Quick capture", False)
         resource(root, "After retirement")
         conn.close()
+        xdo("windowsize", main, "850", "620", "windowmove", main, "78", "46")
+        expected = (78, 46, 850, 620)
+        wait(lambda: geometry(main) == expected)
+        time.sleep(.5)
         start = clock()
         quit_window(main)
         assert app.wait(timeout=10) == 0
         print("Main close to normal shutdown ms", elapsed(start))
+        wait(lambda: not lookup("Visual Knowledge Manager"))
+        start = clock()
+        app = subprocess.Popen([*args, binary], start_new_session=True)
+        main = wait(lambda: lookup("Visual Knowledge Manager"))
+        wait(lambda: workspace_painted(main))
+        print("Restored workspace paint ms", elapsed(start))
+        assert geometry(main) == expected
+        quit_window(main)
+        assert app.wait(timeout=10) == 0
     except Exception:
         ImageGrab.grab(xdisplay="").save(data / "failed.png")
         subprocess.run(["tesseract", data / "failed.png", "stdout"], env=dict(os.environ, OMP_THREAD_LIMIT="1"))

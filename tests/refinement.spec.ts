@@ -68,3 +68,37 @@ test("theme follows system until overridden, canvas defaults and reset", async (
   await expect(check("Grid on new boards")).toBeChecked();
   await expect(page.locator(".shell")).toHaveAttribute("data-accent", "0");
 });
+test("minimum desktop size keeps board actions and tool rails separate", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.goto("/");
+  const b = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("textbox").fill("資料 – Studio 🪴".repeat(5));
+  await b("Create workspace").click();
+  await b("New board").click();
+  const t = page.getByRole("dialog").getByRole("textbox");
+  await t.fill("Design project – 旅行 🏕️".repeat(4));
+  await t.press("Enter");
+  await b("Frames and layouts").waitFor();
+  await expect(page.locator(".wire-menu")).toBeVisible();
+  const clipped = await b("New board").evaluate(
+    (el) => el.scrollWidth > el.clientWidth,
+  );
+  expect(clipped).toBeFalsy();
+  const boxes = await page
+    .locator(".controls,.wire-menu,.draw-rail,.edit-bar")
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(boxes.length).toBe(4);
+  for (const [i, a] of boxes.entries()) {
+    expect(a.left).toBeGreaterThanOrEqual(0);
+    expect(a.right).toBeLessThanOrEqual(640);
+    for (const b of boxes.slice(i + 1))
+      expect(
+        a.bottom <= b.top ||
+          b.bottom <= a.top ||
+          a.right <= b.left ||
+          b.right <= a.left,
+      ).toBeTruthy();
+  }
+});

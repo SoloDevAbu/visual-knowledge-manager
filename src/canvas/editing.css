@@ -104,5 +104,5 @@
   }
 }
 .board-area {
-  container-type: inline-size;
+  container-type: size;
 }

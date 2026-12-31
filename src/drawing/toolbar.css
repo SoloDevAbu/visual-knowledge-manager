@@ -122,3 +122,48 @@
   left: auto;
   right: 52px;
 }
+/* Reserve lanes for both rails and the connection action on narrow boards. */
+@container (max-width: 560px) {
+  .board-body .heading {
+    padding-inline: 10px;
+  }
+  .board-body .heading button {
+    flex: none;
+  }
+  .board-area .controls {
+    left: auto;
+    right: 10px;
+    transform: none;
+  }
+  .board-area .wire-menu {
+    left: 10px;
+    bottom: 22px;
+  }
+  .board-area .draw-rail {
+    max-height: calc(100cqh - 144px);
+  }
+  .board-area:has(.selection-bar) .draw-rail {
+    max-height: calc(100cqh - 230px);
+  }
+  .board-area .edit-bar {
+    max-width: calc(100cqw - 12px);
+    overflow-x: auto;
+  }
+}
+@container (max-width:445px) {
+  .board-area .controls button {
+    width: 30px;
+  }
+  .board-area .controls button:first-child {
+    margin-right: 0;
+  }
+  .board-area .controls button[data-action="fit"] {
+    margin-left: 0;
+  }
+  .board-area .wire-menu {
+    padding-inline: 6px;
+  }
+  .board-area .edit-bar button {
+    flex-shrink: 0;
+  }
+}
