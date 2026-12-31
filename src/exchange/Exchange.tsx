@@ -29,7 +29,7 @@ export default function Exchange({
   const [selection] = useState(() =>
     active?.data.target.board === board ? (active?.selection?.() ?? []) : [],
   );
-  const [tab, set] = useState(initial);
+  const [tab, set] = useState(initial === "Review" ? "Package" : initial);
   const [running, busy] = useState(false);
   const changed = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -98,6 +98,7 @@ export default function Exchange({
             <Documents {...props} board={board} parent={parent} done={done} />
           ) : (
             <PackagePanel
+              claim={initial === "Review"}
               workspace={w}
               board={board}
               busy={busy}

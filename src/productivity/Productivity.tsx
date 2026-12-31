@@ -29,8 +29,10 @@ const Shortcuts = lazy(() =>
   import("./Dialogs").then((m) => ({ default: m.Shortcuts })),
 );
 type Transfer = "Board" | "Documents" | "Package";
-type Panel = Transfer | "palette" | "shortcuts" | "inbox" | "templates";
+type Panel =
+  "Review" | Transfer | "palette" | "shortcuts" | "inbox" | "templates";
 type Props = {
+  shell: HTMLElement;
   collapse: () => void;
   create: (folder?: boolean) => void;
   find: () => void;
@@ -49,6 +51,7 @@ function target({ workspace, id }: Tab): NodeRef {
 }
 
 export default function Productivity({
+  shell,
   collapse,
   create,
   find,
@@ -144,7 +147,6 @@ export default function Productivity({
     return () => window.removeEventListener("vkm-visited", visited);
   }, [w]);
   const active = !!board && focus;
-  const shell = document.querySelector<HTMLElement>(".shell")!;
   useEffect(() => {
     shell.classList.toggle("pd-focus", active);
     return () => shell.classList.remove("pd-focus");
@@ -411,8 +413,29 @@ export default function Productivity({
       e.preventDefault();
       void execute(action);
     }
+    function command(e: Event) {
+      const id = (e as CustomEvent<string>).detail;
+      if (modal || panel || document.querySelector("dialog[open]")) {
+        if (id === "openPackage")
+          warn("Finish this dialog, then reopen the package.");
+        return;
+      }
+      if (id === "openPackage") {
+        void finishEditing().then((ok) => {
+          if (ok) open("Review");
+        });
+        return;
+      }
+      const action = actions.find((a) => a.id === id && !a.group);
+      if (action?.run) void execute(action);
+      else warn(unavailable);
+    }
+    if (native) window.addEventListener("vkm-command", command);
     window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
+    return () => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("vkm-command", command);
+    };
   });
   const dialog = {
     actions: actions.filter((a) => !a.group),
@@ -533,7 +556,8 @@ export default function Productivity({
             </button>
           )}
           <Suspense>
-            {(modal === "Board" ||
+            {(modal === "Review" ||
+              modal === "Board" ||
               modal === "Documents" ||
               modal === "Package") && (
               <Exchange

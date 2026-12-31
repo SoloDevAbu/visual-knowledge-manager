@@ -260,6 +260,9 @@ impl Preferences {
     pub fn validate(&self) -> Result<()> {
         ensure(
             valid_revision(self.revision)
+                && self.layout.appearance.as_ref().is_none_or(|a| {
+                    a.accent < 4 && a.paper < 3 && a.card < 6 && a.wire < 6 && a.route < 3
+                })
                 && (200..=400).contains(&self.layout.width)
                 && matches!(
                     self.layout.sort.as_str(),
@@ -276,7 +279,25 @@ impl Preferences {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
+pub struct Appearance {
+    pub system: bool,
+    pub compact: bool,
+    pub large: bool,
+    pub reduced: bool,
+    pub grid: bool,
+    pub right: bool,
+    pub accent: u8,
+    pub paper: u8,
+    pub card: u8,
+    pub wire: u8,
+    pub route: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Layout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<Appearance>,
     pub width: u16,
     pub collapsed: bool,
     pub list: bool,
@@ -285,6 +306,7 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
+            appearance: None,
             width: 244,
             collapsed: false,
             list: false,

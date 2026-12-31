@@ -34,8 +34,11 @@
   cursor: grabbing;
 }
 .controls {
-  position: absolute;
   bottom: 18px;
+}
+.controls,
+.edit-bar {
+  position: absolute;
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
@@ -50,10 +53,12 @@
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.controls button {
+.controls button,
+.edit-bar button {
   width: 34px;
 }
-.controls button[aria-pressed="true"] {
+.controls button[aria-pressed="true"],
+.edit-bar button[aria-pressed="true"] {
   background: var(--active);
   color: var(--accent);
 }

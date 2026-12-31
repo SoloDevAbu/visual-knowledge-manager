@@ -10,7 +10,21 @@ import type {
 export type Destination = { locate?: boolean; board: string; shape: Shape };
 export type BoardRef = { workspace: string; board: string };
 import type { Browse, Place, Mutation, NodeRef } from "./organization";
+export type Appearance = {
+  system: boolean;
+  compact: boolean;
+  large: boolean;
+  reduced: boolean;
+  grid: boolean;
+  right: boolean;
+  accent: number;
+  paper: number;
+  card: number;
+  wire: number;
+  route: number;
+};
 export type Layout = {
+  appearance?: Appearance;
   width: number;
   collapsed: boolean;
   list: boolean;

@@ -32,7 +32,10 @@ export function Board({ board, workspace }: BoardRef) {
         { workspace, board },
         useTheme.getState().status.startsWith("Local"),
       );
-      const camera = await data.read();
+      const camera = { ...(await data.read()) };
+      if (!camera.revision)
+        camera.grid =
+          useTheme.getState().prefs.layout.appearance?.grid ?? camera.grid;
       if (!live) return;
       engine.current = mount(
         root.current!,
@@ -40,7 +43,11 @@ export function Board({ board, workspace }: BoardRef) {
         camera,
         useTheme.getState().prefs.theme === "dark",
         failure,
-        attach,
+        (host) =>
+          attach({
+            ...host,
+            noteColor: useTheme.getState().prefs.layout.appearance?.card ?? 4,
+          }),
         setTools,
       );
       setReady(true);

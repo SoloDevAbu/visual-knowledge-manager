@@ -19,7 +19,7 @@ try {
     page.getByRole("heading", { name: "Your workspace" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: "Dark theme", exact: true }).check();
   await expect(
     page.getByRole("button", { name: "Use light theme" }),
   ).toBeVisible();

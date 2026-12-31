@@ -23,9 +23,11 @@ export function network(
       b = index.get(e.target);
     return a === undefined || b === undefined ? [] : [{ a, b, e }];
   });
-  const worker = new Worker(new URL("./layoutWorker.ts", import.meta.url), {
-    type: "module",
-  });
+  const worker = lines.length
+    ? new Worker(new URL("./layoutWorker.ts", import.meta.url), {
+        type: "module",
+      })
+    : undefined;
   const controller = new AbortController(),
     opts = { signal: controller.signal };
   let pts: Point[] = [],
@@ -49,6 +51,14 @@ export function network(
     for (const { a, b, e } of lines) {
       const u = positions[a]!,
         v = positions[b]!;
+      // A segment with both endpoints offscreen may still cross the view.
+      if (
+        (u.x < -16 && v.x < -16) ||
+        (u.y < -16 && v.y < -16) ||
+        (u.x > width + 16 && v.x > width + 16) ||
+        (u.y > height + 16 && v.y > height + 16)
+      )
+        continue;
       const hot = focus === a || focus === b;
       ctx.strokeStyle = ctx.fillStyle = hot
         ? colors.getPropertyValue("--accent")
@@ -73,11 +83,13 @@ export function network(
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
     ctx.textAlign = "center";
-    const order = nodes.map((_, i) => i);
-    if (hover >= 0) order.push(hover);
-    for (const i of order) {
+    for (let j = 0; j <= nodes.length; j++) {
+      const i = j === nodes.length ? hover : j;
+      if (i < 0) break;
+      const p = positions[i]!;
+      if (p.x < -72 || p.x > width + 72 || p.y < -52 || p.y > height + 20)
+        continue;
       const n = nodes[i]!,
-        p = positions[i]!,
         hot = i === hover || n.id === current;
       const ink = kinds[n.kind] ?? "#888";
       ctx.fillStyle = ink;
@@ -142,24 +154,34 @@ export function network(
     fit();
   });
   observer.observe(canvas);
-  worker.onmessage = ({ data }) => {
-    pts = data.points;
-    canvas.dataset.layout = String(data.ms);
-    fit();
-  };
-  worker.onerror = () => {
-    canvas.dataset.layout = "fallback";
+  if (!worker) {
+    // No edges means no components to discover. Preserve isolated-node spacing.
+    const side = Math.ceil(Math.sqrt(nodes.length));
     pts = nodes.map((_, i) => ({
-      x: (i % 10) * 160,
-      y: Math.floor(i / 10) * 90,
+      x: (i % side) * (cluster ? 230 : 170),
+      y: Math.floor(i / side) * (cluster ? 200 : 108),
     }));
-    fit();
-  };
-  worker.postMessage({
-    size: nodes.length,
-    pairs: lines.map(({ a, b }) => [a, b]),
-    cluster,
-  });
+    canvas.dataset.layout = "0";
+  } else {
+    worker.onmessage = ({ data }) => {
+      pts = data.points;
+      canvas.dataset.layout = String(data.ms);
+      fit();
+    };
+    worker.onerror = () => {
+      canvas.dataset.layout = "fallback";
+      pts = nodes.map((_, i) => ({
+        x: (i % 10) * 160,
+        y: Math.floor(i / 10) * 90,
+      }));
+      fit();
+    };
+    worker.postMessage({
+      size: nodes.length,
+      pairs: lines.map(({ a, b }) => [a, b]),
+      cluster,
+    });
+  }
   function hit(p: Point) {
     return pts.findIndex(
       (t) => Math.hypot(t.x * z + x - p.x, t.y * z + y - p.y) < 16,
@@ -262,8 +284,10 @@ export function network(
     },
     dispose() {
       controller.abort();
-      worker.onmessage = worker.onerror = null;
-      worker.terminate();
+      if (worker) {
+        worker.onmessage = worker.onerror = null;
+        worker.terminate();
+      }
       observer.disconnect();
       cancelAnimationFrame(frame);
       canvas.width = canvas.height = 1;

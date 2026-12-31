@@ -45,6 +45,7 @@ import {
 import { invalidateHistory, historyFor, type Command } from "./history";
 
 type Host = {
+  noteColor?: number;
   surface: HTMLElement;
   data: Data;
   view: WindowLoader;
@@ -74,6 +75,7 @@ type Gesture = {
   ready: Promise<void>;
 };
 export function attach({
+  noteColor = 4,
   surface,
   data,
   view,
@@ -366,7 +368,7 @@ export function attach({
               height: 156,
               z: await edge(data, 1),
               style,
-              color: 4,
+              color: noteColor,
               card: { ...card, revision: 0 },
             };
         const saved = await apply({
@@ -449,7 +451,7 @@ export function attach({
                 z,
                 style,
                 card,
-                color: style === 2 ? 4 : 0,
+                color: style === 2 ? noteColor : 0,
               },
             ],
           });

@@ -12,7 +12,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -41,7 +41,7 @@ thread_local! {
 pub struct Capture {
     pending: Mutex<Option<Selection>>,
     failed: AtomicBool,
-    epoch: AtomicU64,
+    retirement: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
 }
 struct Selection {
     token: String,
@@ -55,6 +55,13 @@ impl Drop for Selection {
     }
 }
 impl Capture {
+    fn cancel_retirement(&self) {
+        if let Ok(mut slot) = self.retirement.lock() {
+            if let Some(task) = slot.take() {
+                task.abort();
+            }
+        }
+    }
     fn reset(&self) {
         if let Ok(mut pending) = self.pending.lock() {
             pending.take();
@@ -199,7 +206,7 @@ pub fn setup(app: &AppHandle) {
             let handle = APP.lock().ok().and_then(|guard| guard.clone());
             if let Some(handle) = handle {
                 tauri::async_runtime::spawn(async move {
-                    let _ = show(handle);
+                    let _ = show(handle).await;
                 });
             }
         }
@@ -222,6 +229,7 @@ pub fn shutdown(app: &AppHandle) {
     if let Ok(mut holder) = APP.lock() {
         holder.take();
     }
+    app.state::<Capture>().cancel_retirement();
     app.state::<Capture>().reset();
     SHORTCUT.with_borrow_mut(|current| {
         if let Some((manager, key, _)) = current.take() {
@@ -256,12 +264,10 @@ pub async fn capture_shortcut(window: WebviewWindow, combo: Option<String>) -> R
     rx.await.map_err(|_| Error::Worker)?
 }
 
-fn show(app: AppHandle) -> Result<()> {
+async fn show(app: AppHandle) -> Result<()> {
     let _permit = OPEN.try_acquire().map_err(|_| Error::Busy)?;
-    if app.get_webview_window("main").is_none() {
-        return Err(Error::Cancelled);
-    }
-    app.state::<Capture>().epoch.fetch_add(1, Ordering::AcqRel);
+    let _main = app.get_webview_window("main").ok_or(Error::Cancelled)?;
+    app.state::<Capture>().cancel_retirement();
     if let Some(web) = app.get_webview_window(LABEL) {
         if web.is_minimized().unwrap_or(false) {
             let _ = web.unminimize();
@@ -272,7 +278,28 @@ fn show(app: AppHandle) -> Result<()> {
         let _ = web.eval("window.dispatchEvent(new Event('capture-show'))");
         return Ok(());
     }
-    WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("capture.html".into()))
+    // GTK process startup dominates cold capture. Share only the local
+    // WebKit renderer. Wry still creates a distinct user content manager
+    // and Tauri still checks the requesting window label on every command.
+    #[cfg(target_os = "linux")]
+    {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        _main
+            .with_webview(move |main| {
+                let _ = tx.send(build(&app).with_related_view(main.inner()).build().is_ok());
+            })
+            .map_err(|_| Error::Worker)?;
+        if !rx.await.unwrap_or(false) {
+            return Err(Error::Worker);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    build(&app).build().map_err(|_| Error::Worker)?;
+    Ok(())
+}
+
+fn build(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("capture.html".into()))
         .title("Quick capture")
         .inner_size(510., 490.)
         .min_inner_size(420., 420.)
@@ -280,36 +307,33 @@ fn show(app: AppHandle) -> Result<()> {
         .center()
         .skip_taskbar(true)
         .focused(true)
-        .build()
-        .map_err(|_| Error::Worker)?;
-    Ok(())
 }
 
 #[tauri::command]
 pub async fn capture_control(window: WebviewWindow, open: bool) -> Result<()> {
     if open {
         allowed(window.label(), "main")?;
-        return show(window.app_handle().clone());
+        return show(window.app_handle().clone()).await;
     }
     allowed(window.label(), LABEL)?;
+    let _permit = OPEN.acquire().await.map_err(|_| Error::Worker)?;
     let state = window.state::<Capture>();
+    state.cancel_retirement();
     state.reset();
-    let epoch = state.epoch.fetch_add(1, Ordering::AcqRel) + 1;
     window.hide().map_err(|_| Error::Worker)?;
     // Keep a single cleared webview warm for a short burst, never a permanent
     // hidden editor. Only retire the same, still-hidden session.
     let handle = window.app_handle().clone();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(20)).await;
-        let _permit = OPEN.acquire().await;
-        if handle.state::<Capture>().epoch.load(Ordering::Acquire) == epoch {
+    *state.retirement.lock().map_err(|_| Error::Worker)? =
+        Some(tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            let _permit = OPEN.acquire().await;
             if let Some(web) = handle.get_webview_window(LABEL) {
                 if matches!(web.is_visible(), Ok(false)) {
                     let _ = web.destroy();
                 }
             }
-        }
-    });
+        }));
     Ok(())
 }
 

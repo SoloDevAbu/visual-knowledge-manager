@@ -114,3 +114,11 @@
 .board-area:has(.ProseMirror) .draw-dock {
   display: none;
 }
+[data-right="true"] .draw-dock {
+  left: auto;
+  right: 14px;
+}
+[data-right="true"] :is(.draw-panel, .draw-warning) {
+  left: auto;
+  right: 52px;
+}

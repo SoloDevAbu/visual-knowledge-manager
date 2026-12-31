@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import "./menu.css";
+import { DetailsForm } from "./DetailsForm";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -14,123 +16,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { Place, Type } from "../../data/organization";
+import type { Place } from "../../data/organization";
 import { useTheme } from "../../state/theme";
 import { newId } from "../../data/storage";
-import { colors, icons, Pages, SymbolIcon } from "./Items";
-import { message, useLibrary, usePage, type Panel } from "./model";
-
-export function DetailsForm({
-  kind,
-  parent,
-  node,
-}: {
-  kind: Type;
-  parent?: string | null;
-  node?: Place;
-}) {
-  const { w, go, show, change } = useLibrary();
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const busy = useTheme((s) => s.busy);
-  const mutate = useTheme((s) => s.mutate);
-  const [error, setError] = useState("");
-  const [title, setTitle] = useState(node?.title ?? "");
-  const [color, setColor] = useState(node?.color ?? 0);
-  const [icon, setIcon] = useState(node?.icon ?? 0);
-  const pretty = kind === "workspace" || kind === "board";
-  async function submit() {
-    const values = { title: title.trim(), color, icon };
-    if (node) {
-      await change(node, { type: "edit", ...values });
-      return;
-    }
-    const id = newId();
-    const workspace = kind === "workspace" ? id : w;
-    try {
-      await mutate({
-        workspace,
-        id,
-        kind,
-        expected: 0,
-        action: { type: "create", parent: parent ?? null, ...values },
-      });
-      if (mounted.current) {
-        show();
-        go({ workspace, id, kind });
-      }
-    } catch (e) {
-      setError(message(e));
-    }
-  }
-  return (
-    <form
-      className="details"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <label>
-        {kind} name
-        <input
-          required
-          value={title}
-          maxLength={256}
-          placeholder={
-            kind === "workspace" ? "e.g. Design studio" : "Untitled " + kind
-          }
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      {pretty && (
-        <fieldset>
-          <legend>Icon</legend>
-          {icons.map((Icon, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={"Icon " + (i + 1)}
-              aria-pressed={i === icon}
-              onClick={() => setIcon(i)}
-            >
-              <Icon />
-            </button>
-          ))}
-        </fieldset>
-      )}
-      <fieldset>
-        <legend>Color</legend>
-        {colors.map((name, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={name}
-            data-color={i}
-            aria-pressed={i === color}
-            onClick={() => setColor(i)}
-          >
-            {i === color && <Check />}
-          </button>
-        ))}
-      </fieldset>
-      {error && <p role="alert">{error}</p>}
-      <button
-        className="primary"
-        disabled={
-          busy || !title.trim() || new TextEncoder().encode(title).length > 256
-        }
-      >
-        {node ? "Save changes" : "Create " + kind}
-      </button>
-    </form>
-  );
-}
+import { Pages, SymbolIcon } from "./Items";
+import { useLibrary, usePage, type Panel } from "./model";
 
 function Picker({
   mode,
@@ -328,7 +218,7 @@ function Dialog({
   const { show } = useLibrary();
   const ref = useRef<HTMLDialogElement>(null);
   const menu = p.mode === "menu";
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     dialog.querySelector("input")?.focus();
@@ -347,6 +237,22 @@ function Dialog({
       ref={ref}
       className={menu ? "menu" : ""}
       aria-label={title}
+      onKeyDown={(e) => {
+        if (!menu || !["Home", "End", "ArrowDown", "ArrowUp"].includes(e.key))
+          return;
+        const rows = Array.from(
+          e.currentTarget.querySelectorAll("button:enabled"),
+        ) as HTMLButtonElement[];
+        const i = rows.indexOf(document.activeElement as HTMLButtonElement);
+        e.preventDefault();
+        rows[
+          e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? rows.length - 1
+              : (i + (e.key === "ArrowUp" ? -1 : 1) + rows.length) % rows.length
+        ]?.focus();
+      }}
       onCancel={() => show()}
       onClick={(e) => {
         if (e.target === ref.current) show();
@@ -366,7 +272,7 @@ function Dialog({
     </dialog>
   );
 }
-export function Panels({ p, error }: { p: Panel; error: string }) {
+export default function Panels({ p, error }: { p: Panel; error: string }) {
   const { change, show } = useLibrary();
   const busy = useTheme((s) => s.busy);
   if (p.mode === "rename") return null;

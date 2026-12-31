@@ -117,6 +117,7 @@ fn root(window: &WebviewWindow) -> Result<PathBuf> {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Action {
+    Claim,
     Sources {
         folder: bool,
     },
@@ -211,6 +212,13 @@ pub async fn exchange(
     let root = root(&window)?;
     let action: Action = serde_json::from_str(&request).map_err(|_| Error::Invalid)?;
     match action {
+        Action::Claim => {
+            let Some(path) = window.state::<super::desktop::Launch>().claim() else {
+                return Ok(Value::Null);
+            };
+            let file = work(move || io::package(&root, &path)).await?;
+            Ok(json!(sessions.insert(Resource::Archive(file, None))?))
+        }
         Action::Cancel { token } => {
             sessions.cancel(&token)?;
             Ok(Value::Null)

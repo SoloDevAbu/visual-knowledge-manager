@@ -1,0 +1,17 @@
+.menu {
+  margin: 0;
+  width: 219px;
+  border-radius: 10px;
+}
+.menu::backdrop {
+  background: transparent;
+}
+.menu > div {
+  padding: 5px;
+}
+.menu button {
+  justify-content: start;
+  font-size: 13px;
+  width: 100%;
+  gap: 10px;
+}

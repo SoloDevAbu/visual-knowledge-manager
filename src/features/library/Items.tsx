@@ -141,77 +141,16 @@ export function StarButton({ n }: { n: Place }) {
     </button>
   );
 }
-// Vector covers identify the board's chosen color without loading placements.
-function Cover({ n }: { n: Place }) {
-  return (
-    <svg
-      className="cover"
-      viewBox="0 0 320 106"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <rect width="320" height="106" fill="currentColor" opacity=".16" />
-      <g transform={n.color % 2 ? "translate(320) scale(-1 1)" : undefined}>
-        <circle cx="242" cy="39" r="19" fill="var(--paper)" opacity=".88" />
-        {n.color % 3 === 0 ? (
-          <>
-            <path
-              d="M0 54L55 21 102 52 134 37 252 106H0"
-              fill="currentColor"
-              opacity=".25"
-            />
-            <path
-              d="M0 95L110 68 160 83 267 48 320 62V106H0"
-              fill="currentColor"
-              opacity=".42"
-            />
-            <path
-              d="M0 72Q146 129 320 67V106H0"
-              fill="currentColor"
-              opacity=".78"
-            />
-          </>
-        ) : n.color % 3 === 1 ? (
-          <>
-            <circle cx="75" cy="117" r="91" fill="currentColor" opacity=".28" />
-            <circle
-              cx="203"
-              cy="130"
-              r="73"
-              fill="currentColor"
-              opacity=".45"
-            />
-            <path
-              d="M0 85Q64 44 160 86T320 61V106H0"
-              fill="currentColor"
-              opacity=".66"
-            />
-          </>
-        ) : (
-          <>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <path
-                key={i}
-                d="M-5 16 Q58 90 142 45T330 64 V160H-5"
-                fill="currentColor"
-                opacity=".23"
-                transform={"translate(0 " + i * 16 + ")"}
-              />
-            ))}
-          </>
-        )}
-      </g>
-    </svg>
-  );
-}
 export function Item({
   n,
+  cover,
   tree = false,
   toggle,
   expanded,
   children,
 }: {
   n: Place;
+  cover?: ReactNode;
   tree?: boolean;
   toggle?: () => void;
   expanded?: boolean;
@@ -277,7 +216,7 @@ export function Item({
             aria-label={n.title}
             onClick={() => go(n)}
           >
-            {board && !tree && <Cover n={n} />}
+            {cover}
             <SymbolIcon n={n} />
             <span className="label">{n.title}</span>
             {board && !tree && (
