@@ -68,6 +68,7 @@ export function mount(
     schedule,
     fail,
     state: () => ({ c, size, dark }),
+    move,
     centerNote: (p) => {
       if (frames) timeline.beforeFocus();
       move({ ...c, x: p.x + p.width / 2, y: p.y + p.height / 2, zoom: 1 });

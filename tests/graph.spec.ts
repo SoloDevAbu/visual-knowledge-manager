@@ -73,7 +73,7 @@ test("link without a visual, use filters, then release the graph worker", async 
   await expect(p.getByText("Incoming · 1")).toBeVisible();
   await p.getByLabel("Relationship type").selectOption("mention");
   await expect(p.getByText("3 items · 0 links")).toBeVisible();
-  await p.getByLabel("Layout").selectOption("grid");
+  await p.getByLabel("Layout", { exact: true }).selectOption("grid");
   await p.getByLabel("Graph view").press("Escape");
   await expect.poll(() => p.workers().length).toBe(0);
   await expect(p.locator(".network-dialog")).toHaveCount(0);

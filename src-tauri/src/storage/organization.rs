@@ -396,6 +396,9 @@ impl Store {
                    SELECT (SELECT fresh FROM copied WHERE old=placements.id),workspace,?2,item,x,y,width,height,z,style,color,cluster,?3,?3,1 FROM placements WHERE board=?1",params![id,copy,now])?;
                     tx.execute("INSERT INTO connectors(id,board,edge,a,b,style,revision)
                       SELECT lower(hex(randomblob(16))),?2,c.edge,x.fresh,y.fresh,c.style,1 FROM connectors c JOIN copied x ON x.old=c.a JOIN copied y ON y.old=c.b JOIN wire_bounds wb ON wb.seq=c.seq WHERE c.board=?1",params![id,copy])?;
+                    {
+                        super::advanced::duplicate(&tx, copy)?;
+                    }
                     tx.execute_batch("DROP TABLE temp.copied;")?;
                 }
                 Delete {} => {

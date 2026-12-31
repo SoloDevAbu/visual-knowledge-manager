@@ -1,3 +1,4 @@
+import { painter } from "./advanced";
 import {
   contains,
   intersects,
@@ -91,7 +92,12 @@ export class Scene {
     const point = { left: x, right: x, top: y, bottom: y };
     let highest: Shape | undefined;
     function check(p: Shape) {
-      if (intersects(point, p) && (!highest || order(p, highest) > 0))
+      if (
+        !p.org?.hidden &&
+        intersects(point, p) &&
+        (!highest || order(p, highest) > 0) &&
+        (painter(p)?.hit(p, { x, y }) ?? true)
+      )
         highest = p;
     }
     this.visit(point, (key) => this.cells.get(key)?.forEach(check));
@@ -100,6 +106,7 @@ export class Scene {
   }
   add(p: Shape) {
     this.remove(p.id);
+    if (p.org?.hidden) return;
     if (this.size === capacity) return;
     this.sorted = undefined;
     this.objects.set(p.id, p);

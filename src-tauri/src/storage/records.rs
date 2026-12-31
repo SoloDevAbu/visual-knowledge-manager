@@ -237,6 +237,26 @@ impl Store {
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         for entry in changes {
+            {
+                match entry {
+                    Change::Put {
+                        id,
+                        fields: Fields::Placement { .. },
+                        ..
+                    }
+                    | Change::Delete {
+                        id,
+                        kind: Kind::Placement,
+                        ..
+                    } => ensure(
+                        !tx.prepare_cached(
+                            "SELECT 1 FROM placements WHERE id=? AND art IS NOT NULL",
+                        )?
+                        .exists([id])?,
+                    )?,
+                    _ => (),
+                }
+            }
             change(&tx, entry)?;
         }
         tx.commit()?;

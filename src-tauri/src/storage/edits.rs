@@ -31,6 +31,11 @@ pub struct Card {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Edit {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vector: Option<super::advanced::Vector>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub org: Option<super::advanced::Org>,
+
     pub id: String,
     pub item: String,
     pub revision: i64,
@@ -44,6 +49,8 @@ pub struct Edit {
     pub cluster: Option<String>,
     #[serde(default)]
     pub stationary: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_of: Option<String>,
     pub whole_group: Option<String>,
     pub remove: bool,
     pub card: Option<Card>,
@@ -61,6 +68,7 @@ pub struct Gesture {
 pub(super) struct Pending {
     received: Instant,
     body_bytes: usize,
+    stroke_bytes: usize,
     target: BoardRef,
     gesture: Gesture,
 }
@@ -88,7 +96,9 @@ impl Edit {
                     .all(|v| v.abs() <= 1e12)
                 && self.width > 0.
                 && self.height > 0.
-                && (self.style == 0 || (self.width >= 96. && self.height >= 56.))
+                && (self.vector.is_some()
+                    || self.style == 0
+                    || (self.width >= 96. && self.height >= 56.))
                 && self
                     .restore
                     .is_none_or(|v| valid_revision(v) && self.revision == 0 && v > 0),
@@ -121,7 +131,7 @@ impl Edit {
         }
         Ok(())
     }
-    fn write(&self, db: &rusqlite::Connection, t: &BoardRef, now: i64) -> Result<()> {
+    pub(super) fn write(&self, db: &rusqlite::Connection, t: &BoardRef, now: i64) -> Result<()> {
         let Self {
             id,
             item,
@@ -251,8 +261,15 @@ impl Store {
                 && chunk.offset + chunk.edits.len() <= chunk.total,
         )?;
         let mut body_bytes = 0;
+        let mut stroke_bytes = 0;
         for e in &chunk.edits {
             e.validate()?;
+            ensure(
+                e.copy_of
+                    .as_deref()
+                    .is_none_or(|id| valid_id(id) && e.revision == 0 && e.restore.is_none()),
+            )?;
+            stroke_bytes += super::advanced::validate(e)?;
             if let Some(doc) = e.card.as_ref().and_then(|c| c.document.as_ref()) {
                 body_bytes += doc.to_string().len();
                 ensure(body_bytes <= 200 * 1024)?;
@@ -271,18 +288,21 @@ impl Store {
             {
                 return Err(Error::Conflict);
             }
+            stroke_bytes += pending.stroke_bytes;
             body_bytes += pending.body_bytes;
             ensure(body_bytes <= 200 * 1024)?;
             let mut previous = pending.gesture;
             previous.edits.append(&mut gesture.edits);
             gesture = previous;
         }
+        ensure(stroke_bytes <= 8 * 1024 * 1024)?;
         if gesture.edits.len() != gesture.total {
             self.1 = Some(Pending {
                 target,
                 gesture,
                 received: Instant::now(),
                 body_bytes,
+                stroke_bytes,
             });
             return Ok(());
         }
@@ -314,9 +334,12 @@ impl Store {
                 }
             }
         }
+        let mut roots = std::collections::HashSet::new();
         for edit in &gesture.edits {
-            edit.write(&tx, &target, now)?;
+            super::advanced::write(&tx, edit, &target, &mut roots, now)?;
         }
+        super::advanced::copy_wires(&tx, &target, &gesture.edits)?;
+        super::advanced::check(&tx, &target.board, roots)?;
         tx.commit()?;
         Ok(())
     }
@@ -370,6 +393,7 @@ fn expired_staging_drops_without_another_edit() {
     assert_eq!(db.pending_timeout(), None);
     db.1 = Some(Pending {
         body_bytes: 0,
+        stroke_bytes: 0,
         received: Instant::now(),
         target: BoardRef {
             workspace: "a".repeat(32),

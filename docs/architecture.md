@@ -103,3 +103,11 @@ An isolated Vite production entry constructing Sigma 3.0.3 and Graphology 0.26.0
 ### Universal search
 
 The [search panel and indexing service](search.md) share committed item identities with the graph. Navigation resolves current board placements through the same canvas projection and save guard. See [storage](storage.md) for migration and worker details.
+
+## Phase 11 canvas tools
+
+Opening a board loads BoardView, the renderer, the editing controller and a small adapter for drawing and organization. The adapter exposes the current camera, hit testing, selection, scheduling, one history commit and a board lifetime signal. Tool gestures own pointer capture only while active. Screen previews use local geometry, with one transactional edit on completion. The existing placement R-tree and retained scene remain authoritative for visibility. Vector paths are disposable, bounded rendering data. Perfect Freehand 1.2.3 (MIT, notice in src/drawing) generates pressure outlines offline.
+
+Use V for selection, H for hand, P for pen, B for pencil, M for highlighter, E for stroke eraser, R for rectangle and S for sticky notes. The shape palette includes independent arrows. Use Connections for a logical item link. Double-click a text-bearing shape to edit. Frames and layouts wraps selections, controls nesting and locking, and opens the minimap and ordered presentation. Arrow keys step through slides. Locked clusters stay fixed during arrangement. Relationship layouts read up to 500 selected items and 2,000 outgoing links. Calculations use a disposable worker and commit together. The minimap projects up to 5,000 visible-by-policy boxes against the board extent. Panning moves its viewport outline without rebuilding its bitmap. The navigation panel accepts up to 100 containers.
+
+Image and PDF previews share the vector painter. A preview-scoped controller retains mark arrays for mounted layers, including nearby virtualized PDF pages. Inverse quarter turns map pointer positions onto the unrotated page with its longest side normalized to 1,000 units. A separate 80-operation, 4 MiB undo history spans pages. File bytes and board history are independent.

@@ -246,6 +246,7 @@ export function renderer(host: HTMLElement, redraw: () => void) {
       let count = 0;
       let edgeSet = false;
       for (const p of shapes) {
+        if (p.vector || p.org?.kind || p.org?.hidden) continue;
         // Transform and clip in doubles before packing for the GPU.
         const pos = screen(c, s, p);
         const x = Math.max(-8, pos.x),

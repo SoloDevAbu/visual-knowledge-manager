@@ -7,24 +7,29 @@ import { chromium } from "@playwright/test";
 
 const productivityBudgets = [
   {
-    modules: /^(Productivity|history|Dialogs|graph)-/,
+    modules: /^(Productivity|history|Dialogs)-/,
     limit: 10 * 1024,
     bytes: 0,
   },
   {
-    modules: /^(Capture|capture|text-align-start|sticky-note)-/,
+    modules: /^(Capture|capture|text-align-start)-/,
     limit: 5 * 1024,
     bytes: 0,
   },
   { modules: /^(Inbox|inbox|notebook-text)-/, limit: 5 * 1024, bytes: 0 },
   { modules: /^Templates-/, limit: 7 * 1024, bytes: 0 },
 ];
+let boardGzip = 0,
+  iconGzip = 0;
+let drawingGzip = 0,
+  advancedGzip = 0,
+  annotationGzip = 0;
 let searchGzip = 0,
   indexingGzip = 0,
   fontGzip = 0;
 let graphGzip = 0;
 const graphAsset =
-  /^(Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
+  /^(graph|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections)-[\w-]+\.(js|css)$/;
 let bookmarkGzip = 0;
 let previewGzip = 0,
   pdfGzip = 0,
@@ -43,6 +48,24 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
     const data = readFileSync(f.parentPath + "/" + f.name);
     for (const budget of productivityBudgets)
       if (budget.modules.test(f.name)) budget.bytes += gzipSync(data).length;
+    if (/^(BoardView|minus|grid-2x2)-/.test(f.name))
+      boardGzip += gzipSync(data).length;
+    if (
+      /^(chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal)-/.test(
+        f.name,
+      )
+    )
+      iconGzip += gzipSync(data).length;
+    if (/^(addons|vector)-[\w-]+\.(js|css)$/.test(f.name))
+      drawingGzip += gzipSync(data).length;
+    if (
+      /^(canvasExtensions|advanced|Organization|arrangeWorker)-[\w-]+\.(js|css)$/.test(
+        f.name,
+      )
+    )
+      advancedGzip += gzipSync(data).length;
+    if (/^AnnotationLayer-[\w-]+\.(js|css)$/.test(f.name))
+      annotationGzip += gzipSync(data).length;
     if (/^SearchHost-[\w-]+\.(js|css)$/.test(f.name))
       searchGzip += gzipSync(data).length;
     if (/^indexing-[\w-]+\.js$/.test(f.name))
@@ -91,6 +114,11 @@ const productivityGzip = productivityBudgets.map(
 const shellGzip =
   gzip -
   productivityGzip.reduce((total, n) => total + n, 0) -
+  boardGzip -
+  iconGzip -
+  drawingGzip -
+  advancedGzip -
+  annotationGzip -
   searchGzip -
   indexingGzip -
   fontGzip -
@@ -106,6 +134,26 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
+if (
+  !boardGzip ||
+  boardGzip > 3 * 1024 ||
+  iconGzip > 1536 ||
+  !drawingGzip ||
+  drawingGzip > 13 * 1024 ||
+  !advancedGzip ||
+  advancedGzip > 10 * 1024 ||
+  !annotationGzip ||
+  annotationGzip > 5 * 1024
+)
+  throw Error(
+    JSON.stringify({
+      boardGzip,
+      iconGzip,
+      drawingGzip,
+      advancedGzip,
+      annotationGzip,
+    }),
+  );
 if (
   !searchGzip ||
   searchGzip > 9 * 1024 ||
@@ -177,7 +225,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(Dialogs|Capture|Inbox|Templates|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Dialogs|Capture|Inbox|Templates|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -209,6 +257,11 @@ try {
     process.stdout.write(
       JSON.stringify({
         bytes,
+        boardGzip,
+        iconGzip,
+        drawingGzip,
+        advancedGzip,
+        annotationGzip,
         graphGzip,
         searchGzip,
         indexingGzip,

@@ -29,7 +29,7 @@ fn fixture() -> (tempfile::TempDir, Connection) {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        11
+        12
     );
     (dir, db)
 }
@@ -216,7 +216,7 @@ fn bookmark() {
 #[ignore = "generated Phase 12 library"]
 fn scale() {
     let (dir, mut db) = fixture();
-    // Compare the same inserts on schema 10 and 11. The actual upgrade
+    // Compare the same inserts on schema 10 and 12. The actual upgrade
     // duration includes backup, trigger installation and verification.
     let (legacy, baseline) = fixture();
     baseline
@@ -230,14 +230,14 @@ fn scale() {
     drop(baseline);
     let start = Instant::now();
     let mut upgraded = Store::open(legacy.path()).unwrap();
-    println!("v10 to v11 100k backfill incl backup {:?}", start.elapsed());
+    println!("v10 to v12 100k backfill incl backup {:?}", start.elapsed());
     let conn = upgraded.search_connection();
     assert_eq!(run(conn, "coastal", json!([]))["count"], 1001);
     conn.execute_batch("BEGIN IMMEDIATE; DELETE FROM items;")
         .unwrap();
     let start = Instant::now();
     conn.execute_batch(batch).unwrap();
-    println!("v11 100k batch {:?}", start.elapsed());
+    println!("v12 100k batch {:?}", start.elapsed());
     conn.execute_batch("ROLLBACK").unwrap();
     drop(upgraded);
     let mut from = 0;
