@@ -62,6 +62,7 @@
   text-transform: capitalize;
 }
 .doc-tools button {
+  width: auto;
   justify-self: start;
 }
 .doc-tools .doc-list input[type="checkbox"] {

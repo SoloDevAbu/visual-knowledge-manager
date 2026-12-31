@@ -37,3 +37,5 @@ Linux synthetic samples, not target hardware. The manual performance workflow ru
 The benchmark sink excludes native transfer and encoding. Do not add these timings to infer end-to-end performance. A large restore occupies the SQLite writer during commit. Temporary disk high-water marks and physical Windows and Mac performance still need measurement.
 
 PDF generation uses pdf-lib (MIT) in a lazy worker. Native encoding uses png and jpeg-encoder under their MIT options with IJG terms. This software is based in part on the work of the Independent JPEG Group. Retain the [dependency notices](licenses/phase14.txt) in distributions.
+
+In an isolated Linux production WebKitGTK run with networking disabled, the native save dialog produced a 288 × 204 PNG (6,165 bytes, verified by ImageMagick). The native picker imported a generated Markdown file onto the same board. Export and reimport of [Studio.vkm](examples/Studio.vkm) created a separate workspace in SQLite, with both original notes and both imported copies present. The dialog run preceded a CSS-only fix for narrow document buttons.

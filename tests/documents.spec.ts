@@ -38,7 +38,11 @@ test("Markdown review and duplicate skip through simulated native picker", async
       },
     });
   });
-  await page.getByRole("button", { name: "Choose folder" }).click();
+  const picker = page.getByRole("button", { name: "Choose folder" });
+  expect(
+    await picker.evaluate((button) => button.scrollWidth <= button.clientWidth),
+  ).toBe(true);
+  await picker.click();
   await expect(page.getByText(/2 records · 1 duplicates/)).toBeVisible();
   const writes = () => page.evaluate(() => Reflect.get(window, "added"));
   expect(await writes()).toHaveLength(0);
