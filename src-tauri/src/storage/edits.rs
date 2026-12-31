@@ -81,7 +81,7 @@ pub struct Stack {
     pub cluster: Option<String>,
 }
 impl Edit {
-    fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self) -> Result<()> {
         ensure(
             valid_id(&self.id)
                 && valid_id(&self.item)

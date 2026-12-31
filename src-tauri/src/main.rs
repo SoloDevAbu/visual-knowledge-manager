@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #[path = "native/bookmarks.rs"]
 mod bookmarks;
+#[path = "native/exchange.rs"]
+mod exchange;
 #[path = "native/indexing.rs"]
 mod indexing;
 #[path = "native/preview.rs"]
@@ -113,6 +115,7 @@ fn editing(
 fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
+        .manage(exchange::Sessions::default())
         .manage(transfers::Transfers::default())
         .manage(visual_knowledge_manager::bookmarks::Fetcher::default())
         .manage(preview::Preview::default())
@@ -149,6 +152,10 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            exchange::exchange,
+            exchange::documents,
+            exchange::source_bytes,
+            exchange::exchange_bytes,
             search::universal_search,
             indexing::index_next,
             indexing::index_read,
@@ -187,6 +194,7 @@ fn main() {
             }
             if let tauri::RunEvent::Exit = event {
                 app.state::<transfers::Transfers>().cancel();
+                app.state::<exchange::Sessions>().stop();
                 let _ = app.state::<search::Searches>().cancel(None);
                 app.state::<indexing::Indexing>().cancel();
                 if let Ok(workers) = app.state::<Managed>().inner() {

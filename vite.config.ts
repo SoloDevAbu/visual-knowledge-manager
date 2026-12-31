@@ -9,6 +9,21 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {
+              name: "storage",
+              includeDependenciesRecursively: false,
+              test: /src\/(data\/(storage|preview)|native\/initialize)\.ts$|@tauri-apps\/api\/core\.js$/,
+            },
+            {
+              name: "start",
+              includeDependenciesRecursively: false,
+              test: /src\/(canvas\/(start|geometry|engine|renderer|scene)|data\/canvas)\.ts$/,
+            },
+            {
+              name: "editing",
+              includeDependenciesRecursively: false,
+              test: /src\/canvas\/((editing|Tools)\.tsx|(overlay|commands|transforms|history)\.ts)$/,
+            },
+            {
               name: "canvasExtensions",
               includeDependenciesRecursively: false,
               test: /src\/canvas\/(advanced|mixed|ownership)\.ts$/,

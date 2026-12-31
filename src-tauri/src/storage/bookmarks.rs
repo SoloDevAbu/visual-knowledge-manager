@@ -143,48 +143,15 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
     pub fn save_bookmark(&mut self, w: &str, id: &str, revision: i64, f: Form) -> Result<Value> {
-        ensure(
-            valid_id(w)
-                && valid_id(id)
-                && valid_revision(revision)
-                && f.title.len() <= 256
-                && f.description.len() <= 1024,
-        )?;
-        let normalized = parse(&f.url)?;
-        let domain = normalized.host_str().ok_or(Error::Invalid)?;
-        ensure(domain.len() <= 256)?;
-        let title = clean(&f.title, 256);
-        let desc = clean(&f.description, 1024);
         let tx = self
             .0
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let changed = if revision == 0 {
-            true
-        } else {
-            tx.query_row(
-                "SELECT normalized<>? FROM bookmarks WHERE workspace=? AND item=? AND revision=?",
-                params![normalized.as_str(), w, id, revision],
-                |r| r.get(0),
-            )
-            .optional()?
-            .ok_or(Error::Conflict)?
-        };
-        if changed && !f.independent {
-            if let Some(existing)=tx.query_row("SELECT item FROM bookmarks WHERE workspace=? AND normalized=? ORDER BY item LIMIT 1",params![w,normalized.as_str()],|r|r.get::<_,String>(0)).optional()?{
-                return Ok(json!({"duplicate":detail(&tx,w,&existing)?}))
-            }
-        }
-        if revision == 0 {
-            tx.execute("INSERT INTO items(id,workspace,title,content,format_version,created_at,updated_at,revision) VALUES(?1,?2,?3,'',1,CAST(unixepoch('subsec')*1000 AS INTEGER),CAST(unixepoch('subsec')*1000 AS INTEGER),1)",params![id,w,domain])?;
-            tx.execute("INSERT INTO bookmarks(item,workspace,original,normalized,domain,title,created) VALUES(?,?,?,?,?,'',CAST(unixepoch('subsec')*1000 AS INTEGER))",params![id,w,f.url,normalized.as_str(),domain])?;
-        }
-        if changed {
-            tx.execute("UPDATE bookmarks SET original=?,normalized=?,domain=?,metadata=NULL,image=NULL,icon=NULL,status='offline',attempted=NULL,fetched=NULL WHERE item=?",params![f.url,normalized.as_str(),domain,id])?;
-        }
-        tx.execute("UPDATE bookmarks SET original=?,custom_title=nullif(?,''),custom_description=nullif(?,''),favorite=?,revision=? WHERE item=?",params![f.url,title,desc,f.favorite,revision+1,id])?;
-        let entry = project(&tx, w, id)?;
+        let mut result = save(&tx, w, id, revision, f)?;
         tx.commit()?;
-        Ok(json!({"entry":entry,"changed":changed,"automatic":self.privacy()?}))
+        if result.get("entry").is_some() {
+            result["automatic"] = json!(self.privacy()?);
+        }
+        Ok(result)
     }
     pub fn bookmark_url(
         &self,
@@ -250,4 +217,46 @@ impl Store {
         tx.commit()?;
         Ok(())
     }
+}
+
+// Importers use the same offline projection within their placement transaction.
+pub(super) fn save(tx: &Connection, w: &str, id: &str, revision: i64, f: Form) -> Result<Value> {
+    ensure(
+        valid_id(w)
+            && valid_id(id)
+            && valid_revision(revision)
+            && f.title.len() <= 256
+            && f.description.len() <= 1024,
+    )?;
+    let normalized = parse(&f.url)?;
+    let domain = normalized.host_str().ok_or(Error::Invalid)?;
+    ensure(domain.len() <= 256)?;
+    let title = clean(&f.title, 256);
+    let desc = clean(&f.description, 1024);
+    let changed = if revision == 0 {
+        true
+    } else {
+        tx.query_row(
+            "SELECT normalized<>? FROM bookmarks WHERE workspace=? AND item=? AND revision=?",
+            params![normalized.as_str(), w, id, revision],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or(Error::Conflict)?
+    };
+    if changed && !f.independent {
+        if let Some(existing)=tx.query_row("SELECT item FROM bookmarks WHERE workspace=? AND normalized=? ORDER BY item LIMIT 1",params![w,normalized.as_str()],|r|r.get::<_,String>(0)).optional()?{
+                return Ok(json!({"duplicate":detail(tx,w,&existing)?}))
+            }
+    }
+    if revision == 0 {
+        tx.execute("INSERT INTO items(id,workspace,title,content,format_version,created_at,updated_at,revision) VALUES(?1,?2,?3,'',1,CAST(unixepoch('subsec')*1000 AS INTEGER),CAST(unixepoch('subsec')*1000 AS INTEGER),1)",params![id,w,domain])?;
+        tx.execute("INSERT INTO bookmarks(item,workspace,original,normalized,domain,title,created) VALUES(?,?,?,?,?,'',CAST(unixepoch('subsec')*1000 AS INTEGER))",params![id,w,f.url,normalized.as_str(),domain])?;
+    }
+    if changed {
+        tx.execute("UPDATE bookmarks SET original=?,normalized=?,domain=?,metadata=NULL,image=NULL,icon=NULL,status='offline',attempted=NULL,fetched=NULL WHERE item=?",params![f.url,normalized.as_str(),domain,id])?;
+    }
+    tx.execute("UPDATE bookmarks SET original=?,custom_title=nullif(?,''),custom_description=nullif(?,''),favorite=?,revision=? WHERE item=?",params![f.url,title,desc,f.favorite,revision+1,id])?;
+    let entry = project(tx, w, id)?;
+    Ok(json!({"entry":entry,"changed":changed}))
 }

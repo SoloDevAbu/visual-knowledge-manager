@@ -4,6 +4,7 @@ import type { Point, Shape } from "../canvas/geometry";
 import type { Command } from "../canvas/history";
 import type { FileBadge, Batch } from "../native/files";
 export type BoardPort = {
+  selection?: () => Shape[];
   connections?: import("../graph/Connections").Hooks;
   surface: HTMLElement;
   data: Data;

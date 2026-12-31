@@ -22,7 +22,7 @@ pub struct Info {
     pub media: String,
     pub bytes: i64,
 }
-fn regular(path: &Path) -> Result<fs::Metadata> {
+pub(crate) fn regular(path: &Path) -> Result<fs::Metadata> {
     let meta = fs::symlink_metadata(path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             Error::Missing
@@ -60,7 +60,7 @@ fn folder(root: &Path, w: &str) -> Result<PathBuf> {
     directory(&dir)?;
     Ok(dir)
 }
-fn external(root: &Path, path: &Path) -> Result<String> {
+pub(crate) fn external(root: &Path, path: &Path) -> Result<String> {
     ensure(path.is_absolute() && !path.components().any(|c| matches!(c, Component::ParentDir)))?;
     #[cfg(windows)]
     {
@@ -119,7 +119,7 @@ pub(crate) fn open(path: &Path) -> Result<File> {
     }
     Ok(f)
 }
-fn media(b: &[u8]) -> &'static str {
+pub(crate) fn media(b: &[u8]) -> &'static str {
     let signatures: &[(&[u8], &str)] = &[
         (b"\x89PNG\r\n\x1a\n", "image/png"),
         (b"\xff\xd8\xff", "image/jpeg"),
@@ -364,8 +364,11 @@ pub fn prepare(
         receipt,
     ))
 }
-fn location(root: &Path, w: &str, s: &Source) -> Result<PathBuf> {
+pub(crate) fn location(root: &Path, w: &str, s: &Source) -> Result<PathBuf> {
     if let Some(p) = &s.path {
+        if p.is_empty() {
+            return Err(Error::Missing);
+        }
         let p = PathBuf::from(p);
         external(root, &p)?;
         Ok(p)

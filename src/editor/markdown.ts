@@ -9,7 +9,7 @@ import type { Node as Doc } from "prosemirror-model";
 import { schema, safeURL } from "./model";
 import { language, dimensions, validateTree } from "./blocks";
 
-const md = new MarkdownIt("commonmark", {
+export const md = new MarkdownIt("commonmark", {
   html: false,
   linkify: false,
   maxNesting: 48,
@@ -18,7 +18,7 @@ const md = new MarkdownIt("commonmark", {
   .disable(["image", "reference"]);
 md.validateLink = (href) => !!safeURL(href);
 md.inline.ruler.before("link", "reference_id", (s, silent) => {
-  if (!s.src.startsWith("[[", s.pos)) return false;
+  if (s.env?.migration || !s.src.startsWith("[[", s.pos)) return false;
   const m = /^\[\[([^\]\n]{1,768})\|([a-f0-9]{32})\]\]/.exec(
     s.src.slice(s.pos, s.pos + 810),
   );
@@ -158,6 +158,23 @@ const writer = new MarkdownSerializer(
       s.closeBlock(n);
     },
     reference(s, n) {
+      const links = (s.options as { links?: ReadonlyMap<string, string> })
+        .links;
+      if (links) {
+        const file = links.get(n.attrs.item);
+        if (file) s.write("[");
+        s.text(n.attrs.label);
+        if (file)
+          s.write(
+            "](" +
+              encodeURIComponent(file)
+                .replaceAll("(", "%28")
+                .replaceAll(")", "%29") +
+              ")",
+          );
+        return;
+      }
+
       s.write(
         "[[" + encodeURIComponent(n.attrs.label) + "|" + n.attrs.item + "]]",
       );
@@ -176,7 +193,7 @@ const writer = new MarkdownSerializer(
             for (let x = col; x < col + cell.attrs.colspan; x++)
               grid[y]![x] = "";
           cols[col] = writer
-            .serialize(cell)
+            .serialize(cell, s.options)
             .replaceAll("|", "\\|")
             .replaceAll("\n", " ");
           if (!i)
@@ -204,10 +221,10 @@ const writer = new MarkdownSerializer(
     strike: { open: "~~", close: "~~", mixable: true },
   },
 );
-export function parseMarkdown(text: string) {
+export function parseMarkdown(text: string, env?: object) {
   if (new TextEncoder().encode(text).length > 200 * 1024)
     throw Error("Use up to 200 KiB of Markdown source.");
-  const doc = parser.parse(text);
+  const doc = parser.parse(text, env);
   doc.check();
   validateTree(doc);
   return doc;
@@ -221,4 +238,13 @@ export function markdown(doc: Doc) {
     /* Offer the source only with a warning. */
   }
   return { text, exact };
+}
+
+export function markdownFile(doc: Doc, links: ReadonlyMap<string, string>) {
+  const options = {
+    tightLists: undefined,
+    links,
+    escapeExtraCharacters: /[<>]/g,
+  };
+  return writer.serialize(doc, options);
 }

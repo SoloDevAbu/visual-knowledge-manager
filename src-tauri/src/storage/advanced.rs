@@ -53,9 +53,9 @@ pub struct Org {
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    inner: Option<String>,
+    pub(super) inner: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    path: Vec<String>,
+    pub(super) path: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rank: Option<i32>,
     locked: bool,
@@ -63,6 +63,7 @@ pub struct Org {
     hidden: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Art {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vector: Option<Vector>,

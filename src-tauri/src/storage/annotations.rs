@@ -19,7 +19,7 @@ struct Rect {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Mark {
+pub(super) struct Mark {
     rect: Rect,
     text: String,
     vector: Vector,
@@ -27,7 +27,7 @@ struct Mark {
 }
 
 impl Mark {
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         let Rect {
             x,
             y,

@@ -40,6 +40,7 @@ import { Content } from "../features/library/Content";
 import { Panels, DetailsForm } from "../features/library/Panel";
 import type { Place } from "../data/organization";
 
+const Exchange = lazy(() => import("../exchange/Exchange"));
 const SearchHost = lazy(() => import("../search/SearchHost"));
 function Status() {
   const saving = useTheme((s) => s.saving);
@@ -88,6 +89,8 @@ export function Shell() {
   const mutate = useTheme((s) => s.mutate);
   const status = useTheme((s) => s.status);
   const storageError = useTheme((s) => s.error);
+  const [exchange, display] = useState(false),
+    [epoch, refresh] = useState(0);
   const [page, set] = useState<Route>("home");
   const [panel, open] = useState<Panel>();
   const [error, fail] = useState("");
@@ -148,6 +151,7 @@ export function Shell() {
       if (
         e.defaultPrevented ||
         panel ||
+        exchange ||
         e.isComposing ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -288,6 +292,18 @@ export function Shell() {
               {typeof route === "string" && names[route]}
             </div>
             <Status />
+            {ready && (
+              <button
+                aria-label="Import and export"
+                title="Import and export"
+                onClick={() => {
+                  const start = () => display(true);
+                  if (!defer(start)) start();
+                }}
+              >
+                ⇅
+              </button>
+            )}
             <button
               className="theme"
               aria-label={dark ? "Use light theme" : "Use dark theme"}
@@ -380,13 +396,27 @@ export function Shell() {
                 )}
               </div>
               {current.kind === "board" ? (
-                <Board key={current.id} board={current.id} workspace={w} />
+                <Board
+                  key={current.id + epoch}
+                  board={current.id}
+                  workspace={w}
+                />
               ) : (
                 <Content />
               )}
             </div>
           )}
         </main>
+        {exchange && (
+          <Suspense>
+            <Exchange
+              close={(changed) => {
+                display(false);
+                if (changed) refresh((n) => n + 1);
+              }}
+            />
+          </Suspense>
+        )}
         {search && (
           <Suspense>
             <SearchHost
