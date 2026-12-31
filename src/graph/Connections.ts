@@ -88,13 +88,6 @@ export function install(port: BoardPort, h: Hooks) {
     status.textContent =
       typeof e === "string" && e.includes(" ") ? e : storageMessage(e);
   }
-  window.addEventListener(
-    "inbox-changed",
-    () => {
-      if (area) load(area);
-    },
-    { signal },
-  );
   function load(r: Rect) {
     area = r;
     const token = ++generation;

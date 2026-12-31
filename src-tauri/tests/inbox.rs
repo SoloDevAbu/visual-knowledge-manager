@@ -5,7 +5,7 @@ use visual_knowledge_manager::{
     error::Error,
     inbox::{request, save, targets, Capture, Request},
     search::{finish_document, search, Query},
-    storage::{Store, FILE},
+    storage::{Store, FILE, VERSION},
 };
 
 const W: &str = "00000000000000000000000000000001";
@@ -81,9 +81,9 @@ fn atomic_capture_restart_edit_and_retry() {
     assert_eq!(
         number(
             &mut store,
-            "SELECT count(*) FROM sqlite_schema WHERE name LIKE 'capture_%'"
+            "SELECT count(*) FROM sqlite_schema WHERE name IN ('capture_entries','capture_recent','capture_destination')"
         ),
-        0
+        3
     );
     let note = || capture(A, "note", "Marine\n\nplankton");
     save(&mut store, note()).unwrap();
@@ -94,7 +94,7 @@ fn atomic_capture_restart_edit_and_retry() {
         save(&mut store, capture(A, "text", "conflict")),
         Err(Error::Conflict)
     );
-    assert_eq!(number(&mut store, "PRAGMA user_version"), 11);
+    assert_eq!(number(&mut store, "PRAGMA user_version"), VERSION);
     let page = list(&mut store, "inbox");
     assert_eq!(page["count"], 1);
     assert_eq!(page["rows"][0]["tags"], json!([TAG]));

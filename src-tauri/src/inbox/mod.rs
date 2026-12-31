@@ -1,5 +1,4 @@
-//! Capture is one idempotent transaction on the existing writer. This isolated
-//! extension can move unchanged into the next shared migration after Phase 11.
+//! Capture is one idempotent transaction on the existing writer.
 use crate::{
     bookmarks::parse,
     domain::{ensure, title_ok, valid_id, MAX_RESPONSE},
@@ -24,13 +23,6 @@ pub struct Capture {
     pub asset: Option<String>,
 }
 
-fn installed(db: &Connection) -> Result<bool> {
-    Ok(db
-        .prepare_cached(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='capture_entries'",
-        )?
-        .exists([])?)
-}
 fn bounded(value: Value) -> Result<Value> {
     ensure(value.to_string().len() <= MAX_RESPONSE)?;
     Ok(value)
@@ -41,14 +33,11 @@ fn bounded(value: Value) -> Result<Value> {
 pub fn targets(store: &mut Store, workspace: Option<String>, offset: u32) -> Result<Value> {
     let db = store.search_connection();
     ensure(workspace.as_deref().is_none_or(valid_id))?;
-    let last: Option<(String, Option<String>)> = if installed(db)? {
-        db.query_row("SELECT workspace,board FROM capture_destination", [], |r| {
+    let last: Option<(String, Option<String>)> = db
+        .query_row("SELECT workspace,board FROM capture_destination", [], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })
-        .optional()?
-    } else {
-        None
-    };
+        .optional()?;
     let selected = workspace
         .or_else(|| last.as_ref().map(|r| r.0.clone()))
         .or(db
@@ -224,9 +213,6 @@ pub fn save(store: &mut Store, c: Capture) -> Result<()> {
     let tx = store
         .search_connection()
         .transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if !installed(&tx)? {
-        tx.execute_batch(include_str!("inbox.sql"))?;
-    }
     if let Some(hash) = tx
         .query_row(
             "SELECT receipt FROM capture_entries WHERE item=?",
@@ -347,9 +333,6 @@ impl Request {
 }
 
 fn count(db: &Connection, w: &str) -> Result<i64> {
-    if !installed(db)? {
-        return Ok(0);
-    }
     Ok(db.query_row(
         "SELECT count(*) FROM capture_entries WHERE workspace=? AND state='inbox'",
         [w],
@@ -358,17 +341,35 @@ fn count(db: &Connection, w: &str) -> Result<i64> {
 }
 fn edit(db: &Connection, w: &str, id: &str, rev: i64, title: &str, text: &str) -> Result<()> {
     ensure(valid_id(id) && title_ok(title))?;
-    let kind:String=db.query_row("SELECT kind FROM capture_entries WHERE workspace=? AND item=? AND state='inbox' AND NOT EXISTS(SELECT 1 FROM placements WHERE item=?)",params![w,id,id],|r|r.get(0))?;
+    let kind: String = db.query_row(
+        "SELECT kind FROM capture_entries
+         WHERE workspace=?1 AND item=?2 AND state='inbox'
+         AND NOT EXISTS(SELECT 1 FROM placements WHERE item=?2)",
+        params![w, id],
+        |r| r.get(0),
+    )?;
     if kind == "bookmark" {
         let url = parse(text)?;
-        if db.execute("UPDATE bookmarks SET custom_title=?1,original=?2,normalized=?3,domain=?4,revision=revision+1,
+        if db.execute(
+            "UPDATE bookmarks SET custom_title=?1,original=?2,normalized=?3,domain=?4,revision=revision+1,
  metadata=CASE WHEN normalized=?3 THEN metadata END,image=CASE WHEN normalized=?3 THEN image END,
  icon=CASE WHEN normalized=?3 THEN icon END,status=CASE WHEN normalized=?3 THEN status ELSE 'offline' END,
  attempted=CASE WHEN normalized=?3 THEN attempted END,fetched=CASE WHEN normalized=?3 THEN fetched END
- WHERE item=?5 AND workspace=?6 AND revision=?7",params![title,text,url.as_str(),url.host_str(),id,w,rev])?!=1{return Err(Error::Conflict)}
+ WHERE item=?5 AND workspace=?6 AND revision=?7",
+            params![title,text,url.as_str(),url.host_str(),id,w,rev],
+        )? != 1 {
+            return Err(Error::Conflict);
+        }
         bookmarks::project(db, w, id)?;
     } else {
-        if db.execute("UPDATE items SET title=?,updated_at=CAST(unixepoch('subsec')*1000 AS INTEGER),revision=revision+1 WHERE workspace=? AND id=? AND revision=?",params![title,w,id,rev])?!=1{return Err(Error::Conflict)}
+        if db.execute(
+            "UPDATE items SET title=?,updated_at=CAST(unixepoch('subsec')*1000 AS INTEGER),
+             revision=revision+1 WHERE workspace=? AND id=? AND revision=?",
+            params![title, w, id, rev],
+        )? != 1
+        {
+            return Err(Error::Conflict);
+        }
         if kind == "file" {
             ensure(text.is_empty())?;
         } else {
@@ -426,8 +427,7 @@ pub fn request(store: &mut Store, w: &str, request: Request) -> Result<Value> {
                     .is_none_or(|k| matches!(k, "note" | "file" | "text" | "bookmark")),
             )?;
             let mut rows = vec![];
-            if installed(&tx)? {
-                let mut query=tx.prepare_cached(
+            let mut query = tx.prepare_cached(
  "SELECT c.item,c.kind,i.title,substr(coalesce(b.original,n.plain_text,i.content),1,160),
  i.created_at,r.asset,EXISTS(SELECT 1 FROM placements WHERE item=c.item),
  (SELECT json_group_array(tag) FROM search_links WHERE w=c.workspace AND seq=d.seq)
@@ -439,13 +439,16 @@ pub fn request(store: &mut Store, w: &str, request: Request) -> Result<Value> {
  AND (?4='' OR instr(lower(i.title),lower(?4)) OR instr(lower(d.body),lower(?4)))
  AND (?5 IS NULL OR EXISTS(SELECT 1 FROM search_links WHERE w=?1 AND seq=d.seq AND tag=?5))
  ORDER BY c.seq DESC LIMIT 21 OFFSET ?6")?;
-                let mut records = query.query(params![w, state, kind, term, tag, offset])?;
-                while let Some(r) = records.next()? {
-                    let text = |i| r.get::<_, String>(i);
-                    let tags: Vec<String> =
-                        serde_json::from_str(&text(7)?).map_err(|_| Error::Damaged)?;
-                    rows.push(json!({"id":text(0)?,"kind":text(1)?,"title":text(2)?,"snippet":text(3)?,"created":r.get::<_,i64>(4)?,"asset":r.get::<_,Option<String>>(5)?,"placed":r.get::<_,bool>(6)?,"tags":tags}));
-                }
+            let mut records = query.query(params![w, state, kind, term, tag, offset])?;
+            while let Some(r) = records.next()? {
+                let text = |i| r.get::<_, String>(i);
+                let tags: Vec<String> =
+                    serde_json::from_str(&text(7)?).map_err(|_| Error::Damaged)?;
+                rows.push(json!({
+                    "id": text(0)?, "kind": text(1)?, "title": text(2)?, "snippet": text(3)?,
+                    "created": r.get::<_,i64>(4)?, "asset": r.get::<_,Option<String>>(5)?,
+                    "placed": r.get::<_,bool>(6)?, "tags": tags
+                }));
             }
             let more = rows.len() > 20;
             rows.truncate(20);

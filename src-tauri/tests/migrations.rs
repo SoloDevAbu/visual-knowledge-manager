@@ -144,3 +144,127 @@ fn upgrades_v2_with_live_selection_and_shared_content() {
     assert_eq!(version(&backup), 2);
     assert!(!backup.table_exists(None, "containers").unwrap());
 }
+
+fn populated_v12(dir: &tempfile::TempDir) -> Connection {
+    drop(Store::open(dir.path()).unwrap());
+    let db = Connection::open(dir.path().join(FILE)).unwrap();
+    assert_eq!(version(&db), VERSION);
+    db.execute_batch(concat!(
+        include_str!("common/pre13.sql"),
+        r#"
+        INSERT INTO workspaces(id,title,created_at,updated_at,revision)
+            VALUES(printf('%032x',1),'Studio',1,2,1);
+        INSERT INTO boards(id,workspace,title,created_at,updated_at,revision)
+            VALUES(printf('%032x',2),printf('%032x',1),'Plan',1,2,1);
+        INSERT INTO items VALUES(printf('%032x',3),printf('%032x',1),'Coral',1,'Reef',1,2,1);
+        INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,created_at,updated_at,revision,style,art)
+            VALUES(printf('%032x',4),printf('%032x',1),printf('%032x',2),printf('%032x',3),
+                   10,20,200,100,0,1,2,1,1,'{"org":{"kind":"frame","rank":7}}');
+        INSERT INTO assets VALUES(printf('%032x',5),printf('%032x',1),'digest',12,'image/png',1,2,1);
+        INSERT INTO annotation_pages VALUES(1,printf('%032x',1),printf('%032x',5),'digest',0,1);
+        INSERT INTO annotation_marks VALUES(1,printf('%032x',6),'{"text":"review"}');
+        "#,
+    )).unwrap();
+    db
+}
+
+fn assert_v12_content(db: &Connection) {
+    assert!(db
+        .prepare(
+            "SELECT 1 FROM placements p JOIN placement_keys k USING(id)
+         JOIN placement_bounds b USING(number) JOIN search_docs d ON d.id=p.item
+         JOIN search_fts f ON f.rowid=d.seq
+         WHERE json_extract(p.art,'$.org.rank')=7 AND b.x0=10 AND search_fts MATCH 'reef'",
+        )
+        .unwrap()
+        .exists([])
+        .unwrap());
+    assert!(db
+        .prepare("SELECT 1 FROM annotation_marks WHERE json_extract(mark,'$.text')='review'",)
+        .unwrap()
+        .exists([])
+        .unwrap());
+}
+
+#[test]
+fn productivity_upgrade_preserves_drawings_search_and_restorable_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = populated_v12(&dir);
+    for _ in 0..2 {
+        let mut store = Store::open(dir.path()).unwrap();
+        store.diagnostics(Default::default()).unwrap();
+        assert_eq!(version(&old), VERSION);
+        assert_v12_content(&old);
+        for table in [
+            "capture_entries",
+            "capture_destination",
+            "board_templates",
+            "productivity_session",
+        ] {
+            assert!(old.table_exists(None, table).unwrap());
+        }
+    }
+    let backups: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .filter(|f| {
+            f.file_name()
+                .to_string_lossy()
+                .ends_with(".v12.backup.sqlite3")
+        })
+        .collect();
+    assert_eq!(backups.len(), 1);
+    let restored = tempfile::tempdir().unwrap();
+    let path = restored.path().join(FILE);
+    fs::copy(backups[0].path(), &path).unwrap();
+    let copy = Connection::open(path).unwrap();
+    assert_eq!(version(&copy), 12);
+    assert!(!copy.table_exists(None, "capture_entries").unwrap());
+    assert_v12_content(&copy);
+    Store::open(restored.path()).unwrap();
+    assert_eq!(version(&copy), VERSION);
+    assert_v12_content(&copy);
+}
+
+#[test]
+fn productivity_upgrade_rejects_incompatible_session_and_rolls_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = populated_v12(&dir);
+    old.execute_batch("CREATE TABLE productivity_session(unexpected TEXT);")
+        .unwrap();
+    assert!(matches!(Store::open(dir.path()), Err(Error::Migration)));
+    assert_eq!(version(&old), 12);
+    assert!(!old.table_exists(None, "capture_entries").unwrap());
+    assert!(!old.table_exists(None, "board_templates").unwrap());
+    assert_v12_content(&old);
+}
+
+#[test]
+fn productivity_upgrade_preserves_existing_extensions() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = populated_v12(&dir);
+    old.execute_batch(concat!(
+        include_str!("../src/inbox/inbox.sql"),
+        include_str!("../src/templates/catalog.sql"),
+        include_str!("../src/native/productivity.sql"),
+        r#"
+        INSERT INTO capture_entries VALUES(1,printf('%032x',1),printf('%032x',3),'text','filed',zeroblob(32));
+        INSERT INTO capture_destination VALUES(1,printf('%032x',1),printf('%032x',2));
+        INSERT INTO board_templates VALUES(printf('%032x',7),printf('%032x',1),'Legacy','[]',
+            '{"items":{},"cards":[],"links":[],"wires":[]}',1);
+        INSERT INTO productivity_session VALUES(1,'{"tabs":[],"pinned":["board"],"recent":[],"keys":{}}');
+        "#,
+    )).unwrap();
+    Store::open(dir.path()).unwrap();
+    assert_eq!(version(&old), VERSION);
+    assert!(old
+        .prepare(
+            "SELECT 1 FROM capture_entries JOIN capture_destination USING(workspace)
+         JOIN board_templates USING(workspace), productivity_session s
+         WHERE state='filed' AND receipt=zeroblob(32) AND board=printf('%032x',2)
+         AND name='Legacy' AND version=1 AND json_extract(s.data,'$.pinned[0]')='board'",
+        )
+        .unwrap()
+        .exists([])
+        .unwrap());
+}

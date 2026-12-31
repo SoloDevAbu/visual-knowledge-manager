@@ -242,6 +242,7 @@ export function install(port: Advanced) {
       <button
         type="button"
         title={names[key] + " (" + hint + ")"}
+        data-command={key}
         aria-label={names[key]}
         aria-pressed={tool === key}
         key={key}
@@ -257,6 +258,7 @@ export function install(port: Advanced) {
           <i />
           <button
             title="Shapes (R)"
+            data-command="shapes"
             aria-label="Shapes"
             aria-expanded={panel === "shapes"}
             aria-pressed={figures.some(([k]) => k === tool)}
@@ -267,6 +269,7 @@ export function install(port: Advanced) {
           {button("sticky", StickyNote, "S")}
           <button
             title={title}
+            data-command="organize"
             aria-label={title}
             onClick={() => {
               choose("select");

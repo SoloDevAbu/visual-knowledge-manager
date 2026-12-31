@@ -1,5 +1,5 @@
--- Isolated until the post-drawing migration. Keep the gallery independent
--- of potentially large snapshots and never send bodies to the renderer.
+-- Keep the gallery independent of potentially large snapshots and never send
+-- bodies to the renderer. Version 2 includes placement art and organization.
 CREATE TABLE IF NOT EXISTS board_templates (
     id TEXT PRIMARY KEY,
     workspace TEXT NOT NULL REFERENCES workspaces ON DELETE CASCADE,

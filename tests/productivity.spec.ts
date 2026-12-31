@@ -3,6 +3,7 @@ import { canvasFixture } from "./canvasFixture";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 async function command(page: Page, text: string) {
+  await button(page, "Command palette").waitFor();
   await page.keyboard.press("Control+Shift+p");
   const query = page.getByRole("combobox", { name: "Find a command or board" });
   await query.fill(text);
@@ -50,10 +51,17 @@ test("palette execution, pinned actions, independent cameras and tab lifecycle",
   await expect(page.locator(".pd-modal")).toHaveCount(0);
   await expect(text).toHaveText("Stay here");
   await button(page, "Add card").click();
+  await button(page, "Pen").waitFor();
+  await command(page, "Draw with pen");
+  await expect(page.locator(".surface")).toHaveAttribute("data-tool", "pen");
+  await command(page, "Frames and layouts");
+  await button(page, "Close organization").click();
   await command(page, "distraction");
+  await expect(button(page, "Pen")).toBeHidden();
   await expect(page.locator("aside")).toBeHidden();
   await button(page, "Exit focus").click();
   await expect(page.locator("aside")).toBeVisible();
+  await expect(button(page, "Pen")).toBeVisible();
   await button(page, "Close Research").click();
   await expect(page.locator("h1")).toHaveText("Expedition");
   await expect(page.locator(".pd-tabs")).toHaveCount(0);

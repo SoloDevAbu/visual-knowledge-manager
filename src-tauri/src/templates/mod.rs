@@ -72,26 +72,14 @@ impl Command {
             TransactionBehavior::Deferred
         })?;
         db.query_row("SELECT 1 FROM workspaces WHERE id=?", [w], |_| Ok(()))?;
-        if matches!(self, Self::Save { .. }) {
-            db.execute_batch(include_str!("catalog.sql"))?;
-        } else if !matches!(
-            self,
-            Self::Apply {
-                builtin: Some(_),
-                ..
-            }
-        ) && !db.table_exists(None, "board_templates")?
-        {
-            return if self.writes() {
-                Err(Error::Missing)
-            } else {
-                Ok(json!({"rows":[],"more":false}))
-            };
-        }
         let result = match self {
             Self::List { filter, offset } => {
                 ensure(filter.len() <= 256)?;
-                let mut stmt=db.prepare("SELECT id,name,preview FROM board_templates WHERE workspace=? AND instr(lower(name),lower(?))>0 ORDER BY name COLLATE NOCASE,id LIMIT 13 OFFSET ?")?;
+                let mut stmt = db.prepare(
+                    "SELECT id,name,preview FROM board_templates
+                     WHERE workspace=? AND instr(lower(name),lower(?))>0
+                     ORDER BY name COLLATE NOCASE,id LIMIT 13 OFFSET ?",
+                )?;
                 let mut rows = stmt.query(params![w, filter, offset])?;
                 let mut page = Vec::new();
                 while let Some(row) = rows.next()? {
@@ -111,7 +99,7 @@ impl Command {
                 ensure(body.len() <= 2097152)?;
                 let id = key(&db)?;
                 db.execute(
-                    "INSERT INTO board_templates VALUES(?,?,?,?,?,1)",
+                    "INSERT INTO board_templates VALUES(?,?,?,?,?,2)",
                     params![id, w, name, layout.preview(), body],
                 )?;
                 json!({"id":id})
@@ -119,7 +107,14 @@ impl Command {
             Self::Duplicate { id, name } => {
                 ensure(valid_id(&id) && title_ok(&name))?;
                 let new = key(&db)?;
-                if db.execute("INSERT INTO board_templates SELECT ?1,workspace,?2,preview,body,version FROM board_templates WHERE workspace=?3 AND id=?4",params![new,name,w,id])?==0{return Err(Error::Missing);}
+                if db.execute(
+                    "INSERT INTO board_templates SELECT ?1,workspace,?2,preview,body,version
+                     FROM board_templates WHERE workspace=?3 AND id=?4",
+                    params![new, name, w, id],
+                )? == 0
+                {
+                    return Err(Error::Missing);
+                }
                 json!({"id":new})
             }
             Self::Rename { id, name } => {
@@ -154,7 +149,12 @@ impl Command {
                 let layout = match (builtin, id) {
                     (Some(index), None) => Layout::builtin(index)?,
                     (None, Some(id)) if valid_id(&id) => {
-                        let data:String=db.query_row("SELECT body FROM board_templates WHERE workspace=? AND id=? AND version=1",[w,&id],|row|row.get(0))?;
+                        let data: String = db.query_row(
+                            "SELECT body FROM board_templates
+                             WHERE workspace=? AND id=? AND version IN (1,2)",
+                            [w, &id],
+                            |row| row.get(0),
+                        )?;
                         serde_json::from_str(&data).map_err(|_| Error::Damaged)?
                     }
                     _ => return Err(Error::Invalid),

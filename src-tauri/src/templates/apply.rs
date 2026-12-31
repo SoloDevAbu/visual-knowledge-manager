@@ -5,11 +5,11 @@ use super::{
 use crate::{
     domain::ensure,
     error::{Error, Result},
-    storage::notes,
+    storage::{advanced, canvas::BoardRef, edits::Edit, notes},
 };
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 type Ids = BTreeMap<String, String>;
 fn lookup<'a>(map: &'a Ids, id: &str) -> Result<&'a str> {
@@ -126,7 +126,11 @@ impl Layout {
         };
         let mut ids = Ids::new();
         let mut placements = Ids::new();
-        let mut clusters = Ids::new();
+        // A root's cluster is its placement ID. Allocate all placement keys
+        // first because descendants may precede their containers in z order.
+        for p in &self.cards {
+            ensure(placements.insert(p.id.clone(), key(db)?).is_none())?;
+        }
         let mut edges = Ids::new();
         for id in self.items.keys() {
             ids.insert(id.clone(), key(db)?);
@@ -134,20 +138,56 @@ impl Layout {
         for (id, item) in self.items {
             item.write(db, w, lookup(&ids, &id)?, now, &ids)?;
         }
-        for p in self.cards {
-            let id = key(db)?;
-            let cluster = match p.cluster {
-                Some(old) => Some(clusters.entry(old).or_insert(key(db)?)),
-                None => None,
-            };
+        let target = BoardRef {
+            workspace: w.to_owned(),
+            board: board.clone(),
+        };
+        let mut roots = HashSet::new();
+        for mut p in self.cards {
+            let mut art = p.art.unwrap_or_default();
+            let inner = art.org.as_mut().and_then(|o| o.inner.as_mut());
+            // Legacy group tokens are not placements. A dissolved frame
+            // restores these groups from inner, so both use the same map.
+            for token in p.cluster.iter_mut().chain(inner) {
+                if !placements.contains_key(token) {
+                    placements.insert(token.clone(), key(db)?);
+                }
+                *token = lookup(&placements, token)?.to_owned();
+            }
+            if let Some(org) = &mut art.org {
+                for parent in &mut org.path {
+                    *parent = lookup(&placements, parent)?.to_owned();
+                }
+            }
             let (x, y) = (p.x + dx, p.y + dy);
             ensure(x.abs() <= 1e12 && y.abs() <= 1e12)?;
             z = z.checked_add(1).ok_or(Error::Invalid)?;
-            db.prepare_cached("INSERT INTO placements(id,workspace,board,item,x,y,width,height,z,created_at,updated_at,revision,style,color,cluster)
-                VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10,1,?11,?12,?13)")?
-                .execute(params![id,w,board,lookup(&ids,&p.item)?,x,y,p.width,p.height,z,now,p.style,p.color,cluster.as_deref()])?;
-            placements.insert(p.id, id);
+            let edit = Edit {
+                id: lookup(&placements, &p.id)?.to_owned(),
+                item: lookup(&ids, &p.item)?.to_owned(),
+                x,
+                y,
+                width: p.width,
+                height: p.height,
+                z,
+                style: p.style,
+                color: p.color,
+                cluster: p.cluster,
+                vector: art.vector,
+                org: art.org,
+                revision: 0,
+                stationary: false,
+                copy_of: None,
+                whole_group: None,
+                remove: false,
+                card: None,
+                restore: None,
+                item_revision: None,
+            };
+            advanced::validate(&edit)?;
+            advanced::write(db, &edit, &target, &mut roots, now)?;
         }
+        advanced::check(db, &board, roots)?;
         for (old, a, b, visual) in self.links {
             let id = key(db)?;
             db.prepare_cached("INSERT INTO relationships(id,workspace,source,target,created_at,updated_at,revision) VALUES(?1,?2,?3,?4,?5,?5,1)")?

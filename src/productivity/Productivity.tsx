@@ -9,7 +9,6 @@ import type { Shape } from "../canvas/geometry";
 import { refOf, useLibrary } from "../features/library/model";
 import { useTheme } from "../state/theme";
 import { openCapture } from "../native/capture";
-import { graph } from "../native/graph";
 import {
   persist,
   restore,
@@ -163,6 +162,7 @@ export default function Productivity({ collapse, create, find }: Props) {
     }
   }
   async function recent(i: Item) {
+    const { graph } = await import("../native/graph");
     const rows = await graph(w)("locations", { item: i.item, after: "" });
     const row = rows.find((r) => r.shape.id === i.placement) ?? rows[0];
     if (!row) {
@@ -228,6 +228,14 @@ export default function Productivity({ collapse, create, find }: Props) {
     redo: "Redo",
     snap: "Snap to grid",
     reset: "Reset camera",
+    pen: "Draw with pen",
+    pencil: "Draw with pencil",
+    highlighter: "Highlighter",
+    erase: "Stroke eraser",
+    hand: "Hand tool",
+    shapes: "Shapes",
+    sticky: "Sticky note",
+    organize: "Frames and layouts",
   })) {
     const tool = () =>
       document.querySelector<HTMLButtonElement>(

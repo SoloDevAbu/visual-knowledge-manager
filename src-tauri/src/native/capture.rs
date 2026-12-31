@@ -272,7 +272,7 @@ fn show(app: AppHandle) -> Result<()> {
         let _ = web.eval("window.dispatchEvent(new Event('capture-show'))");
         return Ok(());
     }
-    WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html?capture".into()))
+    WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("capture.html".into()))
         .title("Quick capture")
         .inner_size(510., 490.)
         .min_inner_size(420., 420.)

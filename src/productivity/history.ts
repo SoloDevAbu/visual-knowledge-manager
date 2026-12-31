@@ -1,4 +1,4 @@
-import type { Camera } from "../canvas/geometry";
+import type { Camera, Shape } from "../canvas/geometry";
 import type { NodeRef } from "../data/organization";
 import type { Tab } from "../native/productivity";
 
@@ -47,6 +47,36 @@ export class Timeline {
     else this.pending = target;
     this.index = index;
     return target;
+  }
+  mountBoard(
+    { workspace, board }: { workspace: string; board: string },
+    surface: HTMLElement,
+    read: () => Camera,
+    move: (camera: Camera) => void,
+    reload: () => void,
+    fit: () => void,
+    signal: AbortSignal,
+  ) {
+    this.attach(
+      { workspace, id: board, kind: "board" },
+      read,
+      ({ x, y, zoom }) => move({ ...read(), x, y, zoom }),
+      signal,
+    );
+    window.addEventListener(
+      "inbox-changed",
+      (e) => {
+        // Minimap and connector caches track the same revision as local edits.
+        surface.dataset.edits = String(Number(surface.dataset.edits ?? 0) + 1);
+        reload();
+        if ((e as CustomEvent).detail?.fit === board) fit();
+      },
+      { signal },
+    );
+    return (p: Shape) => {
+      if (surface.dataset.frame) this.beforeFocus();
+      move({ ...read(), x: p.x + p.width / 2, y: p.y + p.height / 2, zoom: 1 });
+    };
   }
   attach(
     target: NodeRef,

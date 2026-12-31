@@ -109,3 +109,33 @@ test("remount after a camera conflict uses acknowledged storage", () => {
   history.attach(current, read, move, new AbortController().signal);
   expect(move).not.toHaveBeenCalled();
 });
+
+test("template changes refresh only mounted board resources and fit the destination", () => {
+  const timeline = new Timeline();
+  const session = new AbortController();
+  const surface = document.createElement("div");
+  const reload = vi.fn();
+  const fit = vi.fn();
+  timeline.mountBoard(
+    { workspace: "w", board: "b" },
+    surface,
+    () => ({ x: 0, y: 0, zoom: 1, grid: true, revision: 1 }),
+    vi.fn(),
+    reload,
+    fit,
+    session.signal,
+  );
+  const applied = (target: string) =>
+    window.dispatchEvent(
+      new CustomEvent("inbox-changed", { detail: { fit: target } }),
+    );
+  applied("other");
+  expect(fit).not.toHaveBeenCalled();
+  applied("b");
+  expect(surface.dataset.edits).toBe("2");
+  expect(fit).toHaveBeenCalledTimes(1);
+  session.abort();
+  applied("b");
+  expect(reload).toHaveBeenCalledTimes(2);
+  expect(fit).toHaveBeenCalledTimes(1);
+});

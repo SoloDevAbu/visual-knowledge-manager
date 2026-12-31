@@ -4,7 +4,7 @@
 
 With the desktop app running, press Ctrl/Cmd+Shift+Space from another application, or choose Quick capture from Commands. Set the system-wide binding independently under Settings → Keyboard shortcuts. An unavailable combination leaves the previous registration in place. Clearing the global binding disables it. On Linux the backend requires X11. Windows uses RegisterHotKey and macOS uses Carbon hotkeys. The app does not install a service or stay running after the main window closes.
 
-Choose a note, plain text, HTTP(S) link or one local file. Use the file picker or drop the file. Copy selected text in its source app and use Paste or Ctrl/Cmd+V. Direct cross-application selection scraping would require additional platform access. Clipboard contents are never monitored. Choose a workspace, optional board and up to 32 existing tags. Save with Ctrl/Cmd+Enter. Escape dismisses an empty window and asks before discarding a draft. Unsaved capture text stays in memory. A hidden, cleared window can be reused for 20 seconds before retirement.
+Choose a note, plain text, HTTP(S) link or one local file. Use the file picker or drop the file. Copy selected text in its source app and use Paste or Ctrl/Cmd+V. Direct cross-application selection scraping would require additional platform access. Clipboard contents are never monitored. Choose a workspace, optional board and up to 32 existing tags. Save with Ctrl/Cmd+Enter. Escape dismisses an empty window and asks before discarding a draft. Unsaved capture text stays in memory. Capture has its own HTML entry with shared React and base styles. It skips the main application shell and its initialization. A hidden, cleared window can be reused for 20 seconds before retirement.
 
 Without a board, saves go to that workspace's Capture inbox. Open it from Commands. Filter by type, text, status or tag. Edit unplaced inbox records, tag or file selections, or move them to the archive. Restore archived entries to the inbox. Removing an inbox entry from view preserves its source and file references. Filed items use the ordinary board editors. Search resolves unplaced captured notes to the inbox and opens unplaced assets or bookmarks in their libraries.
 
@@ -14,7 +14,7 @@ Without a board, saves go to that workspace's Capture inbox. Open it from Comman
 
 ## Commands, tabs and shortcuts
 
-Ctrl/Cmd+Shift+P opens the palette. Type part of an action name or a board prefix. Arrow keys select and Enter runs the action. Ctrl/Cmd+K retains universal search. The palette offers current workspace actions, recent visits and favorites. Pin up to 12 commands. The first two available pins appear in wide headers. Settings → Keyboard shortcuts supports filtering, recording, clearing and resetting app commands. Native clipboard, common system and canvas bindings are reserved. Editable controls, open dialogs and composing events take precedence.
+Ctrl/Cmd+Shift+P opens the palette. Type part of an action name or a board prefix. Arrow keys select and Enter runs the action. Ctrl/Cmd+K retains universal search. The palette offers current workspace actions, recent visits and favorites. On a board, choose drawing tools, Shapes or Frames and layouts through the same controls as the canvas toolbar. Pin up to 12 commands. The first two available pins appear in wide headers. Settings → Keyboard shortcuts supports filtering, recording, clearing and resetting app commands. Native clipboard, common system and canvas bindings are reserved. Editable controls, open dialogs and composing events take precedence.
 
 Opening another board adds a tab. Use Ctrl/Cmd+PageUp or PageDown to switch and Ctrl/Cmd+Shift+F4 to close. Drag a tab or focus it and use Shift+Left or Shift+Right to reorder. The session remembers the last 24 open boards in tab order. Opening a 25th evicts the leftmost tab. The existing app preference owns the active board. Each inactive tab holds identifiers and a display title, and the board owns its camera. Alt+Left or Alt+Right navigates the session history, including canvas locations before item jumps. Shift+F11 toggles distraction-free mode without writing layout preferences.
 
@@ -30,7 +30,7 @@ Application runs in one writer transaction. It allocates fresh identities for it
 
 ## Storage and integration status
 
-This branch targets main at 3497674, schema 11. The following isolated, idempotent extensions run in feature transactions on first write. No migration number is claimed.
+Schema 13 follows the advanced canvas migration in schema 12. All four tables and their indexes install inside the existing verified migration transaction. Compatible tables from early development builds keep their rows.
 
 - src-tauri/src/inbox/inbox.sql stores workspace-scoped receipts, filing state and the last destination.
 - src-tauri/src/templates/catalog.sql stores versioned local templates.
@@ -38,7 +38,7 @@ This branch targets main at 3497674, schema 11. The following isolated, idempote
 
 The existing bounded storage workers handle requests. Index triggers run with the item transaction. Replaying the same capture ID and payload is safe. A changed payload with the same ID is rejected. File import uses the existing verified managed-copy path and recovery receipts. Asset registration precedes the item transaction, so interruption can leave a reusable unplaced asset. No unsaved draft recovery is promised.
 
-After Phase 11 merges, integrate main, verify the next available version, register all three extensions in the verified migration and remove first-write installation. Exercise clean, populated, already-extended and failed upgrades with backup, rollback and restart. Extend the versioned template codec, previews, ID maps and placement bounds for the merged drawing elements and frames. Reconcile the command registry, canvas invalidation, focus mode and camera/history hooks with those controllers. Repeat all validation on the combined branch.
+Version 2 layouts include vectors, sticky notes, groups, sections, frames, layer order, visibility, locks and collapsed descendants. The gallery uses visible geometry and simplified silhouettes. Application revalidates the remapped hierarchy with the canvas writer. Previous version 1 layouts remain readable. Annotation layers belong to the underlying asset and page. Copies of a file card share those marks. Changes to a board invalidate its viewport, connectors and minimap together.
 
 ## Reproducing the audit
 
@@ -56,6 +56,6 @@ OMP_THREAD_LIMIT=1 xvfb-run -a dbus-run-session -- python3 -u benchmarks/capture
 OMP_THREAD_LIMIT=1 xvfb-run -a dbus-run-session -- python3 -u benchmarks/linux.py
 ```
 
-The existing shell and canvas limit stays at 100 KiB gzip. Four additional budgets cover the separately loaded productivity controller, history, shared graph bridge and dialogs (10 KiB), capture and its shared icons (5 KiB), inbox and its shared icons (5 KiB), and templates including all starter data (7 KiB). They allow modest growth above the measured production chunks. The startup probe rejects early loading of the dialogs, capture view, inbox or gallery.
+The existing shell and canvas limit stays at 100 KiB gzip. Four additional budgets cover the separately loaded productivity controller, history and dialogs (10 KiB), capture and its shared icons (5 KiB), inbox and its shared icons (5 KiB), and templates including all starter data (7 KiB). They allow modest growth above the measured production chunks. The startup probe rejects early loading of the dialogs, capture view, inbox or gallery.
 
 The new Rust dependency global-hotkey 0.11 uses MIT or Apache-2.0. Additional platform dependencies include x11rb and x11rb-protocol (MIT or Apache-2.0), xkeysym (MIT, Apache-2.0 or Zlib), gethostname (Apache-2.0) and windows-sys and target crates (MIT or Apache-2.0). No new frontend packages or Tauri plugin permissions.

@@ -50,44 +50,36 @@ fn parse(raw: &str) -> Result<Session> {
     Ok(s)
 }
 
-fn session(db: &mut Connection, update: Option<Session>) -> Result<Value> {
+fn session(db: &Connection, update: Option<Session>) -> Result<Value> {
     if let Some(s) = update {
-        let tx = db.transaction()?;
-        tx.execute_batch(include_str!("productivity.sql"))?;
-        tx.execute(
+        db.execute(
             "INSERT OR REPLACE INTO productivity_session VALUES(1,?1)",
             [json!(s).to_string()],
         )?;
-        tx.commit()?;
         return Ok(Value::Null);
     }
     let mut response = json!(Session::default());
-    if db
-        .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='productivity_session'")?
-        .exists([])?
+    if let Some(raw) = db
+        .query_row(
+            "SELECT data FROM productivity_session WHERE id=1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
     {
-        if let Some(raw) = db
-            .query_row(
-                "SELECT data FROM productivity_session WHERE id=1",
-                [],
-                |r| r.get::<_, String>(0),
-            )
-            .optional()?
-        {
-            let s = parse(&raw)?;
-            response = json!(s);
-            let mut tabs = vec![];
-            let mut lookup = db.prepare("SELECT title FROM boards WHERE workspace=?1 AND id=?2")?;
-            for t in s.tabs {
-                if let Some(title) = lookup
-                    .query_row([&t.workspace, &t.id], |r| r.get::<_, String>(0))
-                    .optional()?
-                {
-                    tabs.push(json!({"workspace":t.workspace,"id":t.id,"title":title}));
-                }
+        let s = parse(&raw)?;
+        response = json!(s);
+        let mut tabs = vec![];
+        let mut lookup = db.prepare("SELECT title FROM boards WHERE workspace=?1 AND id=?2")?;
+        for t in s.tabs {
+            if let Some(title) = lookup
+                .query_row([&t.workspace, &t.id], |r| r.get::<_, String>(0))
+                .optional()?
+            {
+                tabs.push(json!({"workspace":t.workspace,"id":t.id,"title":title}));
             }
-            response["tabs"] = json!(tabs);
         }
+        response["tabs"] = json!(tabs);
     }
     Ok(response)
 }
@@ -109,21 +101,27 @@ pub async fn productivity(
 
 #[test]
 fn restores_only_existing_owned_boards() -> Result<()> {
-    let mut db = Connection::open_in_memory()?;
-    db.execute_batch("CREATE TABLE boards(workspace TEXT,id TEXT,title TEXT)")?;
+    let dir = tempfile::tempdir()?;
+    let mut store = visual_knowledge_manager::storage::Store::open(dir.path())?;
+    let db = store.search_connection();
+    assert_eq!(session(db, None)?, json!(Session::default()));
     let w = "a".repeat(32);
     let b = "b".repeat(32);
-    db.execute("INSERT INTO boards VALUES(?1,?2,'Plan')", [&w, &b])?;
+    db.execute(
+        "INSERT INTO workspaces(id,title,created_at,updated_at,revision) VALUES(?1,'Studio',1,2,1)",
+        [&w],
+    )?;
+    db.execute("INSERT INTO boards(workspace,id,title,created_at,updated_at,revision) VALUES(?1,?2,'Plan',1,2,1)", [&w, &b])?;
     let s = json!({"tabs":[{"workspace":w,"id":b},{"workspace":b,"id":w}],"pinned":["board"],"keys":{"focus":"Mod+Shift+F"},"recent":[]});
-    session(&mut db, Some(parse(&s.to_string())?))?;
-    let saved = session(&mut db, None)?;
+    session(db, Some(parse(&s.to_string())?))?;
+    let saved = session(db, None)?;
     assert_eq!(
         saved["tabs"],
         json!([{"workspace":w,"id":b,"title":"Plan"}])
     );
     assert_eq!(saved["keys"], s["keys"]);
     db.execute("DELETE FROM boards", [])?;
-    assert_eq!(session(&mut db, None)?["tabs"], json!([]));
+    assert_eq!(session(db, None)?["tabs"], json!([]));
     assert!(parse(&s.to_string().replace("Mod+Shift+F", "<bad>")).is_err());
     Ok(())
 }

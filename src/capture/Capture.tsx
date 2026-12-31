@@ -18,6 +18,7 @@ import {
   type Selection,
   type Targets,
 } from "../native/capture";
+import "../style.css";
 import "./capture.css";
 
 const modes = [
@@ -425,6 +426,4 @@ function Capture() {
   );
 }
 
-export function mount() {
-  createRoot(document.getElementById("root")!).render(<Capture />);
-}
+createRoot(document.getElementById("root")!).render(<Capture />);

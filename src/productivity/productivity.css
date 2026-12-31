@@ -145,6 +145,9 @@ main > header {
 .pd-focus main > header,
 .pd-focus .pd-tabs,
 .pd-focus .board-body > .heading,
+.pd-focus .draw-rail,
+.pd-focus .board-map,
+.pd-focus .wire-menu,
 .pd-focus .edit-bar,
 .pd-focus .controls {
   display: none;

@@ -1,4 +1,3 @@
--- Isolated Phase 13 extension. No shared user_version allocation.
 CREATE TABLE IF NOT EXISTS capture_entries(
  seq INTEGER PRIMARY KEY,
  workspace TEXT NOT NULL, item TEXT NOT NULL UNIQUE,

@@ -1,6 +1,7 @@
 use crate::{
     domain::ensure,
     error::{Error, Result},
+    storage::advanced::Art,
 };
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,9 @@ pub(super) struct Card {
     pub style: u8,
     pub color: u8,
     pub cluster: Option<String>,
+    // Absent in version 1 and omitted for regular cards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<Art>,
 }
 #[derive(Serialize, Deserialize)]
 pub(super) struct Bookmark {
@@ -79,6 +83,7 @@ impl Layout {
                 color,
                 style: 2,
                 cluster: None,
+                art: None,
             });
         }
         for (i, (a, b)) in blueprint.links.into_iter().enumerate() {
@@ -95,32 +100,53 @@ impl Layout {
     }
 
     pub fn preview(&self) -> String {
-        json!(self
-            .cards
-            .iter()
-            .map(|p| (p.x, p.y, p.width, p.height, p.color))
-            .collect::<Vec<_>>())
-        .to_string()
+        // The gallery needs silhouettes, never paths, stroke samples or text.
+        let mut cards = Vec::new();
+        for p in &self.cards {
+            let org = p.art.as_ref().and_then(|a| a.org.as_ref());
+            if org.is_some_and(|o| o.hidden) {
+                continue;
+            }
+            let kind = p
+                .art
+                .as_ref()
+                .and_then(|a| a.vector.as_ref())
+                .map(|v| &v.kind)
+                .or_else(|| org.and_then(|o| o.kind.as_ref()));
+            cards.push(match kind {
+                Some(kind) => json!([p.x, p.y, p.width, p.height, p.color, kind]),
+                None => json!([p.x, p.y, p.width, p.height, p.color]),
+            });
+        }
+        serde_json::Value::Array(cards).to_string()
     }
 
     pub fn snapshot(db: &Connection, board: &str) -> Result<Self> {
         let mut out = Self::default();
-        let mut stmt=db.prepare("SELECT id,item,x,y,width,height,style,color,cluster FROM placements WHERE board=? ORDER BY z,id LIMIT 129")?;
-        out.cards = stmt
-            .query_map([board], |r| {
-                Ok(Card {
-                    id: r.get(0)?,
-                    item: r.get(1)?,
-                    x: r.get(2)?,
-                    y: r.get(3)?,
-                    width: r.get(4)?,
-                    height: r.get(5)?,
-                    style: r.get(6)?,
-                    color: r.get(7)?,
-                    cluster: r.get(8)?,
-                })
-            })?
-            .collect::<rusqlite::Result<_>>()?;
+        let mut size = 0;
+        let mut stmt=db.prepare("SELECT id,item,x,y,width,height,style,color,cluster,art FROM placements WHERE board=? ORDER BY z,id LIMIT 129")?;
+        let mut rows = stmt.query([board])?;
+        while let Some(r) = rows.next()? {
+            let art = r.get::<_, Option<String>>(9)?;
+            size += art.as_ref().map_or(0, String::len);
+            ensure(size <= 2097152)?;
+            out.cards.push(Card {
+                id: r.get(0)?,
+                item: r.get(1)?,
+                x: r.get(2)?,
+                y: r.get(3)?,
+                width: r.get(4)?,
+                height: r.get(5)?,
+                style: r.get(6)?,
+                color: r.get(7)?,
+                cluster: r.get(8)?,
+                art: art
+                    .as_deref()
+                    .map(serde_json::from_str)
+                    .transpose()
+                    .map_err(|_| Error::Damaged)?,
+            });
+        }
         ensure((1..=128).contains(&out.cards.len()))?;
         let mut stmt=db.prepare(
             "SELECT i.id,i.title,i.content,d.format_version,d.document,d.plain_text,r.asset,
@@ -130,7 +156,6 @@ impl Layout {
              LEFT JOIN bookmarks b ON b.item=i.id
              WHERE i.id IN (SELECT item FROM placements WHERE board=?)")?;
         let mut rows = stmt.query([board])?;
-        let mut size = 0;
         while let Some(row) = rows.next()? {
             let item = Item {
                 title: row.get(1)?,

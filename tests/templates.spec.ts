@@ -22,6 +22,21 @@ test("template gallery filters and appends through the board command", async ({
       if (cmd === "productivity")
         return { tabs: [], recent: [], pinned: [], keys: {} };
       if (cmd === "templates") {
+        if (JSON.parse(args.request).op === "list")
+          return {
+            rows: [
+              {
+                id: "custom",
+                name: "Experiment",
+                cards: [
+                  [0, 0, 400, 300, 1, "frame"],
+                  [20, 35, 135, 100, 3, "ellipse"],
+                  [210, 55, 125, 160, 2, "diamond"],
+                ],
+              },
+            ],
+            more: false,
+          };
         document.body.dataset.applied = args.request;
         return { board: "two" };
       }
@@ -39,6 +54,10 @@ test("template gallery filters and appends through the board command", async ({
   await expect(cards).toHaveCount(10);
   if (process.env.PRODUCTIVITY_CAPTURE)
     await page.screenshot({ path: "docs/screenshots/templates.png" });
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.locator("ellipse")).toHaveCount(1);
+  await expect(cards.locator("polygon")).toHaveCount(1);
   await page.getByRole("button", { name: "Work", exact: true }).click();
   await expect(cards).toHaveCount(4);
   await page.getByLabel("Filter templates").fill("swot");

@@ -12,7 +12,7 @@ const productivityBudgets = [
     bytes: 0,
   },
   {
-    modules: /^(Capture|capture|text-align-start)-/,
+    modules: /^((Capture|capture|text-align-start)-|capture\.html$)/,
     limit: 5 * 1024,
     bytes: 0,
   },

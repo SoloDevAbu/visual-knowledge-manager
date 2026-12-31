@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
       },
     });
   });
-  await page.goto("/?capture");
+  await page.goto("/capture.html");
   await expect(page.getByLabel("Destination")).toHaveValue("board");
   await page.context().setOffline(true);
 });
