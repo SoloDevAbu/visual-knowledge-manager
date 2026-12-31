@@ -1,0 +1,153 @@
+dialog.tpl {
+  width: min(940px, 95vw);
+  overflow: hidden;
+}
+.tpl fieldset {
+  display: flex;
+  flex-flow: column;
+  margin: 0;
+  gap: 0;
+  min-width: 0;
+  height: min(800px, 92dvh);
+}
+.tpl button {
+  width: auto;
+  border: 0;
+}
+.tpl header,
+.tpl-filter,
+.tpl-controls,
+.tpl form,
+.tpl-filter label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tpl header {
+  height: auto;
+  min-height: 65px;
+  border: none;
+  padding: 18px 22px 10px;
+}
+.tpl h2 {
+  margin-right: auto;
+  font-weight: 650;
+}
+.tpl-filter {
+  padding: 0 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tpl-filter label,
+.tpl form input {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 7px 10px;
+}
+.tpl-filter label {
+  margin-right: auto;
+  color: var(--muted);
+  flex-wrap: nowrap;
+}
+.tpl-filter input {
+  color: var(--ink);
+  width: 172px;
+}
+.tpl-grid {
+  grid-auto-rows: max-content;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(239px, 100%), 1fr));
+  align-content: start;
+  background: var(--base);
+  padding: 18px 22px;
+  gap: 14px;
+  overflow-y: auto;
+  flex: 1;
+}
+.tpl-grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  text-align: left;
+  color: var(--ink);
+  gap: 4px;
+  background: var(--paper);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  height: auto;
+  padding: 8px 8px 14px;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.tpl-grid button:hover,
+.tpl-grid button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.tpl-grid strong,
+.tpl-grid span {
+  padding: 0 7px;
+}
+.tpl-grid strong {
+  margin-top: 5px;
+  font-size: 15px;
+}
+.tpl-grid svg {
+  flex-shrink: 0;
+  height: 110px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 7px;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/10px 10px
+    var(--base);
+}
+.tpl-grid span,
+.tpl p {
+  font-weight: 400;
+  color: var(--soft);
+  font-size: 13px;
+}
+.tpl-footer {
+  padding: 16px 22px;
+  border-top: 1px solid var(--line);
+}
+.tpl p {
+  margin: 8px 0 0;
+}
+.tpl [role="alert"] {
+  color: var(--danger);
+}
+.tpl-controls {
+  justify-content: flex-end;
+}
+.tpl form {
+  align-items: end;
+  overflow-wrap: anywhere;
+}
+.tpl form label {
+  flex: 1;
+  min-width: 150px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.tpl form input {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+.tpl form button {
+  padding: 8px 14px;
+}
+@media (max-height: 550px) {
+  dialog.tpl {
+    overflow-y: auto;
+  }
+  .tpl fieldset {
+    height: auto;
+  }
+  .tpl-grid {
+    max-height: 280px;
+  }
+}

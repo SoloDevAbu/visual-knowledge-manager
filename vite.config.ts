@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   build: {
     rolldownOptions: {
+      input: { main: "index.html", Capture: "capture.html" },
       output: {
         codeSplitting: {
           groups: [

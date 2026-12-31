@@ -1,0 +1,133 @@
+.capture-inbox[open] {
+  margin: auto;
+  padding: 0;
+  width: min(840px, 95vw);
+  height: min(700px, 92dvh);
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 28px 100px #001b1938;
+  border-radius: 18px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.capture-inbox::backdrop {
+  background: #10262359;
+  backdrop-filter: blur(4px);
+}
+.capture-inbox :is(.ci-bar, .ci-row, label, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.capture-inbox .ci-bar {
+  padding: 12px 18px;
+  flex-wrap: wrap;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.capture-inbox :is(.ci-bar, .ci-results, .ci-row, button, select, input) {
+  min-width: 0;
+}
+.capture-inbox
+  :is(
+    .ci-row > div,
+    .ci-title strong,
+    input[type="search"],
+    .ci-results,
+    .ci-space
+  ) {
+  flex: 1;
+}
+.capture-inbox .ci-title {
+  font-size: 18px;
+  color: var(--accent);
+}
+.capture-inbox :is(small, .ci-title span) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.capture-inbox :is(input:not([type="checkbox"]), select, textarea, button) {
+  font: inherit;
+  padding: 7px 10px;
+  background: var(--paper);
+  color: inherit;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.capture-inbox input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.capture-inbox select {
+  max-width: 180px;
+}
+.capture-inbox button:enabled:hover {
+  background: var(--hover);
+  cursor: pointer;
+}
+.capture-inbox button:disabled {
+  opacity: 0.5;
+}
+.capture-inbox button.ci-primary,
+.capture-inbox button.ci-primary:enabled:hover {
+  background: var(--primary);
+  color: white;
+}
+.capture-inbox .ci-results {
+  overflow: auto;
+  background: var(--base);
+  min-height: 100px;
+  padding: 10px 14px;
+}
+.capture-inbox .ci-results p {
+  text-align: center;
+  margin-top: 60px;
+  color: var(--muted);
+}
+.capture-inbox .ci-row {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 5px 0;
+  padding: 14px;
+  gap: 14px;
+}
+.capture-inbox .ci-row:has(input:checked) {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.capture-inbox .ci-row svg {
+  color: var(--accent);
+}
+.capture-inbox .ci-row > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.capture-inbox .ci-row > div > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-inbox .ci-row span {
+  color: var(--muted);
+}
+.capture-inbox [role="alert"] {
+  padding: 12px;
+  color: var(--danger);
+}
+.capture-inbox form label {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 18px;
+}
+.capture-inbox form textarea {
+  height: 34dvh;
+  resize: vertical;
+}
+.capture-inbox fieldset button {
+  width: auto;
+  white-space: nowrap;
+}

@@ -1,0 +1,189 @@
+.pd-launch {
+  border: 1px solid var(--line);
+  font-size: 12px;
+  flex: none;
+}
+@container (max-width:695px) {
+  .pd-launch span {
+    display: none;
+  }
+}
+.pd-tabs,
+.pd-tabs > div,
+.pd-search,
+.pd-row,
+.pd-foot {
+  display: flex;
+  align-items: center;
+}
+main > header {
+  order: -2;
+}
+.pd-tabs {
+  order: -1;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
+  padding: 4px 18px 0;
+  gap: 3px;
+  flex: none;
+}
+.pd-tabs > div {
+  border-radius: 7px 7px 0 0;
+  font-size: 12px;
+  flex: none;
+  border-bottom: 2px solid transparent;
+}
+.pd-tabs [data-current="true"] {
+  background: var(--paper);
+  border-bottom-color: var(--accent);
+}
+.pd-tabs span,
+.pd-row b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-tabs span {
+  max-width: 155px;
+}
+.pd-tabs svg,
+.pd-row svg {
+  width: 14px;
+}
+.pd-modal {
+  margin: 10vh auto auto;
+  width: min(590px, 94vw);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 15px;
+  box-shadow: 0 22px 90px #0a292c38;
+  padding: 0;
+  text-align: left;
+  max-height: 85vh;
+}
+.pd-modal::backdrop {
+  background: #071f2942;
+}
+.pd-modal p {
+  padding: 12px 20px;
+}
+.pd-search {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+  color: var(--accent);
+}
+.pd-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+}
+.pd-list {
+  padding: 8px;
+  overflow: auto;
+  max-height: min(56vh, 438px);
+}
+.pd-list h3 {
+  margin: 12px;
+}
+.pd-row {
+  padding: 3px 9px;
+  border-radius: 9px;
+  min-height: 42px;
+  gap: 4px;
+}
+.pd-row > button[role="option"] {
+  flex: 1;
+  justify-content: start;
+  gap: 14px;
+  text-align: left;
+}
+.pd-row b {
+  font-weight: 500;
+  color: var(--ink);
+  flex: 1;
+}
+.pd-row span {
+  font-size: 11px;
+  color: var(--muted);
+  width: 48px;
+}
+.pd-row[data-selected="true"],
+.pd-row button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.pd-row button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.pd-row > button[role="option"]:hover {
+  background: transparent;
+}
+.pd-row:hover {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.pd-row kbd {
+  font: 12px system-ui;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.pd-foot {
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 8px;
+  color: var(--soft);
+  background: var(--base);
+  padding: 12px 20px;
+}
+.pd-focus > aside,
+.pd-focus main > header,
+.pd-focus .pd-tabs,
+.pd-focus .board-body > .heading,
+.pd-focus .draw-rail,
+.pd-focus .board-map,
+.pd-focus .wire-menu,
+.pd-focus .edit-bar,
+.pd-focus .controls {
+  display: none;
+}
+.pd-focus .board-body {
+  padding: 0;
+}
+.pd-exit {
+  position: fixed;
+  right: 16px;
+  top: 14px;
+  z-index: 15;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.pd-notice {
+  order: -1;
+  flex: none;
+  color: var(--danger);
+}
+.pd-modal > div {
+  padding: 0;
+}
+.pd-quick {
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--active);
+  max-width: 110px;
+}
+.pd-quick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width:790px) {
+  .pd-quick {
+    display: none;
+  }
+}

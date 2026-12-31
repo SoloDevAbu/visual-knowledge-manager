@@ -79,7 +79,19 @@ export default function SearchHost({ workspace, go, close, smart }: Host) {
         if (kind === "file") launch("library", undefined, id);
         else library({ id });
       } else if (kind === "note") {
-        throw Error("No remaining placements");
+        // Unplaced quick notes live in the capture inbox. Verify membership
+        // before switching workspaces so stale hits leave navigation alone.
+        const { inbox } = await import("../native/inbox");
+        await inbox(w, { op: "detail", id });
+        flushSync(() => {
+          close();
+          if (w !== workspace) go({ kind: "workspace", workspace: w, id: w });
+        });
+        window.dispatchEvent(
+          new CustomEvent("open-capture-inbox", {
+            detail: { workspace: w, id },
+          }),
+        );
       } else go({ kind, id, workspace: w });
       return true;
     }),

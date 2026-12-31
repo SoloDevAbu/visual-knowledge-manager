@@ -5,6 +5,20 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+const productivityBudgets = [
+  {
+    modules: /^(Productivity|history|Dialogs)-/,
+    limit: 10 * 1024,
+    bytes: 0,
+  },
+  {
+    modules: /^((Capture|capture|text-align-start)-|capture\.html$)/,
+    limit: 5 * 1024,
+    bytes: 0,
+  },
+  { modules: /^(Inbox|inbox|notebook-text)-/, limit: 5 * 1024, bytes: 0 },
+  { modules: /^Templates-/, limit: 7 * 1024, bytes: 0 },
+];
 let boardGzip = 0,
   iconGzip = 0;
 let drawingGzip = 0,
@@ -32,6 +46,8 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    for (const budget of productivityBudgets)
+      if (budget.modules.test(f.name)) budget.bytes += gzipSync(data).length;
     if (/^(BoardView|minus|grid-2x2)-/.test(f.name))
       boardGzip += gzipSync(data).length;
     if (
@@ -88,8 +104,16 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   });
 const bytes = files.reduce((sum, f) => sum + f.length, 0);
 const gzip = files.reduce((sum, f) => sum + gzipSync(f).length, 0);
+const productivityGzip = productivityBudgets.map(
+  ({ modules, limit, bytes }) => {
+    if (!bytes || bytes > limit)
+      throw Error("Lazy module exceeds budget " + modules + " " + bytes);
+    return bytes;
+  },
+);
 const shellGzip =
   gzip -
+  productivityGzip.reduce((total, n) => total + n, 0) -
   boardGzip -
   iconGzip -
   drawingGzip -
@@ -201,7 +225,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Dialogs|Capture|Inbox|Templates|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -244,6 +268,7 @@ try {
         fontGzip,
         bookmarkGzip,
         gzip,
+        productivityGzip,
         shellGzip,
         canvasGzip,
         editingGzip,

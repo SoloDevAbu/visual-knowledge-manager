@@ -1,0 +1,143 @@
+.shell.capture {
+  padding: 14px 20px 16px;
+  gap: 12px;
+  overflow: auto;
+}
+.cap-top,
+.cap-end,
+.cap-tags,
+.cap-destination,
+.cap-modes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cap-top > svg {
+  color: var(--accent);
+  fill: var(--active);
+  width: 21px;
+  height: 21px;
+}
+.cap-top h1 {
+  margin-right: auto;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.capture fieldset {
+  flex-wrap: nowrap;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.capture fieldset button {
+  width: auto;
+}
+.cap-modes {
+  background: var(--base);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+}
+.cap-modes button {
+  flex: 1;
+  font-size: 13px;
+}
+.cap-modes button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 650;
+}
+.cap-entry {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  gap: 6px;
+}
+.cap-entry:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--active);
+}
+.cap-entry input,
+.cap-entry textarea {
+  outline: 0;
+  width: 100%;
+}
+.cap-entry input {
+  font-weight: 600;
+  font-size: 16px;
+}
+.cap-entry textarea,
+.cap-file {
+  flex: 1;
+  resize: none;
+  min-height: 50px;
+}
+.cap-file {
+  overflow-wrap: anywhere;
+  border: 1px dashed var(--line);
+  background: var(--base);
+}
+.cap-destination label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.capture select {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+  font-size: 13px;
+  background: var(--paper);
+  color: var(--ink);
+  width: 100%;
+  border-radius: 7px;
+  padding: 7px;
+  border: 1px solid var(--line);
+}
+.cap-tags {
+  overflow: auto;
+  white-space: nowrap;
+}
+.cap-tags select {
+  width: 88px;
+  margin: 0;
+}
+.cap-tags button,
+.cap-tags select {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+}
+.cap-tags button {
+  background: var(--active);
+  min-height: 28px;
+}
+.cap-end {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.cap-end .primary {
+  margin-left: auto;
+}
+.cap-end kbd {
+  font-size: 11px;
+  font-weight: 500;
+  color: #d4f3ea;
+}
+.cap-end [role="alert"] {
+  font-size: 12px;
+  color: var(--danger);
+}
+.cap-end [role="alert"] button {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline;
+}

@@ -267,7 +267,10 @@ fn upgrade_from_search_preserves_rows_and_pre_upgrade_backup() {
     let (dir, mut db) = setup();
     db.apply(&[common::item(3), common::placement(5, 2, 3)])
         .unwrap();
-    db.search_connection().execute_batch("DROP TABLE annotation_marks; DROP TABLE annotation_pages; DROP INDEX board_containers; ALTER TABLE placements DROP COLUMN art; PRAGMA user_version=11;").unwrap();
+    db.search_connection().execute_batch(concat!(
+        include_str!("common/pre13.sql"),
+        "DROP TABLE annotation_marks; DROP TABLE annotation_pages; DROP INDEX board_containers; ALTER TABLE placements DROP COLUMN art; PRAGMA user_version=11;"
+    )).unwrap();
     drop(db);
     let mut db = Store::open(dir.path()).unwrap();
     assert_eq!(visible(&db, 2)[0]["id"], id(5));

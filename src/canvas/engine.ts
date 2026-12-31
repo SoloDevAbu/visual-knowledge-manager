@@ -1,3 +1,4 @@
+import { timeline } from "../productivity/history";
 import {
   fit,
   pan,
@@ -43,6 +44,15 @@ export function mount(
   }
   const view = new WindowLoader((q) => data.viewport(q), schedule, fail);
   const output = renderer(host, schedule);
+  const centerNote = timeline.mountBoard(
+    data.target,
+    surface,
+    () => c,
+    move,
+    () => view.reload(),
+    () => action("fit"),
+    events.signal,
+  );
   const editor = editing({
     surface,
     data,
@@ -53,8 +63,7 @@ export function mount(
     fail,
     state: () => ({ c, size, dark }),
     move,
-    centerNote: (p) =>
-      move({ ...c, x: p.x + p.width / 2, y: p.y + p.height / 2, zoom: 1 }),
+    centerNote,
     pan: (dx, dy) => move(pan(c, dx, dy)),
     panning: () => !!drag,
   });
