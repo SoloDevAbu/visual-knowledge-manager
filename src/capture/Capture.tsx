@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   Clipboard,
@@ -208,7 +209,10 @@ function Capture() {
     else void close();
   }
   const drop = useEffectEvent((e: Event) => {
-    if (!busy) attach((e as CustomEvent<Selection | null>).detail);
+    // Rust has already revoked the previous selection. Commit the new ticket
+    // before a keyboard save can observe the old one.
+    if (!busy)
+      flushSync(() => attach((e as CustomEvent<Selection | null>).detail));
   });
   const open = useEffectEvent(() => {
     if (hidden.current) {

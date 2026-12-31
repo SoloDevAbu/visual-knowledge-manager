@@ -120,14 +120,17 @@ test("workspace changes reset board and tags, file drops only use a ticket", asy
   await expect(page.getByLabel("Add tag")).toBeDisabled();
   await page.getByRole("button", { name: "File", exact: true }).click();
   await expect(page.getByText(/sample.pdf/)).toBeVisible();
-  await page.evaluate(() =>
+  await page.evaluate(() => {
     window.dispatchEvent(
       new CustomEvent("capture-file", {
         detail: { name: "summary.txt", token: "from-drop" },
       }),
-    ),
-  );
-  await page.keyboard.press("Control+Enter");
+    );
+    // Save in the same task, without waiting for a browser rendering opportunity.
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }),
+    );
+  });
   await expect(page.getByLabel("Content")).toBeVisible();
   const calls = await page.evaluate(() =>
     JSON.parse(sessionStorage.getItem("calls")!),
