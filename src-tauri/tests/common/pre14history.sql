@@ -1,0 +1,17 @@
+DROP TRIGGER IF EXISTS history_mark_remove;
+DROP TRIGGER IF EXISTS history_mark_change;
+DROP TRIGGER IF EXISTS history_mark_add;
+DROP VIEW IF EXISTS history_layers;
+DROP TRIGGER IF EXISTS history_remove;
+DROP TRIGGER IF EXISTS history_move;
+DROP TRIGGER IF EXISTS history_add;
+DROP VIEW IF EXISTS history_geometry;
+DROP TRIGGER IF EXISTS history_bookmark;
+DROP TRIGGER IF EXISTS history_item;
+DROP VIEW IF EXISTS history_content;
+DROP TRIGGER IF EXISTS history_record;
+DROP VIEW IF EXISTS history_event;
+DROP TRIGGER IF EXISTS history_bound;
+DROP TABLE IF EXISTS history_pause;
+DROP TABLE IF EXISTS history_parts;
+DROP TABLE IF EXISTS history_versions;

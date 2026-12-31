@@ -66,7 +66,7 @@ fn schema_eight_backup_and_restart() {
     let (dir, db) = setup();
     drop(db);
     let conn = Connection::open(dir.path().join(FILE)).unwrap();
-    conn.execute_batch(concat!(include_str!("common/pre11.sql"),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; PRAGMA user_version=8;")).unwrap();
+    conn.execute_batch(concat!(concat!(include_str!("common/pre14history.sql"),include_str!("common/pre14trash.sql"),include_str!("common/pre11.sql")),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; PRAGMA user_version=8;")).unwrap();
     drop(conn);
     let mut db = Store::open(dir.path()).unwrap();
     assert!(dir

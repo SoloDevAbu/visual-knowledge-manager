@@ -402,13 +402,16 @@ impl Store {
                     tx.execute_batch("DROP TABLE temp.copied;")?;
                 }
                 Delete {} => {
+                    super::trash::capture(&tx, w, id, kind.label())?;
                     match kind {
                         Workspace => {
                             tx.execute("UPDATE preferences SET workspace=NULL,board=NULL,revision=revision+1,updated_at=?2 WHERE workspace=?1 AND key='theme'",params![id,now])?;
                         }
                         Board => {
                             tx.execute("UPDATE preferences SET board=NULL,revision=revision+1,updated_at=?2 WHERE board=?1 AND key='theme'",params![id,now])?;
+                            tx.execute("INSERT INTO history_pause VALUES(1)", [])?;
                             tx.execute("DELETE FROM placements WHERE board=?1", [id])?;
+                            tx.execute("DELETE FROM history_pause WHERE mode=1", [])?;
                             tx.execute("DELETE FROM collection_boards WHERE board=?1", [id])?;
                         }
                         Collection => {

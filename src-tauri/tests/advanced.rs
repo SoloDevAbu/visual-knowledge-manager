@@ -268,7 +268,7 @@ fn upgrade_from_search_preserves_rows_and_pre_upgrade_backup() {
     db.apply(&[common::item(3), common::placement(5, 2, 3)])
         .unwrap();
     db.search_connection().execute_batch(concat!(
-        include_str!("common/pre13.sql"),
+        concat!(include_str!("common/pre14history.sql"),include_str!("common/pre14trash.sql"),include_str!("common/pre13.sql")),
         "DROP TABLE annotation_marks; DROP TABLE annotation_pages; DROP INDEX board_containers; ALTER TABLE placements DROP COLUMN art; PRAGMA user_version=11;"
     )).unwrap();
     drop(db);

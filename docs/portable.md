@@ -34,4 +34,4 @@ Inspection checks framing, inventory, version and both checksum layers. Import r
 
 A locked receipt and matching directory marker distinguish incomplete imports from committed or unrelated files. On startup, recovery checks the database before removing abandoned staged objects. The machine never needs to execute or unpack transferred files.
 
-Phase 15 can reuse the reader, bounded validation and staging. An exact installation restore would additionally require settings policy, explicit identity retention, version and retention rules, and a separate overwrite and recovery protocol.
+The [backup service](recovery.md) uses this reader and staging protocol for separate workspace recovery. Exact recovery uses a private database and object snapshot with the original IDs.

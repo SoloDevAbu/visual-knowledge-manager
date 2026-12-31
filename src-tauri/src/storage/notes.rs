@@ -249,6 +249,13 @@ impl Body {
     }
 }
 
+// Drafts are inert until an explicit save. The save additionally checks
+// references against the live workspace and derives the canonical projection.
+pub(crate) fn validate_draft(doc: &Value) -> Result<()> {
+    ensure(serde_json::to_vec(doc).map_err(|_| Error::Invalid)?.len() <= 160 * 1024)?;
+    Body::default().visit(doc, "", 0, "")
+}
+
 pub(crate) fn encode(
     db: &rusqlite::Connection,
     workspace: &str,

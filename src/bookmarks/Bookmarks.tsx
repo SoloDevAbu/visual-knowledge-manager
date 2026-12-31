@@ -635,9 +635,7 @@ export default function Bookmarks({
                 disabled={busy || entry.placed}
                 className="remove-link"
                 onClick={() => {
-                  if (
-                    window.confirm("Permanently remove this unplaced bookmark?")
-                  )
+                  if (window.confirm("Move this unplaced bookmark to Trash?"))
                     run(async () => {
                       await call("remove", ref(entry));
                       back();

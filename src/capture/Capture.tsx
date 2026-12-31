@@ -19,6 +19,7 @@ import {
   type Selection,
   type Targets,
 } from "../native/capture";
+import { useCaptureDraft } from "../drafts/capture";
 import "../style.css";
 import "./capture.css";
 
@@ -50,6 +51,16 @@ function Capture() {
   const editor = useRef<HTMLTextAreaElement>(null);
   const ticket = useRef(0);
   const hidden = useRef(false);
+  const journal = useCaptureDraft(
+    { id, kind, title, body },
+    setId,
+    setKind,
+    setTitle,
+    setBody,
+    setBoard,
+    setTags,
+    setError,
+  );
   const workspace = list?.selected;
   const isFile = kind === "file";
 
@@ -141,6 +152,7 @@ function Capture() {
   }
 
   async function close() {
+    await journal.current?.clear();
     setId(identity());
     setKind("note");
     setBody("");
@@ -222,7 +234,12 @@ function Capture() {
     editor.current?.focus();
   });
   const command = useEffectEvent((e: KeyboardEvent) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (
+      e.isComposing ||
+      e.keyCode === 229 ||
+      document.querySelector("dialog[open]")
+    )
+      return;
     // Hiding can steal the keyup on WebKit. A fresh Escape on an empty
     // window must still work, but holding a key must never discard or save.
     if (e.repeat && (e.key !== "Escape" || title || body || file)) return;
