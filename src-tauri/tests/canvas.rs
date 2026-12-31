@@ -634,7 +634,7 @@ fn legacy_note_upgrade_shared_projection_and_restart() {
     drop(db);
     Connection::open(dir.path().join(FILE))
         .unwrap()
-        .execute_batch(concat!(include_str!("common/pre11.sql"),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; DROP INDEX note_locations; DROP INDEX note_titles; DROP TABLE note_documents; PRAGMA user_version=5;"))
+        .execute_batch(concat!(concat!(include_str!("common/pre14history.sql"),include_str!("common/pre14trash.sql"),include_str!("common/pre11.sql")),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; DROP INDEX note_locations; DROP INDEX note_titles; DROP TABLE note_documents; PRAGMA user_version=5;"))
         .unwrap();
     let mut db = Store::open(dir.path()).unwrap();
     assert!(std::fs::read_dir(dir.path()).unwrap().any(|p| p
@@ -782,7 +782,7 @@ fn v6_to_v7_keeps_original_documents_and_resolves_shared_targets_after_rename() 
     let old = db.note(&target(2), &id(1000010), 1).unwrap();
     drop(db);
     let conn = Connection::open(dir.path().join(FILE)).unwrap();
-    conn.execute_batch(concat!(include_str!("common/pre11.sql"),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; ALTER TABLE note_documents RENAME TO original; DROP INDEX note_locations; DROP INDEX note_titles;")).unwrap();
+    conn.execute_batch(concat!(concat!(include_str!("common/pre14history.sql"),include_str!("common/pre14trash.sql"),include_str!("common/pre11.sql")),include_str!("common/pre10.sql"),"DROP TRIGGER protect_bookmark; DROP TABLE bookmark_search; DROP TABLE bookmarks; DROP TABLE bookmark_privacy; DROP TABLE file_totals; DROP TABLE file_cards; DROP TRIGGER protect_file_ref; DROP TABLE file_assets; DROP INDEX asset_dates; DROP INDEX asset_sizes; ALTER TABLE note_documents RENAME TO original; DROP INDEX note_locations; DROP INDEX note_titles;")).unwrap();
     conn.execute_batch(include_str!("../src/storage/006.sql"))
         .unwrap();
     conn.execute_batch("INSERT INTO note_documents SELECT item,2,document,plain_text FROM original; DROP TABLE original; PRAGMA user_version=6;").unwrap();

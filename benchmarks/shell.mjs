@@ -18,6 +18,8 @@ const exchangeGzip = {
   exportPdfWorker: 0,
 };
 const productivityBudgets = [
+  { modules: /^drafts-/, limit: 3 * 1024, bytes: 0 },
+  { modules: /^(Recovery|recovery)-/, limit: 8 * 1024, bytes: 0 },
   {
     modules: /^(Productivity|history|Dialogs)-/,
     limit: 10 * 1024,
@@ -82,7 +84,7 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
       advancedGzip += gzipSync(data).length;
     if (/^AnnotationLayer-[\w-]+\.(js|css)$/.test(f.name))
       annotationGzip += gzipSync(data).length;
-    if (/^SearchHost-[\w-]+\.(js|css)$/.test(f.name))
+    if (/^(SearchHost|search)-[\w-]+\.(js|css)$/.test(f.name))
       searchGzip += gzipSync(data).length;
     if (/^indexing-[\w-]+\.js$/.test(f.name))
       indexingGzip += gzipSync(data).length;
@@ -248,7 +250,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(Dialogs|Capture|Inbox|Templates|Exchange|Documents|conversion|BoardExport|exportPdfWorker|boardEngine|canvas|overlay|container|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(SearchHost|search|Recovery|drafts|Dialogs|Capture|Inbox|Templates|Exchange|Documents|conversion|BoardExport|exportPdfWorker|boardEngine|canvas|overlay|container|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),

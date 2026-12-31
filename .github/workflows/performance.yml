@@ -52,6 +52,7 @@ jobs:
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test graph graph_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test advanced stroke_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test portable package_scale -- --ignored --exact --nocapture
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test backup15 --test history15 -- --ignored --nocapture --test-threads=1
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test documents scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test exchange raster_scale -- --ignored --exact --nocapture
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml --test canvas note_latency -- --ignored --exact --nocapture

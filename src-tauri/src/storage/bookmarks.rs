@@ -205,6 +205,7 @@ impl Store {
     pub fn remove_bookmark(&mut self, w: &str, id: &str, revision: i64) -> Result<()> {
         ensure(valid_id(w) && valid_id(id) && valid_revision(revision))?;
         let tx = self.0.transaction()?;
+        super::trash::capture(&tx, w, id, "bookmark")?;
         tx.execute("DELETE FROM bookmark_search WHERE rowid=(SELECT seq FROM bookmarks WHERE workspace=? AND item=?)",[w,id])?;
         if tx.execute(
             "DELETE FROM bookmarks WHERE workspace=? AND item=? AND revision=?",

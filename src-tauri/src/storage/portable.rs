@@ -84,7 +84,7 @@ fn check(stop: &AtomicBool) -> Result<()> {
 fn parse<T: serde::de::DeserializeOwned>(data: &[u8]) -> Result<T> {
     serde_json::from_slice(data).map_err(|_| Error::Invalid)
 }
-fn hex(b: &[u8]) -> String {
+pub(super) fn hex(b: &[u8]) -> String {
     b.iter().map(|n| format!("{n:02x}")).collect()
 }
 impl Inventory {
