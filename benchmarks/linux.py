@@ -1,4 +1,6 @@
 """Offline production smoke for the Codex Debian image. Run inside Xvfb."""
+import hashlib
+import json
 import os
 from pathlib import Path
 import signal
@@ -20,7 +22,6 @@ if webkit.exists():
 
 
 def check_note(conn, task=False):
-    import json
     version, body, plain = conn.execute("SELECT format_version,document,plain_text FROM note_documents").fetchone()
     first = json.loads(body)["content"][0]["content"][0]
     expected = "Persistent body"
@@ -116,6 +117,23 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         subprocess.run(["xdotool", "mousemove", "80", "690", "click", "1"], check=True)
         time.sleep(1)
         screen(data / "settings.png", "Appearance")
+        # Locate the native webview control without relying on theme-specific
+        # vertical spacing. Status and diagnostics come from main-only IPC.
+        labels = subprocess.check_output(
+            ["tesseract", data / "settings.png", "stdout", "tsv"], text=True)
+        for line in labels.splitlines():
+            fields = line.split("\t")
+            if len(fields) == 12 and fields[-1].lower().startswith("backups"):
+                x, y, width, height = map(int, fields[6:10])
+                subprocess.run(["xdotool", "mousemove", str(x + width // 2),
+                                str(y + height // 2), "click", "1"], check=True)
+                break
+        else:
+            raise RuntimeError("No recovery settings control")
+        time.sleep(1)
+        screen(data / "recovery.png", "No folder selected")
+        subprocess.run(["xdotool", "key", "Escape"], check=True)
+        time.sleep(.4)
         if dark_header(data / "shell.png"):
             raise RuntimeError("Unexpected fresh theme")
         subprocess.run(["xdotool", "mousemove", "1060", "28", "click", "1"], check=True)
@@ -182,6 +200,11 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
     finally:
         stop(app)
 
+    # The disposable profile is closed. Simulate an overdue schedule and
+    # exercise the real native startup consumer while restoring a board.
+    (db.parent / "backup-policy.json").write_text(json.dumps({
+        "folder": folder, "hours": 24, "keep": 2, "include": False, "last": 0,
+    }))
     # Reuse the profile after interrupting the application, including any WAL.
     restart = time.monotonic()
     app = subprocess.Popen([*args, binary], start_new_session=True)
@@ -198,6 +221,27 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         print("Restart to visible window (ms)", round(1000 * (time.monotonic() - restart)))
         time.sleep(4)
         screen(data / "restart.png", "Blueprint")
+        vault = data / "VKM Backups"
+        manifest, = (vault / "snapshots").iterdir()
+        raw = manifest.read_bytes()
+        record = json.loads(raw)
+        if hashlib.sha256(raw).hexdigest() != manifest.name or not record["automatic"]:
+            raise RuntimeError("Invalid scheduled backup")
+        offline = data / "scheduled.sqlite3"
+        with offline.open("xb") as out:
+            for digest in record["chunks"]:
+                part = (vault / "objects" / digest).read_bytes()
+                if hashlib.sha256(part).hexdigest() != digest:
+                    raise RuntimeError("Invalid scheduled database chunk")
+                out.write(part)
+        saved_db = sqlite3.connect(offline.as_uri() + "?immutable=1", uri=True)
+        try:
+            check_note(saved_db, task=True)
+            if saved_db.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                raise RuntimeError("Scheduled database failed verification")
+        finally:
+            saved_db.close()
+        print("Verified scheduled snapshot after interrupted session", record["size"])
         screen(data / "note.png", "Offline note")
         if not dark_header(data / "restart.png"):
             raise RuntimeError("Theme did not survive restart")
