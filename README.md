@@ -58,3 +58,5 @@ Automatic retrieval starts off. Turn it on explicitly under **Settings → Bookm
 - [GitHub Actions](docs/ci.md)
 - [Security and privacy](docs/security.md)
 - [Roadmap](docs/roadmap.md)
+
+See [Import and export](docs/import-export.md) for formats, limits and portable workspace transfers.

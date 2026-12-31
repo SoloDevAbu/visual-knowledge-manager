@@ -486,3 +486,9 @@ Phase 10 → integrated Phases 12 and 11 gzip bytes. Total 894,491 → 977,819, 
 ### Native offline run
 
 Network-isolated WebKitGTK under Xvfb, 15-second idle intervals, summed process RSS / proportional PSS in MiB. The empty board measured 285.0 / 191.7 at 0% of one core. After restart the populated board measured 273.0 / 181.1 at 0.40% versus Phase 10 at 271.0 / 179.1 and 0.07%. Opening the graph after bookmark creation and search measured 299.4 / 204.9 at 0.33%, then 298.7 / 204.2 at 0% after closing. Only 0.7 MiB PSS returned in this window, down from 1.9 MiB. Both closed-graph measures exceed the memory target. Heap collection and worker teardown in Chromium do not imply immediate release of native WebKit processes, graphics allocations or loaded modules. This run includes search and cannot attribute the increase to a single feature. Launch to nonempty database took 1,938 ms versus 1,383 previously. Restart to window detection took 130 ms. Neither probe measures time to interactive. Synthetic X11 mouse input committed pen samples in SQLite, removed them on undo and restored them on redo.
+
+## Phase 14
+
+See [transfer measurements](import-export.md#measurements) for rendering, encoding, bulk conversion and portable snapshot workloads.
+
+Phase 11 to Phase 14 Linux production gzip totals increased from 977,819 to 1,177,054 bytes. Shell went from 93,833 to 94,944, engine from 8,120 to 7,366 and editing from 11,961 to 12,148. Shell plus engine leaves 90 bytes of the unchanged 100 KiB cap. New lazy gates in bytes cover transfer UI (4,505 of 5,120), documents (7,734 of 9,216), board export (8,829 of 10,240) and PDF generation worker (176,626 of 184,320). The worker accounts for most growth and stays off the startup path. Explicit shared chunks keep existing renderer and storage code from being pulled into startup by multiple lazy importers.
