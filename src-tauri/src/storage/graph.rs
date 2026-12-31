@@ -14,12 +14,12 @@ use serde_json::{json, Value};
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Style {
-    route: u8,
-    color: u8,
-    width: u8,
-    dash: u8,
-    both: bool,
-    label: String,
+    pub(super) route: u8,
+    pub(super) color: u8,
+    pub(super) width: u8,
+    pub(super) dash: u8,
+    pub(super) both: bool,
+    pub(super) label: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

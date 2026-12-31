@@ -1,6 +1,7 @@
 pub mod bookmarks;
 pub mod domain;
 pub mod error;
+pub mod exchange;
 pub mod files;
 pub mod inbox;
 pub mod search;

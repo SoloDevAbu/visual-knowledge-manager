@@ -54,6 +54,13 @@ fn valid_date(db: &Connection, v: &str) -> Result<bool> {
 pub fn change(db: &mut Connection, w: &str, change: Change) -> Result<()> {
     ensure(valid_id(w))?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    apply_change(&tx, w, change)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Reuse the same validation inside an atomic workspace import.
+pub(crate) fn apply_change(tx: &Connection, w: &str, change: Change) -> Result<()> {
     let resolve = |key: Key| -> Result<i64> {
         ensure(valid_id(&key.id))?;
         Ok(tx.query_row(
@@ -117,7 +124,7 @@ pub fn change(db: &mut Connection, w: &str, change: Change) -> Result<()> {
                             "text" => true,
                             "number" => v.parse::<f64>().is_ok_and(f64::is_finite),
                             "boolean" => matches!(v.as_str(), "true" | "false"),
-                            "date" => valid_date(&tx, &v)?,
+                            "date" => valid_date(tx, &v)?,
                             _ => false,
                         },
                 )?;
@@ -162,7 +169,6 @@ pub fn change(db: &mut Connection, w: &str, change: Change) -> Result<()> {
             }
         }
     }
-    tx.commit()?;
     Ok(())
 }
 

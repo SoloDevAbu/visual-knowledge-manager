@@ -5,6 +5,18 @@ import process from "node:process";
 import { preview } from "vite";
 import { chromium } from "@playwright/test";
 
+const exchangeBudgets = {
+  Exchange: 5 * 1024,
+  Documents: 9 * 1024,
+  BoardExport: 10 * 1024,
+  exportPdfWorker: 180 * 1024,
+};
+const exchangeGzip = {
+  Exchange: 0,
+  Documents: 0,
+  BoardExport: 0,
+  exportPdfWorker: 0,
+};
 const productivityBudgets = [
   {
     modules: /^(Productivity|history|Dialogs)-/,
@@ -46,6 +58,10 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
   .map((f) => {
     const data = readFileSync(f.parentPath + "/" + f.name);
+    const module = f.name.split("-")[0];
+    const group = module === "conversion" ? "Documents" : module;
+    if (Object.hasOwn(exchangeGzip, group))
+      exchangeGzip[group] += gzipSync(data).length;
     for (const budget of productivityBudgets)
       if (budget.modules.test(f.name)) budget.bytes += gzipSync(data).length;
     if (/^(BoardView|minus|grid-2x2)-/.test(f.name))
@@ -56,7 +72,7 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
       )
     )
       iconGzip += gzipSync(data).length;
-    if (/^(addons|vector)-[\w-]+\.(js|css)$/.test(f.name))
+    if (/^(addons|vector|container)-[\w-]+\.(js|css)$/.test(f.name))
       drawingGzip += gzipSync(data).length;
     if (
       /^(canvasExtensions|advanced|Organization|arrangeWorker)-[\w-]+\.(js|css)$/.test(
@@ -96,9 +112,11 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
     }
     if (/^(RichNote|model)-[\w-]+\.(js|css)$/.test(f.name))
       richGzip += gzipSync(data).length;
-    if (/^editing-[\w-]+\.(js|css)$/.test(f.name))
+    if (/^(editing|overlay)-[\w-]+\.(js|css)$/.test(f.name))
       editingGzip += gzipSync(data).length;
-    if (/^(start|renderer|geometry)-[\w-]+\.js$/.test(f.name))
+    if (
+      /^(boardEngine|canvas|start|renderer|geometry)-[\w-]+\.js$/.test(f.name)
+    )
       canvasGzip += gzipSync(data).length;
     return data;
   });
@@ -113,6 +131,7 @@ const productivityGzip = productivityBudgets.map(
 );
 const shellGzip =
   gzip -
+  Object.values(exchangeGzip).reduce((a, b) => a + b, 0) -
   productivityGzip.reduce((total, n) => total + n, 0) -
   boardGzip -
   iconGzip -
@@ -134,6 +153,10 @@ const shellGzip =
   markdownGzip -
   tableGzip -
   syntaxGzip;
+for (const [key, limit] of Object.entries(exchangeBudgets)) {
+  if (!exchangeGzip[key] || exchangeGzip[key] > limit)
+    throw Error(JSON.stringify({ exchangeGzip, limit, key }));
+}
 if (
   !boardGzip ||
   boardGzip > 3 * 1024 ||
@@ -225,7 +248,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(Dialogs|Capture|Inbox|Templates|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Dialogs|Capture|Inbox|Templates|Exchange|Documents|conversion|BoardExport|exportPdfWorker|boardEngine|canvas|overlay|container|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),
@@ -257,6 +280,7 @@ try {
     process.stdout.write(
       JSON.stringify({
         bytes,
+        exchangeGzip,
         boardGzip,
         iconGzip,
         drawingGzip,

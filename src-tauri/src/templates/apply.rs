@@ -184,6 +184,7 @@ impl Layout {
                 restore: None,
                 item_revision: None,
             };
+            edit.validate()?;
             advanced::validate(&edit)?;
             advanced::write(db, &edit, &target, &mut roots, now)?;
         }

@@ -1,0 +1,124 @@
+.board-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 30%);
+  gap: 20px;
+}
+.be-preview {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.be-paper {
+  display: grid;
+  place-items: center;
+  min-height: 215px;
+  padding: 24px;
+  flex: 1;
+  background: var(--base);
+  grid-template-columns: minmax(0, 1fr);
+}
+.be-layer {
+  position: relative;
+  overflow: hidden;
+  background: repeating-conic-gradient(#eee 0% 25%, #fff 25% 50%) 50% / 14px
+    14px;
+  box-shadow: 0 3px 18px #0001;
+  max-width: 100%;
+}
+.be-layer canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(45vh, 400px);
+  width: auto;
+}
+.be-layer .be-crop {
+  touch-action: none;
+  cursor: crosshair;
+}
+.be-region {
+  position: absolute;
+  border: 1px solid #07826f;
+  box-shadow: 0 0 0 1000px #10181877;
+  pointer-events: none;
+}
+.be-caption,
+.be-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.be-caption {
+  padding: 6px 14px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.be-caption span {
+  margin-right: auto;
+}
+.be-caption button {
+  font-size: 20px;
+}
+.be-options {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.be-options legend {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.be-options label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 500;
+  min-width: 0;
+}
+.be-options label::first-letter {
+  text-transform: uppercase;
+}
+.be-options label :is(select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  padding: 5px;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  height: 34px;
+  border: 1px solid var(--line);
+}
+.be-options :is(input, progress) {
+  accent-color: var(--primary);
+}
+.be-options .be-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.be-wide,
+.be-footer {
+  grid-column: 1/-1;
+}
+.be-footer [role="alert"] {
+  color: var(--danger);
+}
+.be-footer progress {
+  accent-color: var(--primary);
+}
+@media (max-width: 740px) {
+  .board-export {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .be-layer canvas {
+    max-height: 28vh;
+  }
+}

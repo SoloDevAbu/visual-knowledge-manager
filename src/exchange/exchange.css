@@ -1,0 +1,112 @@
+.exchange-dialog {
+  width: min(960px, 94vw);
+  max-height: 90dvh;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.exchange-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.exchange-top h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.exchange-top [role="group"] {
+  display: flex;
+  gap: 4px;
+}
+.exchange-top button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+.exchange-top > button {
+  font-size: 21px;
+}
+.exchange-body {
+  padding: 18px;
+}
+.exchange-body
+  :is(
+    select,
+    input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])
+  ) {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.exchange-body button {
+  justify-content: center;
+}
+.exchange-body [role="alert"] {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  border-left: 3px solid #c75344;
+  padding: 10px 12px;
+}
+.package-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 8px;
+}
+.package-panel section {
+  min-width: 0;
+}
+.package-panel h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.package-panel section + section {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.package-panel select {
+  width: 100%;
+  margin: 4px 0 14px;
+}
+.package-panel label {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.package-panel .receipt {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.package-panel progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.receipt button {
+  display: inline-flex;
+  margin-right: 6px;
+}
+@media (max-width: 710px) {
+  .package-panel {
+    display: block;
+  }
+  .package-panel section + section {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    margin: 15px 0;
+    padding: 15px 0;
+  }
+}

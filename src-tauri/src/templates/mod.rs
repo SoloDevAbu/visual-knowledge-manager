@@ -10,7 +10,7 @@ use crate::{
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use snapshot::Layout;
+pub(crate) use snapshot::Layout;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]

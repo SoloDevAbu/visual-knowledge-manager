@@ -218,6 +218,7 @@ impl Workers {
                             if store.is_none() {
                                 store = Some(if write {
                                     let mut db = Store::open(&path)?;
+                                    crate::storage::portable::reconcile(&path, &db)?;
                                     let changed = dirty.clone();
                                     db.search_connection().update_hook(Some(
                                         move |_: rusqlite::hooks::Action,

@@ -131,4 +131,38 @@ test("restored tabs and palette respect a failed autosave", async ({
   await expect(page.locator(".note-footer")).toContainText("Save failed");
   await expect(text).toHaveText("Preserve this draft");
   await expect(page.locator("h1")).toHaveText("Spatial study");
+  await button(page, "Import and export").click();
+  await expect(page.locator(".note-footer")).toContainText("Save failed");
+  await expect(
+    page.getByRole("dialog", { name: "Import and export" }),
+  ).toHaveCount(0);
+  await expect(text).toHaveText("Preserve this draft");
+});
+
+test("export command targets the active tab and holds it until dismissal", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("textbox").fill("Local studio");
+  await button(page, "Create workspace").click();
+  await button(page, "New board").waitFor();
+  for (const title of ["One", "Two"]) {
+    await command(page, "New board");
+    const name = page.getByRole("dialog").getByRole("textbox");
+    await name.fill(title);
+    await name.press("Enter");
+    await expect(page.locator("h1")).toHaveText(title);
+    await button(page, "Frames and layouts").waitFor();
+  }
+  await command(page, "Export board");
+  const dialog = page.getByRole("dialog", { name: "Import and export" });
+  await expect(
+    dialog.getByRole("button", { name: "Board", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+PageDown");
+  await expect(page.locator("h1")).toHaveText("Two");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press("Control+PageDown");
+  await expect(page.locator("h1")).toHaveText("One");
 });

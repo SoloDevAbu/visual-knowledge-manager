@@ -9,14 +9,16 @@ use serde_json::json;
 use std::collections::BTreeMap;
 
 #[derive(Serialize, Deserialize, Default)]
-pub(super) struct Layout {
+#[serde(deny_unknown_fields)]
+pub(crate) struct Layout {
     pub items: BTreeMap<String, Item>,
     pub cards: Vec<Card>,
     pub links: Vec<(String, String, String, bool)>,
     pub wires: Vec<(String, String, String, String)>,
 }
 #[derive(Serialize, Deserialize)]
-pub(super) struct Card {
+#[serde(deny_unknown_fields)]
+pub(crate) struct Card {
     pub id: String,
     pub item: String,
     pub x: f64,
@@ -31,7 +33,8 @@ pub(super) struct Card {
     pub art: Option<Art>,
 }
 #[derive(Serialize, Deserialize)]
-pub(super) struct Bookmark {
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bookmark {
     pub original: String,
     pub normalized: String,
     pub domain: String,
@@ -39,7 +42,8 @@ pub(super) struct Bookmark {
     pub description: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
-pub(super) struct Item {
+#[serde(deny_unknown_fields)]
+pub(crate) struct Item {
     pub title: String,
     pub text: String,
     pub note: Option<(i64, String, String)>,

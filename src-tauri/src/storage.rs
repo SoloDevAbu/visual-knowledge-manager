@@ -4,10 +4,12 @@ pub mod assets;
 pub mod bookmarks;
 pub mod canvas;
 pub mod destination;
+pub mod documents;
 pub mod edits;
 pub mod graph;
 pub(crate) mod notes;
 pub mod organization;
+pub mod portable;
 mod preferences;
 mod records;
 

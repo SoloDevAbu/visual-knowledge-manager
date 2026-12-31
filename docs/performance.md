@@ -486,3 +486,13 @@ Phase 10 → integrated Phases 12 and 11 gzip bytes. Total 894,491 → 977,819, 
 ### Native offline run
 
 Network-isolated WebKitGTK under Xvfb, 15-second idle intervals, summed process RSS / proportional PSS in MiB. The empty board measured 285.0 / 191.7 at 0% of one core. After restart the populated board measured 273.0 / 181.1 at 0.40% versus Phase 10 at 271.0 / 179.1 and 0.07%. Opening the graph after bookmark creation and search measured 299.4 / 204.9 at 0.33%, then 298.7 / 204.2 at 0% after closing. Only 0.7 MiB PSS returned in this window, down from 1.9 MiB. Both closed-graph measures exceed the memory target. Heap collection and worker teardown in Chromium do not imply immediate release of native WebKit processes, graphics allocations or loaded modules. This run includes search and cannot attribute the increase to a single feature. Launch to nonempty database took 1,938 ms versus 1,383 previously. Restart to window detection took 130 ms. Neither probe measures time to interactive. Synthetic X11 mouse input committed pen samples in SQLite, removed them on undo and restored them on redo.
+
+## Phase 14
+
+See [transfer measurements](import-export.md#measurements) for rendering, encoding, bulk conversion and portable snapshot workloads.
+
+Phase 11 to Phase 14 Linux production gzip totals increased from 977,819 to 1,177,100 bytes. Shell went from 93,833 to 94,946, engine from 8,120 to 7,367 and editing from 11,961 to 12,149. Shell plus engine leaves 87 bytes of the unchanged 100 KiB cap. New lazy gates in bytes cover transfer UI (4,503 of 5,120), documents (7,738 of 9,216), board export (8,828 of 10,240) and PDF generation worker (176,626 of 184,320). The worker accounts for most growth and stays off the startup path. Explicit shared chunks keep existing renderer and storage code from being pulled into startup by multiple lazy importers.
+
+After integrating Phase 13, the first shell plus engine build reached 102,687 bytes. Grouping React, React DOM and the scheduler into a shared runtime brought that to 102,184 bytes (94,772 + 7,412), compared with 102,286 on Phase 13. Total gzip is 1,202,662 bytes. Editing uses 12,237 of 12,288 bytes. The transfer UI, documents, board export and PDF worker use 4,532, 7,734, 8,844 and 176,626 respectively. All previous gates remain active.
+
+The integrated Linux release initially exceeded the 14,737,744 byte executable cap at 15,126,440 bytes. Optimizing only the application crate for minimum size with explicit symbol stripping reduced this to 14,665,000 bytes, compared with 14,149,784 on Phase 13. Dependency settings including image optimization are unchanged. Results above for transfer throughput were measured before Phase 13 integration.

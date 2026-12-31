@@ -3,6 +3,8 @@
 mod bookmarks;
 #[path = "native/capture.rs"]
 mod capture;
+#[path = "native/exchange.rs"]
+mod exchange;
 #[path = "native/inbox.rs"]
 mod inbox;
 #[path = "native/indexing.rs"]
@@ -121,6 +123,7 @@ fn editing(
 fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
+        .manage(exchange::Sessions::default())
         .manage(transfers::Transfers::default())
         .manage(visual_knowledge_manager::bookmarks::Fetcher::default())
         .manage(preview::Preview::default())
@@ -162,6 +165,10 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            exchange::exchange,
+            exchange::documents,
+            exchange::source_bytes,
+            exchange::exchange_bytes,
             productivity::productivity,
             capture::capture_save,
             capture::capture_control,
@@ -210,6 +217,7 @@ fn main() {
             if let tauri::RunEvent::Exit = event {
                 capture::shutdown(app);
                 app.state::<transfers::Transfers>().cancel();
+                app.state::<exchange::Sessions>().stop();
                 let _ = app.state::<search::Searches>().cancel(None);
                 app.state::<indexing::Indexing>().cancel();
                 if let Ok(workers) = app.state::<Managed>().inner() {

@@ -64,7 +64,7 @@ fn read(r: &rusqlite::Row) -> rusqlite::Result<Asset> {
         hash: r.get(9)?,
     })
 }
-fn source(db: &rusqlite::Connection, w: &str, id: &str) -> Result<Source> {
+pub(super) fn source(db: &rusqlite::Connection, w: &str, id: &str) -> Result<Source> {
     ensure(valid_id(w) && valid_id(id))?;
     Ok(db
         .prepare_cached(&format!("{SELECT} WHERE f.workspace=?1 AND f.id=?2"))?

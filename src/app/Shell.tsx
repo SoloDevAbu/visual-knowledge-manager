@@ -89,6 +89,7 @@ export function Shell() {
   const mutate = useTheme((s) => s.mutate);
   const status = useTheme((s) => s.status);
   const storageError = useTheme((s) => s.error);
+  const [epoch, refresh] = useState(0);
   const [page, set] = useState<Route>("home");
   const [panel, open] = useState<Panel>();
   const [error, fail] = useState("");
@@ -252,6 +253,7 @@ export function Shell() {
               <Suspense>
                 <Productivity
                   {...{ collapse, create }}
+                  refreshBoard={() => refresh((n) => n + 1)}
                   find={() => find("library")}
                 />
               </Suspense>
@@ -348,7 +350,11 @@ export function Shell() {
                 )}
               </div>
               {current.kind === "board" ? (
-                <Board key={current.id} board={current.id} workspace={w} />
+                <Board
+                  key={current.id + epoch}
+                  board={current.id}
+                  workspace={w}
+                />
               ) : (
                 <Content />
               )}

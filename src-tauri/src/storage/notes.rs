@@ -295,6 +295,7 @@ impl Store {
 
 #[derive(serde::Serialize)]
 pub struct Destination {
+    pub locate: bool,
     pub board: String,
     pub shape: super::canvas::Shape,
 }
@@ -315,9 +316,17 @@ impl Store {
         } else {
             "i.title LIKE ?2 ESCAPE '!'"
         };
+        // Imported Markdown can point to a separately registered file card.
+        // Keep name completion scoped to notes, but allow an explicit stable
+        // file reference to locate the card without opening the note editor.
+        let style = if item.is_some() {
+            "(q.style=2 OR (q.style=1 AND EXISTS(SELECT 1 FROM file_cards f WHERE f.item=q.item)))"
+        } else {
+            "q.style=2"
+        };
         let sql = format!(
             "SELECT {},p.board FROM items i JOIN placements p ON p.id=(
-          SELECT q.id FROM placements q WHERE q.item=i.id AND q.style=2 AND q.workspace=?1
+          SELECT q.id FROM placements q WHERE q.item=i.id AND {style} AND q.workspace=?1
           ORDER BY (q.board=?3) DESC,q.board,q.id LIMIT 1)
           WHERE i.workspace=?1 AND {filter} AND length(CAST(i.content AS BLOB))<=1500
           ORDER BY i.title COLLATE NOCASE,i.id LIMIT 8",
@@ -334,9 +343,11 @@ impl Store {
         let results = stmt.query_map(
             params![target.workspace, item.unwrap_or(&prefix), target.board],
             |r| {
+                let shape = super::canvas::decode(r)?;
                 Ok(Destination {
+                    locate: shape.style == 1,
                     board: r.get("board")?,
-                    shape: super::canvas::decode(r)?,
+                    shape,
                 })
             },
         )?;

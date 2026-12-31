@@ -30,6 +30,7 @@
     "lucide-react": "1",
     "markdown-it": "^15.2.1",
     "papaparse": "5.7.2",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "perfect-freehand": "1.2.3",
     "prosemirror-commands": "^1.7.3",

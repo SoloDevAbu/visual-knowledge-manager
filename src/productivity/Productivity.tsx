@@ -19,6 +19,7 @@ import { timeline, visit } from "./history";
 import { format, binding, ignored, combination, type Action } from "./registry";
 import "./productivity.css";
 
+const Exchange = lazy(() => import("../exchange/Exchange"));
 const Inbox = lazy(() => import("../inbox/Inbox"));
 const Templates = lazy(() => import("../templates/Templates"));
 const Palette = lazy(() =>
@@ -27,11 +28,13 @@ const Palette = lazy(() =>
 const Shortcuts = lazy(() =>
   import("./Dialogs").then((m) => ({ default: m.Shortcuts })),
 );
-type Panel = "palette" | "shortcuts" | "inbox" | "templates";
+type Transfer = "Board" | "Documents" | "Package";
+type Panel = Transfer | "palette" | "shortcuts" | "inbox" | "templates";
 type Props = {
   collapse: () => void;
   create: (folder?: boolean) => void;
   find: () => void;
+  refreshBoard: () => void;
 };
 type Item = {
   workspace: string;
@@ -45,7 +48,12 @@ function target({ workspace, id }: Tab): NodeRef {
   return { kind: "board", workspace, id };
 }
 
-export default function Productivity({ collapse, create, find }: Props) {
+export default function Productivity({
+  collapse,
+  create,
+  find,
+  refreshBoard,
+}: Props) {
   const { current, route, w, panel, show, change, go } = useLibrary();
   const native = useTheme((s) => s.status.startsWith("Local"));
   const board = current?.kind === "board" ? current.id : undefined;
@@ -213,6 +221,38 @@ export default function Productivity({ collapse, create, find }: Props) {
     () => open("templates"),
     undefined,
     local,
+  );
+  function transfer(tab: Transfer) {
+    const { prefs } = useTheme.getState();
+    if (
+      (prefs.workspace ?? "") !== (w ?? "") ||
+      (route !== "settings" && (prefs.board ?? undefined) !== board)
+    ) {
+      warn("Wait for the active board to finish opening, then retry.");
+      return;
+    }
+    open(tab);
+  }
+  add(
+    "exportBoard",
+    "Export board",
+    () => transfer("Board"),
+    undefined,
+    !!board,
+  );
+  add(
+    "documents",
+    "Import files or export notes",
+    () => transfer("Documents"),
+    undefined,
+    local,
+  );
+  add(
+    "package",
+    "Import or export portable package",
+    () => transfer("Package"),
+    undefined,
+    native,
   );
   add("search", "Universal search", find, "Mod+K", local);
   add("board", "New board", () => create(), "Mod+N", !!w);
@@ -409,6 +449,16 @@ export default function Productivity({ collapse, create, find }: Props) {
         <Command />
         <span>Commands</span>
       </button>
+      <button
+        aria-label="Import and export"
+        title="Import and export"
+        onClick={async () => {
+          if (await finishEditing())
+            transfer(board ? "Board" : w ? "Documents" : "Package");
+        }}
+      >
+        ⇅
+      </button>
       {notice &&
         createPortal(
           <button className="pd-notice" onClick={() => warn("")}>
@@ -483,6 +533,17 @@ export default function Productivity({ collapse, create, find }: Props) {
             </button>
           )}
           <Suspense>
+            {(modal === "Board" ||
+              modal === "Documents" ||
+              modal === "Package") && (
+              <Exchange
+                initial={modal}
+                close={(changed) => {
+                  close();
+                  if (changed) refreshBoard();
+                }}
+              />
+            )}
             {modal === "palette" && (
               <Palette
                 {...dialog}

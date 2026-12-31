@@ -63,6 +63,7 @@ pub struct Org {
     pub(crate) hidden: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Art {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vector: Option<Vector>,
