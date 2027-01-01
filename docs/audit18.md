@@ -4,7 +4,7 @@
 
 ## Regression evidence
 
-`npm run validate` passed formatting, lint, strict types, 88 Vitest tests, build, 73 Chromium tests and bundle gates. `npm run rust` passed formatting, Clippy and 142 tests. The 21 opt-in tests are separate. Browser tests simulate privileged IPC or use preview mode. Native evidence comes from Rust fixtures and a release WebKitGTK build under Xvfb with networking isolated.
+`npm run validate` passed formatting, lint, strict types, 88 Vitest tests, build, browser tests and bundle gates. The expanded Chromium suite includes 74 cases. `npm run rust` passed formatting, Clippy and 142 tests. The 21 opt-in tests ran separately across the baseline and QA builds. Browser tests simulate privileged IPC or use preview mode. Native evidence comes from Rust fixtures and a release WebKitGTK build under Xvfb with networking isolated.
 
 | Workflow                                             | Automated evidence                                                                                                                                                           |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,6 +24,7 @@
 - **P1 · Restore isolation.** Empty or linked-only snapshots skipped the managed directory check. A staged symlink was accepted as restored. Check the directory even with zero assets and verify exact inventory counts against all opened and hashed objects. Reject extras before activation.
 - **P1 · Interrupted restore.** A profile without an original object tree had no rollback entry. Failure between publishing assets and the database left incoming files live. Record an empty prior tree so rollback quarantines incoming bytes alongside the interrupted snapshot. Tests exercise a failed rename and a second restart. No originals are deleted.
 - **P1 · Capture recovery.** Typing before the checkpoint read completed produced a recovery offer whose acceptance could be ignored. Deferred recovery also stayed disabled in a reused window. Keep both texts separate, warn on late reads, invalidate obsolete sessions, ignore file drops during recovery and recheck on warm reopen. Save new text explicitly while an older draft occupies the single recovery slot.
+- **P1 · Capture focus.** The first CI web run caught an intermittent invalid URL during the clipboard retry test. A queued focus callback redirected immediate title input to the URL field. Restore focus when re-enabling the editor or switching modes, before the next edit. A new Playwright case moves focus immediately on URL recognition and checks both values.
 - **P2 · Graph.** Forward keyboard navigation skipped the first item. Filtering could leave hidden item actions and an obsolete hover label. Reset those states and test keyboard entry, filtered selection and cleanup. Cache each requested theme token for one frame only.
 - **P2 · Measurement.** The restart probe matched a dying window in 4 ms. Require a PID in the new process tree. Use workspace pixel paint for startup targets.
 - **P3 · Dependency hygiene.** Updated only locked zbus and zbus_macros 5.19.2 → 5.19.3 for RUSTSEC-2026-0752 and yanked field-offset 0.3.7 → 0.3.8. The D-Bus dependency is Linux-only behind the Windows-only single-instance plugin. No active target exposure established.
@@ -47,7 +48,7 @@ Linux samples share a four-core runner. Some workloads overlapped. Treat timings
 | Additional forced-GC heap after 20 reopens, bytes |     634,960 |     605,908 |
 | Shell + engine gzip, limit 102,400                |     102,076 |     102,086 |
 | Graph gzip, limit 14,336                          |      14,218 |      14,273 |
-| Total frontend gzip                               |   1,221,910 |   1,222,200 |
+| Total frontend gzip                               |   1,221,910 |   1,222,191 |
 | Native bytes, limit 14,737,744                    |  14,355,952 |  14,365,808 |
 
 The new style-read check fails on the baseline and passes here. Settled counts stayed at 397 DOM nodes and 732 listeners with zero workers after each close. Drag and layout p95 worsened in this pair. No 60 FPS claim.
@@ -70,8 +71,11 @@ The old board-to-graph interval included two more features. From immediately bef
 
 Workspace paint fresh / restored went from 1,356 / 341 to 1,661 / 353 ms. Both met the 2 / 1 s goals, but fresh startup regressed in this sample. Cold capture Save paint went from 168 to 125 ms, warm median from 53 to 44 ms (12 opens). After two verified retirements, new windows painted in 85 and 81 ms. Hidden PSS rose 196.5 → 201.0 MiB, then fell to 191.1 after retirement on the QA build. Retirement and normal shutdown passed. These X11 probes include window mapping and pixel sampling. The Phase 16 cold outlier of 626 ms did not recur here. Repeat under load before claiming a reliable 300 ms bound.
 
+Linux lifecycle and size samples above were collected before the capture focus follow-up. Frontend sizes include the fix.
+
 ## Scale and endurance
 
+- A 100k item backup with 10k placements and 32 MiB of assets took 1.045 → 1.040 s. Activation including the safety backup took 3.34 → 2.31 s. These single-run differences include shared load. In the separate 10k item indexing benchmark, tagged capture p95 was 2.91 ms.
 - Release SQLite baseline, 100k items and 10k placements. Common-term search median 47.0 ms, max 58.9 ms. Search alongside graph reads, edits and indexing 4.62 / 8.16 ms. At 50k relationships a neighbor page with count took 0.17 / 0.21 ms. A mixed board with 100k bookmarks and 100k assets finished 100 cycles during a 128 MiB import in 691 ms.
 - 100k stored placements and 2,970–3,672 visible gave WebGL2 50 / 83.3 ms and Canvas 2D 83.3 / 133.4 ms. At 50k stored strokes with 1,148 visible elements, submission took 2.9 / 4.5 ms. These exclude physical GPU/input verification.
 - 120 KiB note typing 2.0 / 9.9 ms, serialization 0.117 / 0.181 ms. 96 tab switches 33.3 / 33.5 ms, zero workers and 881 listeners before/after. Fifty navigation cycles added 595,492 JS heap bytes. Multimedia released all 66 preview grants. The 71.5 MB portable fixture committed in 2.58 s and cancellation at 16 MiB cleaned up in 104 ms.

@@ -141,8 +141,9 @@ function Capture() {
     } catch {
       setError("Copy selected text, then press " + modifier + "+V.");
     } finally {
-      setBusy(false);
-      requestAnimationFrame(() => editor.current?.focus());
+      // Re-enable before focus. A next-frame callback can steal a title edit.
+      flushSync(() => setBusy(false));
+      editor.current?.focus();
     }
   }
 
@@ -306,9 +307,9 @@ function Capture() {
                 if (value === "file") void chooseFile();
                 else {
                   setFile(null);
-                  setKind(value);
+                  flushSync(() => setKind(value));
                   setError("");
-                  requestAnimationFrame(() => editor.current?.focus());
+                  editor.current?.focus();
                 }
               }}
             >

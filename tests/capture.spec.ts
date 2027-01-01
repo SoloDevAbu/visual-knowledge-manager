@@ -278,3 +278,44 @@ test.describe("small high-DPI capture", () => {
     await expect(page.getByLabel("Content")).toBeVisible();
   });
 });
+
+test("URL paste cannot reclaim focus from an immediate title edit", async ({
+  page,
+}) => {
+  // Move to Title as soon as the pasted URL is recognized, before the next paint.
+  await page.evaluate(() => {
+    const title = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Title"]',
+    )!;
+    const link = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent === "Link",
+    )!;
+    const observer = new MutationObserver(() => {
+      if (
+        link.getAttribute("aria-pressed") === "true" &&
+        !title.matches(":disabled")
+      ) {
+        observer.disconnect();
+        title.focus();
+      }
+    });
+    observer.observe(document.body, { attributes: true, subtree: true });
+  });
+  await page.getByRole("button", { name: "Paste" }).click();
+  await expect(page.getByLabel("Content")).toHaveValue(
+    "https://example.org/research",
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await page.keyboard.type("Research");
+  await expect(page.getByLabel("Title")).toHaveValue("Research", {
+    timeout: 1000,
+  });
+  await expect(page.getByLabel("Content")).toHaveValue(
+    "https://example.org/research",
+  );
+});
