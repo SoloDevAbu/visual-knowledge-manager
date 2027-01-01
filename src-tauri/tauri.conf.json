@@ -22,7 +22,11 @@
     ],
     "security": {
       "capabilities": [
-        { "identifier": "shell", "windows": ["main"], "permissions": [] }
+        {
+          "identifier": "shell",
+          "windows": ["main"],
+          "permissions": []
+        }
       ],
       "csp": "default-src 'self'; media-src blob: vkm-media: http://vkm-media.localhost; worker-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
       "devCsp": "default-src 'self'; media-src blob: vkm-media: http://vkm-media.localhost; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420"
@@ -44,6 +48,32 @@
       }
     ],
     "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
-    "windows": { "webviewInstallMode": { "type": "skip" } }
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      },
+      "allowDowngrades": false,
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    },
+    "category": "Productivity",
+    "shortDescription": "Organize notes, files and references on local visual boards.",
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "hardenedRuntime": true
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "allowDowngrades": false,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

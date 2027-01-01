@@ -9,3 +9,11 @@ coverage/
 .env*
 .DS_Store
 *.sqlite*
+# Local distribution work must never be committed.
+*.p12
+*.pfx
+*.p8
+*.key
+*.key.pub
+*.minisign
+*.sig

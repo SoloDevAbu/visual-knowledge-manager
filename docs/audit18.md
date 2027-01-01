@@ -1,8 +1,16 @@
 # Phase 18 · independent release QA
 
-**Draft. No release candidate approved.** Base aa13436 includes PRs #19 and #18, schema 14 and the backup service. These tests use disposable data. No Phase 17 integration, installer, licensing, distribution or schema changes.
+**Draft. No release candidate approved.** The independent audit started on aa13436. The branch now includes Phase 17 from main at 4c12334 (PR #21). Schema 14 is unchanged. Tests use disposable data.
 
-## Regression evidence
+## Phase 17 integration
+
+The backup suite keeps both sets of regression tests. The locked update vault must reject a damaged marker before cleanup. Restore must reject symlinks and unlisted files, and quarantine incoming bytes on interrupted activation. All passed. The merged lockfile includes Phase 17 dependencies and retains the three QA patches. Production npm audit and RustSec (497 locked crates) reported no known vulnerabilities. The three maintenance warnings remain.
+
+Rust formatting, Clippy and 147 tests passed, including local signed activation, offline receipt, authorization, rejected signatures and interrupted transfer fixtures. The default run excludes 21 manual workloads. The browser simulates the updater. Signed installations and the real store remain separate release gates. See [distribution checks](distribution.md).
+
+The combined `npm run validate` passed with 88 Vitest tests, three distribution contract checks and 75 Playwright cases. The shell and canvas total 102,069 of 102,400 gzip bytes. The lazy distribution module uses 3,525 of 4,096 bytes. The complete frontend is 1,225,656 bytes gzip and the internal Linux executable is 14,374,640 bytes. All budgets remain unchanged. The measurements below describe the earlier independent run.
+
+## Independent audit on the Phase 16 baseline
 
 `npm run validate` passed formatting, lint, strict types, 88 Vitest tests, build, browser tests and bundle gates. The expanded Chromium suite includes 74 cases. `npm run rust` passed formatting, Clippy and 142 tests. The 21 opt-in tests ran separately across the baseline and QA builds. Browser tests simulate privileged IPC or use preview mode. Native evidence comes from Rust fixtures and a release WebKitGTK build under Xvfb with networking isolated.
 
@@ -33,7 +41,7 @@
 
 The production CSP limits connections to self and IPC. No new permissions. Reviewed window-label checks, scoped preview grants, native paths, package digests and staging, HTML sanitization, PDF worker restrictions, pinned public destinations on redirects and secondary requests, and diagnostics. Controlled tests include disk-full and permission errors via failing writers, locked databases, malformed documents and interrupted edits. No telemetry observed. Network isolation alone does not establish absence of all attempted connections.
 
-`npm audit --omit=dev` reported zero advisories. Cargo Audit 0.23.0 scanned 473 locked dependencies after patching. No reported vulnerabilities, three unmaintained warnings for zbus_names, zvariant and zvariant_derive. Recheck with Phase 17's merged lock. Reviewed production npm and Linux normal-tree metadata. No new license family required. Preserve MIT, BSD, ISC, PSF, Unicode, Zlib and Apache notices and MPL covered-source obligations in [security guidance](security.md). Distribution clearance remains pending.
+`npm audit --omit=dev` reported zero advisories. Cargo Audit 0.23.0 scanned 473 locked dependencies after patching. No reported vulnerabilities, three unmaintained warnings for zbus_names, zvariant and zvariant_derive. Reviewed production npm and Linux normal-tree metadata. No new license family required. Preserve MIT, BSD, ISC, PSF, Unicode, Zlib and Apache notices and MPL covered-source obligations in [security guidance](security.md). Distribution clearance remains pending.
 
 ## Measurements
 
@@ -69,7 +77,7 @@ Network-isolated Xvfb. Summed RSS includes shared mappings multiple times. PSS a
 
 The old board-to-graph interval included two more features. From immediately before graph to the last close, WebKitWebProcess PSS rose 107.7 → 113.5 MiB, the main process stayed at 75.7 MiB and WebKitNetworkProcess at 21.5 MiB. This does not establish a leak or recovery. The 200 MB target is still missed. Both builds include backups, so these measurements cannot isolate service cost.
 
-Workspace paint fresh / restored went from 1,356 / 341 to 1,661 / 353 ms. Both met the 2 / 1 s goals, but fresh startup regressed in this sample. Cold capture Save paint went from 168 to 125 ms, warm median from 53 to 44 ms (12 opens). After two verified retirements, new windows painted in 85 and 81 ms. Hidden PSS rose 196.5 → 201.0 MiB, then fell to 191.1 after retirement on the QA build. Retirement and normal shutdown passed. These X11 probes include window mapping and pixel sampling. The Phase 16 cold outlier of 626 ms did not recur here. Repeat under load before claiming a reliable 300 ms bound.
+Workspace paint fresh / restored went from 1,356 / 341 to 1,661 / 353 ms. Both met the 2 / 1 s goals, but fresh startup regressed in this sample. Cold capture Save paint went from 168 to 125 ms, warm median from 53 to 44 ms (12 opens). After two verified retirements, new windows painted in 85 and 81 ms. Hidden PSS rose 196.5 → 201.0 MiB, then fell to 191.1 after retirement on the QA build. Retirement and normal shutdown passed. These X11 probes include window mapping and pixel sampling. A follow-up after the focus change measured 877 and 121 ms on fresh profiles. The slower window mapped in 45 ms, with the delay occurring before visible Save paint. Repeat under load before claiming a reliable 300 ms bound.
 
 Linux lifecycle and size samples above were collected before the capture focus follow-up. Frontend sizes include the fix.
 
@@ -96,7 +104,7 @@ OMP_THREAD_LIMIT=1 VKM_CAPTURE_RECREATIONS=2 xvfb-run -a dbus-run-session -- pyt
 
 Linux offline desktop, real SQLite, interruption and scheduled snapshot verification, clipboard, X11 global shortcut conflict, geometry restoration and normal shutdown passed. Windows x64 and macOS ARM64 compatibility results are tracked in the draft PR. Hardware and installer behavior remain unverified.
 
-- [ ] Repeat after Phase 17 merges. Reconcile Cargo.lock without dropping patches, re-audit target dependencies and notices, then verify offline licensing, updates, signatures, install, uninstall, upgrade and rollback.
+- [ ] Recheck target-specific licenses and notices. Verify offline licensing, signatures, updates, install, uninstall, upgrade and rollback against the actual distribution channel.
 - [ ] Follow [native desktop checks](native-desktop.md) on Windows x64 and Apple Silicon. Exercise file associations, second launch, native pickers, OS drops, monitor changes, shortcuts, IME, Narrator and VoiceOver, codecs, trackpad, stylus and GPU frame pacing.
 - [ ] Perform longer memory and cold capture trials on both targets, real volume exhaustion, permission changes and power interruption during restore on disposable profiles. Reconfirm recovery after installation upgrades.
 - [ ] Review unresolved performance and accessibility risks before final RC verification and release rehearsal. Keep release approval pending.

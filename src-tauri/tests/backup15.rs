@@ -446,6 +446,27 @@ fn rejects_symlink_objects_and_profile_recursion() {
     assert!(outside.is_file());
 }
 
+#[test]
+fn update_safety_vault_checks_locked_marker_before_cleanup() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().join("recovery-safety");
+    let v = Vault::safety(dir.path()).unwrap();
+    assert!(matches!(Vault::safety(dir.path()), Err(Error::Busy)));
+    drop(v);
+    let mark = base.join("format");
+    let original = fs::read(&mark).unwrap();
+    let pending = base.join(".pending-test");
+    fs::write(&pending, b"pending").unwrap();
+    let mut invalid = original.clone();
+    invalid.push(0);
+    fs::write(&mark, invalid).unwrap();
+    assert!(Vault::safety(dir.path()).is_err());
+    assert!(pending.exists());
+    fs::write(mark, original).unwrap();
+    let _reopened = Vault::safety(dir.path()).unwrap();
+    assert!(!pending.exists());
+}
+
 #[cfg(unix)]
 #[test]
 fn staged_empty_store_must_still_be_a_real_directory() {

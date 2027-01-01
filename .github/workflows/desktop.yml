@@ -6,6 +6,9 @@ on:
       mode:
         type: string
         required: true
+      target:
+        type: string
+        default: both
 permissions:
   contents: read
 jobs:
@@ -13,13 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            host: x86_64-pc-windows-msvc
-            bundle: nsis
-          - os: macos-26
-            host: aarch64-apple-darwin
-            bundle: dmg
+        # Only a manual installer retry may select one host.
+        os: ${{ fromJSON(inputs.mode == 'package' && inputs.target == 'windows' && '["windows-2025"]' || inputs.mode == 'package' && inputs.target == 'macos' && '["macos-26"]' || '["windows-2025","macos-26"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -30,7 +28,9 @@ jobs:
           persist-credentials: false
       - shell: bash
         run: |
-          rustc -vV | grep -Fx 'host: ${{ matrix.host }}'
+          host=x86_64-pc-windows-msvc
+          if [[ $RUNNER_OS == macOS ]]; then host=aarch64-apple-darwin; fi
+          rustc -vV | grep -Fx "host: $host"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -45,9 +45,16 @@ jobs:
       - if: env.MODE != 'check'
         run: npm ci
       - if: env.MODE != 'check'
-        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+        name: Test release profile
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! cargo test --release --locked --manifest-path src-tauri/Cargo.toml 2>&1 | tee native-tests.log; then
+            grep -E 'FAILED|panicked at|^(error|assertion|  left:| right:)' native-tests.log | tail -20 | cut -c1-260 | sed 's/^/::error::/' || true
+            exit 1
+          fi
       - if: env.MODE == 'package'
-        run: npm run tauri -- build --bundles ${{ matrix.bundle }} -- --locked
+        run: npm run package
       - if: env.MODE == 'full'
         run: npm run tauri -- build --no-bundle -- --locked
       - if: env.MODE != 'check' && runner.os == 'Windows'
