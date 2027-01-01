@@ -184,6 +184,32 @@ impl Recovery {
         j.error = error;
         j.progress = Value::Null;
     }
+    // Reserve the same slot as backups and staged restores until handoff.
+    #[cfg(any(debug_assertions, test, windows, target_os = "macos"))]
+    pub fn with_update(
+        &self,
+        migrates: bool,
+        handoff: impl FnOnce() -> std::result::Result<(), &'static str>,
+    ) -> std::result::Result<(), &'static str> {
+        self.begin().map_err(|_| "busy")?;
+        let verify = || -> Result<()> {
+            ensure(!self.root.join("restore-pending").try_exists()?)?;
+            if migrates {
+                let task = Task {
+                    stop: &self.stop,
+                    report: &|_, _, _| {},
+                };
+                let vault = Vault::safety(&self.root)?;
+                let m = vault.create(&self.root, false, false, &task)?;
+                vault.inspect(m["id"].as_str().ok_or(Error::Backup)?, 0, &task)?;
+            }
+            Ok(())
+        };
+        let checked = verify();
+        let result = checked.map_err(|_| "recovery").and_then(|_| handoff());
+        self.finish(checked.err());
+        result
+    }
     fn run(&self, command: Command, mut policy: Policy, auto: bool) -> Result<Output> {
         let task = Task {
             stop: &self.stop,
@@ -410,6 +436,28 @@ pub async fn recovery_records(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn upgrade_handoff_requires_verified_snapshot_and_no_pending_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = Recovery::new(dir.path()).unwrap();
+        assert_eq!(
+            r.with_update(true, || panic!("unprotected installation")),
+            Err("recovery")
+        );
+        let _db = visual_knowledge_manager::storage::Store::open(dir.path()).unwrap();
+        r.with_update(true, || {
+            assert!(r.begin().is_err());
+            let v = Vault::safety(dir.path()).unwrap();
+            assert_eq!(v.list(0).unwrap()["count"], 1);
+            Ok(())
+        })
+        .unwrap();
+        fs::create_dir(dir.path().join("restore-pending")).unwrap();
+        assert_eq!(
+            r.with_update(false, || panic!("pending restore")),
+            Err("recovery")
+        );
+    }
     #[test]
     fn schedule_survives_restart_and_enforces_retention() -> Result<()> {
         let dir = tempfile::tempdir()?;

@@ -1,5 +1,12 @@
 name: Prepare and verify unsigned installers
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Unsigned installer verification
+        type: choice
+        options: [both, windows, macos]
+        default: both
 permissions:
   contents: read
 jobs:
@@ -7,3 +14,4 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       mode: package
+      target: ${{ inputs.target }}
