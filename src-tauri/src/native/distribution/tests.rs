@@ -89,6 +89,8 @@ fn bad_grants_signatures_and_partial_downloads_fail_closed() {
             ("invalid", SIGNATURE),
             ("corrupt", "corrupt"),
             ("rollback", SIGNATURE),
+            ("wrong-file", "denied"),
+            ("stale-ticket", "denied"),
             ("interrupted", "interrupted"),
         ] {
             let (_server, c, code) = fixture(scenario);

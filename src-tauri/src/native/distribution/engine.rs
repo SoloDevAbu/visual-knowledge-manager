@@ -272,9 +272,22 @@ impl Service {
             let available = data.offer.as_ref().map(
                 |o| json!({"version":o.version,"notes":o.notes,"size":o.size,"schema":o.schema}),
             );
-            return Ok(
-                json!({"version":BUILD,"build":if mock{"mock"}else{"commercial"},"target":platform,"state":state,"expires":until,"automatic":prefs.automatic,"last":prefs.last,"outcome":data.outcome,"available":available,"ready":data.file.is_some(),"failedRestart":prefs.pending.as_deref().is_some_and(|s|semver::Version::parse(s).ok()>semver::Version::parse(BUILD).ok())}),
-            );
+            let failed = prefs.pending.as_deref().is_some_and(|s| {
+                semver::Version::parse(s).ok() > semver::Version::parse(BUILD).ok()
+            });
+            return Ok(json!({
+                "version": BUILD,
+                "build": if mock { "mock" } else { "commercial" },
+                "target": platform,
+                "state": state,
+                "expires": until,
+                "automatic": prefs.automatic,
+                "last": prefs.last,
+                "outcome": data.outcome,
+                "available": available,
+                "ready": data.file.is_some(),
+                "failedRestart": failed
+            }));
         }
         let stored = stored?;
         let client = Store::new(&c)?;
@@ -318,10 +331,17 @@ impl Service {
             Action::Download {} => {
                 let o = data.offer.clone().ok_or("stale")?;
                 space(o.size)?;
+                data.file = None;
                 self.stage("downloading", o.size);
+                // Register before checking the flag so that a cancellation during
+                // credential access also prevents redemption of a download ticket.
+                let cancelled = self.interrupt.notified();
+                if self.stop.load(Ordering::Acquire) {
+                    return Err("cancelled");
+                }
                 let bytes = tokio::select! {
-                _=self.interrupt.notified()=>return Err("cancelled"),
-                result=client.download(&session,&o,platform,&self.received,&self.stop)=>result?,
+                    _ = cancelled => return Err("cancelled"),
+                    result = client.download(&session, &o, platform, &self.received, &self.stop) => result?,
                 };
                 if self.stop.load(Ordering::Acquire) {
                     return Err("cancelled");

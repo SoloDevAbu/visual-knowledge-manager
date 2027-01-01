@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
@@ -122,4 +123,69 @@ test("private downloads need an authenticated purchase and a single-use scoped t
   assert.throws(() =>
     signature(payload, offer.signature, config.updater, offer.version),
   );
+});
+
+test("commercial configuration needs every platform credential and keeps secrets out of config", async (t) => {
+  const { config, close } = await mock();
+  t.after(close);
+  const common = {
+    VKM_STORE_ORIGIN: "https://store.fixture.dev",
+    VKM_LICENSE_PUBLIC_KEY: config.license,
+    VKM_UPDATE_PUBLIC_KEY: config.updater,
+    // Only exercise preflight on an existing external path. No signing process runs.
+    TAURI_SIGNING_PRIVATE_KEY: process.execPath,
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "test-only-secret",
+  };
+  for (const win of [true, false]) {
+    const target = win ? platform("win32", "x64") : platform("darwin", "arm64");
+    const env = {
+      ...common,
+      ...(win
+        ? {
+            VKM_WINDOWS_THUMBPRINT: "f".repeat(40),
+            VKM_TIMESTAMP_URL: "https://tsa.fixture.dev",
+          }
+        : {
+            APPLE_SIGNING_IDENTITY:
+              "Developer ID Application: Test (1234567890)",
+            APPLE_API_ISSUER: "fixture",
+            APPLE_API_KEY: "test-only-id",
+            APPLE_API_KEY_PATH: process.execPath,
+          }),
+    };
+    for (const field of Object.keys(env)) {
+      assert.throws(
+        () => production({ ...env, [field]: "" }, target),
+        new RegExp("missing " + field),
+      );
+    }
+    assert.throws(
+      () => production({ ...env, VKM_STORE_ORIGIN: config.origin }, target),
+      /HTTPS/,
+    );
+    assert.throws(
+      () =>
+        production({ ...env, VKM_UPDATE_PUBLIC_KEY: config.license }, target),
+      /independent/,
+    );
+    assert.throws(
+      () =>
+        production(
+          { ...env, TAURI_SIGNING_PRIVATE_KEY: "package.json" },
+          target,
+        ),
+      /outside/,
+    );
+    const result = production(env, target);
+    assert.equal(result.bundle.createUpdaterArtifacts, true);
+    assert.equal(result.plugins.updater.requireSignedVersion, true);
+    assert.equal(result.plugins.updater.allowDowngrades, false);
+    assert.doesNotMatch(JSON.stringify(result), /test-only/);
+    if (win)
+      assert.equal(
+        result.bundle.windows.webviewInstallMode.type,
+        "embedBootstrapper",
+      );
+    else assert.equal(result.bundle.macOS.hardenedRuntime, true);
+  }
 });

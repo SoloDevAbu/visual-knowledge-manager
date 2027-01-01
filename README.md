@@ -55,6 +55,7 @@ Automatic retrieval starts off. Turn it on explicitly under **Settings → Bookm
 - [Architecture and technology choices](docs/architecture.md)
 - [Storage and migrations](docs/storage.md)
 - [Performance and measurement](docs/performance.md)
+- [Abu Store, licensing and secure updates](docs/distribution.md)
 - [GitHub Actions](docs/ci.md)
 - [Security and privacy](docs/security.md)
 - [Roadmap](docs/roadmap.md)

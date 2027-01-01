@@ -134,7 +134,13 @@ impl<'a> Store<'a> {
     ) -> Result<Vec<u8>> {
         s.validate(self.config, now())?;
         offer.validate(target, now())?;
-        let grant:Grant=self.post("authorize",&s.token,json!({"kind":"update","target":target,"version":offer.version,"sha256":offer.sha256})).await?;
+        let artifact = json!({
+            "kind": "update",
+            "target": target,
+            "version": offer.version,
+            "sha256": offer.sha256
+        });
+        let grant: Grant = self.post("authorize", &s.token, artifact).await?;
         if !token(&grant.ticket)
             || grant.expires <= now()
             || grant.expires > now() + 300

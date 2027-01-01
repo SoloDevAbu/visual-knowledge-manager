@@ -176,12 +176,15 @@ export async function mock(scenario = "normal") {
         )
           return send(403);
         const ticket = nonce(),
-          expires = now() + 60;
+          expires = now() + (scenario === "stale-ticket" ? -1 : 60);
         tickets.set(ticket, { account: auth, kind: r.kind, target, expires });
         return send(200, {
           ticket,
           expires,
-          sha256: hash(binary(r.kind, target)),
+          sha256:
+            scenario === "wrong-file"
+              ? "0".repeat(64)
+              : hash(binary(r.kind, target)),
         });
       }
       return send(403);
