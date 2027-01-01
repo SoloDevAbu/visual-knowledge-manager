@@ -1,4 +1,4 @@
-import "./guide.css";
+import "./settings.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Layers, PanelsTopLeft, Command } from "lucide-react";
 

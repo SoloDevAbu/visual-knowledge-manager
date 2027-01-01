@@ -5,6 +5,7 @@ import type { Appearance } from "../../data/contracts";
 import "./settings.css";
 
 const Recovery = lazy(() => import("../../recovery/Recovery"));
+const Distribution = lazy(() => import("../../distribution/Distribution"));
 const defaults: Appearance = {
   accent: 0,
   system: false,
@@ -19,13 +20,12 @@ const defaults: Appearance = {
   route: 0,
 };
 export default function Settings({ guide }: { guide: () => void }) {
-  const [open, set] = useState(false);
+  const [open, set] = useState(0);
+  const Dialog = open === 1 ? Recovery : Distribution;
   const status = useTheme((s) => s.status);
   const local = status.startsWith("Local");
-  const layout = useTheme((s) => s.prefs.layout);
-  const dark = useTheme((s) => s.prefs.theme === "dark");
-  const toggle = useTheme((s) => s.toggle);
-  const patch = useTheme((s) => s.patch);
+  const { layout, theme } = useTheme((s) => s.prefs);
+  const { toggle, patch } = useTheme.getState();
   const ready = local || status === "Browser preview";
   const a = layout.appearance ?? defaults;
   function update(change: Partial<Appearance>) {
@@ -77,7 +77,11 @@ export default function Settings({ guide }: { guide: () => void }) {
           {check("Follow system theme", "system")}
           <label>
             Dark theme
-            <input type="checkbox" checked={dark} onChange={toggle} />
+            <input
+              type="checkbox"
+              checked={theme === "dark"}
+              onChange={toggle}
+            />
           </label>
           <div className="accents" role="group" aria-label="Accent color">
             Accent color
@@ -128,8 +132,11 @@ export default function Settings({ guide }: { guide: () => void }) {
           ])}
         </fieldset>
         <div className="settings-links">
-          <button disabled={!local} onClick={() => set(true)}>
+          <button disabled={!local} onClick={() => set(1)}>
             Backups, history and trash
+          </button>
+          <button disabled={!local} onClick={() => set(2)}>
+            License and updates
           </button>
           <button onClick={guide}>Quick tour</button>
           <button
@@ -143,7 +150,7 @@ export default function Settings({ guide }: { guide: () => void }) {
           </button>
           <button
             disabled={!ready}
-            title="Reset appearance, canvas defaults and sidebar"
+            title="Reset appearance, canvas and sidebar"
             onClick={() =>
               patch({
                 theme: "light",
@@ -160,9 +167,9 @@ export default function Settings({ guide }: { guide: () => void }) {
           </button>
         </div>
       </section>
-      {open && (
-        <Suspense fallback={<p role="status">Loading recovery…</p>}>
-          <Recovery close={() => set(false)} />
+      {open > 0 && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <Dialog close={() => set(0)} />
         </Suspense>
       )}
     </>

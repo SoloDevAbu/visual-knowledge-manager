@@ -11,7 +11,7 @@
     "desktop": "tauri dev",
     "tauri": "tauri",
     "build": "vite build",
-    "package": "tauri build -- --locked",
+    "package": "node scripts/package.mjs unsigned",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -19,8 +19,12 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "bench": "node benchmarks/shell.mjs",
-    "validate": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run e2e && npm run bench",
-    "rust": "cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked"
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:distribution && npm run build && npm run e2e && npm run bench",
+    "rust": "cd src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked",
+    "package:commercial": "node scripts/package.mjs commercial",
+    "store:mock": "node scripts/store-mock.mjs",
+    "store:desktop": "node scripts/store-mock.mjs --desktop",
+    "test:distribution": "node --test scripts/distribution.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2",

@@ -1,0 +1,95 @@
+dialog.distribution {
+  margin: auto;
+  width: min(560px, 94vw);
+  max-height: 88vh;
+  padding: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.distribution header,
+.distribution .store-actions,
+.distribution form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.distribution header {
+  height: auto;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.distribution h2 {
+  margin: 0;
+}
+.distribution fieldset {
+  margin: 18px 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.distribution legend {
+  font-weight: 650;
+  padding-right: 10px;
+}
+.distribution p {
+  margin: 8px 0 12px;
+  color: var(--soft);
+}
+.distribution section,
+.distribution [role="alert"],
+.distribution [role="note"] {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--base);
+}
+.distribution [role="alert"] {
+  border-left: 3px solid var(--accent);
+  color: var(--ink);
+}
+.distribution .release-notes {
+  white-space: pre-wrap;
+  max-height: 25vh;
+  overflow: auto;
+}
+.distribution button,
+.distribution input[type="password"] {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: inherit;
+}
+.distribution button:hover {
+  background: var(--hover);
+}
+.distribution button.primary {
+  background: var(--primary);
+  color: white;
+}
+.distribution button:disabled {
+  opacity: 0.55;
+}
+.distribution form label {
+  flex: 1;
+  min-width: 170px;
+}
+.distribution input[type="password"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.distribution form {
+  align-items: flex-end;
+}
+.distribution progress {
+  accent-color: var(--accent);
+}
+.distribution .build-info {
+  font-size: 13px;
+  color: var(--muted);
+}

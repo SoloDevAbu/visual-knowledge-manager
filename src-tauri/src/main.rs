@@ -5,6 +5,22 @@ mod bookmarks;
 mod capture;
 #[path = "native/desktop.rs"]
 mod desktop;
+#[cfg(any(debug_assertions, test, windows, target_os = "macos"))]
+#[path = "native/distribution/mod.rs"]
+mod distribution;
+// Linux is a development host. Its unsigned smoke binary has no store.
+#[cfg(not(any(debug_assertions, test, windows, target_os = "macos")))]
+mod distribution {
+    #[tauri::command]
+    pub fn distribution(window: tauri::WebviewWindow) -> Result<serde_json::Value, &'static str> {
+        if window.label() != "main" {
+            return Err("denied");
+        }
+        Ok(
+            serde_json::json!({"version":env!("CARGO_PKG_VERSION"),"build":"internal","target":std::env::consts::ARCH,"state":"unconfigured"}),
+        )
+    }
+}
 #[path = "native/drafts.rs"]
 mod drafts;
 #[path = "native/exchange.rs"]
@@ -52,6 +68,8 @@ async fn initialize(window: WebviewWindow, state: State<'_, Managed>) -> Result<
         .state::<transfers::Transfers>()
         .recover(window.clone());
     recovery::start(&window);
+    #[cfg(any(debug_assertions, test, windows, target_os = "macos"))]
+    distribution::start(window.app_handle());
     Ok(startup)
 }
 
@@ -133,6 +151,10 @@ fn main() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
         desktop::activate(app, args.into_iter().nth(1).map(Into::into));
     }));
+    #[cfg(any(windows, target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(any(debug_assertions, test, windows, target_os = "macos"))]
+    let builder = builder.manage(distribution::Service::default());
     builder
         .manage(AtomicBool::new(false))
         .manage(exchange::Sessions::default())
@@ -179,6 +201,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            distribution::distribution,
             drafts::draft_checkpoint,
             recovery::backups,
             recovery::recovery_records,
@@ -238,6 +261,8 @@ fn main() {
                 if let Some(recovery) = app.try_state::<std::sync::Arc<recovery::Recovery>>() {
                     recovery.shutdown();
                 }
+                #[cfg(any(debug_assertions, test, windows, target_os = "macos"))]
+                app.state::<distribution::Service>().cancel();
                 capture::shutdown(app);
                 app.state::<transfers::Transfers>().cancel();
                 app.state::<exchange::Sessions>().stop();

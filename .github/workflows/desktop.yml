@@ -47,7 +47,7 @@ jobs:
       - if: env.MODE != 'check'
         run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
       - if: env.MODE == 'package'
-        run: npm run tauri -- build --bundles ${{ matrix.bundle }} -- --locked
+        run: npm run package
       - if: env.MODE == 'full'
         run: npm run tauri -- build --no-bundle -- --locked
       - if: env.MODE != 'check' && runner.os == 'Windows'
