@@ -50,9 +50,15 @@ impl Vault {
             ensure(base.read_dir()?.next().is_none())?;
             publish(&mark, MAGIC)?;
         }
-        ensure(read(&mark, 64)? == MAGIC)?;
+        // Windows range locks also deny reads through a second handle.
+        // Check contention first and validate the exact file held for the job.
         let lock = files::open(&mark)?;
         lock.try_lock().map_err(|_| Error::Busy)?;
+        let mut marker = Vec::new();
+        (&lock)
+            .take(MAGIC.len() as u64 + 1)
+            .read_to_end(&mut marker)?;
+        ensure(marker == MAGIC)?;
         let blobs = base.join("objects");
         let records = base.join("snapshots");
         for p in [&blobs, &records] {
