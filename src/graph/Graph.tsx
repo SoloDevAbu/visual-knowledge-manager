@@ -244,7 +244,11 @@ function Graph({
             <select
               aria-label="Content type"
               value={kind}
-              onChange={(e) => filter(e.target.value)}
+              onChange={(e) => {
+                const kind = e.target.value;
+                filter(kind);
+                if (kind && selected?.kind !== kind) pick();
+              }}
             >
               <option value="">All types</option>
               {Object.keys(kinds).map((k) => (

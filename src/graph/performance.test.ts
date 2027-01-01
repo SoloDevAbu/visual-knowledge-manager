@@ -145,6 +145,8 @@ it("culls clipped graph nodes while retaining a line crossing the viewport", () 
     clientWidth: { value: 300 },
     clientHeight: { value: 220 },
   });
+  const reads = vi.fn(() => "#222");
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: reads }));
   const nodes = ["a", "b", "c"].map((id) => ({ id, title: id, kind: "note" }));
   const edges = ["b", "c"].map((target) => ({
     id: target,
@@ -173,7 +175,18 @@ it("culls clipped graph nodes while retaining a line crossing the viewport", () 
   paint(0);
   expect(arc).not.toHaveBeenCalled();
   expect(stroke).toHaveBeenCalledTimes(1);
+  expect(reads).not.toHaveBeenCalled();
+  worker.onmessage!(
+    new MessageEvent("message", {
+      data: { points: [0, 40, 80].map((x) => ({ x, y: 0 })), ms: 1 },
+    }),
+  );
+  view.select("a");
+  paint(16);
+  expect(reads).toHaveBeenCalledTimes(3);
+  canvas.title = "Private hover label";
   view.dispose();
+  expect(canvas.title).toBe("");
   expect(terminate).toHaveBeenCalledTimes(1);
   expect(worker.onmessage).toBeNull();
   expect(canvas.dataset.layout).toBeUndefined();

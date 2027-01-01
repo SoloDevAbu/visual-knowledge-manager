@@ -445,3 +445,34 @@ fn rejects_symlink_objects_and_profile_recursion() {
     assert!(v.inspect(name(&summary), 0, &JOB).is_err());
     assert!(outside.is_file());
 }
+
+#[cfg(unix)]
+#[test]
+fn staged_empty_store_must_still_be_a_real_directory() {
+    let (root, parent, db, v) = fixture();
+    let m = v.create(root.path(), false, false, &JOB).unwrap();
+    v.stage(name(&m), root.path(), &JOB).unwrap();
+    drop(db);
+    let stage = root.path().join("restore-pending/objects");
+    fs::remove_dir(&stage).unwrap();
+    std::os::unix::fs::symlink(parent.path(), &stage).unwrap();
+    assert_eq!(backup::startup(root.path()).unwrap().outcome, "rejected");
+    assert!(!root.path().join("objects").is_symlink());
+    assert!(Store::open(root.path()).is_ok());
+}
+
+#[test]
+fn restore_rejects_unlisted_bytes_in_a_known_workspace() {
+    let (root, parent, mut db, v) = fixture();
+    let src = parent.path().join("photo");
+    fs::write(&src, b"original").unwrap();
+    file(&mut db, root.path(), &src, false);
+    let m = v.create(root.path(), false, false, &JOB).unwrap();
+    v.stage(name(&m), root.path(), &JOB).unwrap();
+    drop(db);
+    let owner = root.path().join("restore-pending/objects").join(id(1));
+    fs::write(owner.join("unlisted"), b"extra").unwrap();
+    assert_eq!(backup::startup(root.path()).unwrap().outcome, "rejected");
+    assert_eq!(fs::read(src).unwrap(), b"original");
+    assert!(Store::open(root.path()).is_ok());
+}

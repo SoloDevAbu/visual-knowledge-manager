@@ -66,7 +66,7 @@ export class Journal {
   begin() {
     this.active = true;
   }
-  async restore(signal: AbortSignal) {
+  async restore(signal: AbortSignal, canOffer = () => true) {
     try {
       const row = await checkpoint<{
         token: number[];
@@ -75,6 +75,10 @@ export class Journal {
       if (signal.aborted) return;
       this.active = true;
       if (!row) return;
+      if (!canOffer()) {
+        this.active = false;
+        return;
+      }
       this.token = row.token;
       const choice = await offer(row.draft, signal);
       if (choice === "accept") return row.draft;

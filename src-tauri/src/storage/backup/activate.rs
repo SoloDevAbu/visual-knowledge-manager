@@ -83,6 +83,11 @@ fn verify(p: &Path, task: &Task<'_>) -> Result<()> {
     }
     let db = connect(&path, false)?;
     database::validate(&db)?;
+    // Publish only the exact managed inventory. Even a linked-only profile
+    // installs the staged directory, so validate it independently of rows.
+    let objects = p.join("objects");
+    ensure(files::regular(&objects)?.is_dir())?;
+    let mut counts = std::collections::BTreeMap::new();
     let mut seen = BTreeSet::new();
     for (a, source) in database::inventory(&db)? {
         if let Some(path) = source {
@@ -90,6 +95,7 @@ fn verify(p: &Path, task: &Task<'_>) -> Result<()> {
             continue;
         }
         if seen.insert((a.workspace.clone(), a.hash.clone(), a.size)) {
+            *counts.entry(a.workspace.clone()).or_insert(0usize) += 1;
             copy(
                 &mut database::source_file(p, &a, &None)?,
                 a.size,
@@ -98,6 +104,19 @@ fn verify(p: &Path, task: &Task<'_>) -> Result<()> {
                 task,
             )?;
         }
+    }
+    // Each expected path was opened and hashed above. Reject extra entries
+    // without traversing anything outside those checked directories.
+    let exact = |path: &Path, count: usize| -> Result<()> {
+        let mut entries = path.read_dir()?;
+        for _ in 0..count {
+            entries.next().ok_or(Error::Damaged)??;
+        }
+        ensure(entries.next().is_none())
+    };
+    exact(&objects, counts.len())?;
+    for (owner, count) in counts {
+        exact(&objects.join(owner), count)?;
     }
     Ok(())
 }
@@ -141,6 +160,13 @@ fn switch(root: &Path, p: &Path) -> Result<()> {
             sync(&old)?;
             sync(root)?;
         }
+    }
+    // A profile without managed assets may have no objects directory.
+    // Save an empty one so rollback can always quarantine incoming bytes,
+    // even if publication stops between the two renames.
+    if !old.join("objects").try_exists()? {
+        files::directory(&old.join("objects"))?;
+        sync(&old)?;
     }
     for name in ["objects", FILE] {
         fs::rename(p.join(name), root.join(name))?;
@@ -195,4 +221,40 @@ pub fn startup(root: &Path) -> Result<Profile> {
         _lock: lock,
         outcome,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rollback_isolates_incoming_assets_even_with_no_previous_store() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::write(root.join(FILE), b"original")?;
+        let pending = root.join(PENDING);
+        fs::create_dir_all(pending.join("objects"))?;
+        fs::write(pending.join("objects/incoming"), b"private")?;
+        // Failure after the incoming object store moved but before database publication.
+        assert!(switch(root, &pending).is_err());
+        assert!(root.join("objects/incoming").exists());
+        assert_eq!(startup(root)?.outcome, "rolledBack");
+        assert_eq!(fs::read(root.join(FILE))?, b"original");
+        assert!(!root.join("objects/incoming").exists());
+        let archive = root
+            .read_dir()?
+            .flatten()
+            .find(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("restore-interrupted")
+            })
+            .unwrap();
+        assert_eq!(
+            fs::read(archive.path().join("objects/incoming"))?,
+            b"private"
+        );
+        assert_eq!(startup(root)?.outcome, "idle");
+        Ok(())
+    }
 }
