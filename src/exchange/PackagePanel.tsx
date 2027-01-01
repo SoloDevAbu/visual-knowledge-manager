@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { isTauri, transfer, cancelOutput } from "../native/transfer";
 import { storageMessage } from "../data/storage";
 type Report = {
@@ -14,6 +14,7 @@ type Report = {
 };
 type Step = "inspect" | "pack" | "restore";
 type Props = {
+  claim: boolean;
   workspace: string;
   board?: string;
   busy: (v: boolean) => void;
@@ -38,7 +39,14 @@ function problem(e: unknown) {
       return storageMessage(e);
   }
 }
-export function PackagePanel({ workspace, board, busy, done, open }: Props) {
+export function PackagePanel({
+  claim,
+  workspace,
+  board,
+  busy,
+  done,
+  open,
+}: Props) {
   const [scope, choose] = useState(board ? "board" : "workspace");
   const [embed, set] = useState(false);
   const [error, fail] = useState("");
@@ -52,8 +60,10 @@ export function PackagePanel({ workspace, board, busy, done, open }: Props) {
     job.current = "";
     if (token) await cancelOutput(token).catch(() => {});
   }
+  const inspectLaunch = useEffectEvent(() => void run("inspect", true));
   useEffect(() => {
     alive.current = true;
+    if (claim) inspectLaunch();
     function listen(event: Event) {
       const d = (
         event as CustomEvent<{ token: string; done: number; total: number }>
@@ -66,8 +76,8 @@ export function PackagePanel({ workspace, board, busy, done, open }: Props) {
       window.removeEventListener("vkm-package", listen);
       void cancel();
     };
-  }, []);
-  async function run(step: Step) {
+  }, [claim]);
+  async function run(step: Step, launch = false) {
     if (running) return;
     start(step);
     busy(true);
@@ -77,9 +87,11 @@ export function PackagePanel({ workspace, board, busy, done, open }: Props) {
     try {
       if (step !== "restore") {
         await cancel();
-        const token = await transfer<string | null>("package", {
-          save: step === "pack",
-        });
+        const token = launch
+          ? await transfer<string | null>("claim")
+          : await transfer<string | null>("package", {
+              save: step === "pack",
+            });
         if (!token) return;
         job.current = token;
         if (!alive.current) {

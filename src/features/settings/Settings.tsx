@@ -1,44 +1,170 @@
 import { lazy, Suspense, useState } from "react";
 import { library } from "../../bookmarks/bridge";
 import { useTheme } from "../../state/theme";
-const Recovery = lazy(() =>
-  import("../../recovery/Recovery").then((m) => ({ default: m.Recovery })),
-);
-export function Settings() {
+import type { Appearance } from "../../data/contracts";
+import "./settings.css";
+
+const Recovery = lazy(() => import("../../recovery/Recovery"));
+const defaults: Appearance = {
+  accent: 0,
+  system: false,
+  large: false,
+  reduced: false,
+  compact: false,
+  grid: true,
+  right: false,
+  paper: 0,
+  card: 4,
+  wire: 0,
+  route: 0,
+};
+export default function Settings({ guide }: { guide: () => void }) {
   const [open, set] = useState(false);
-  const local = useTheme((s) => s.status.startsWith("Local"));
+  const status = useTheme((s) => s.status);
+  const local = status.startsWith("Local");
+  const layout = useTheme((s) => s.prefs.layout);
   const dark = useTheme((s) => s.prefs.theme === "dark");
   const toggle = useTheme((s) => s.toggle);
-  const starting = useTheme((s) => s.status === "Starting…");
-  return (
-    <section className="settings">
-      <h2>Appearance</h2>
-      <label className="flex justify-between items-center">
-        Dark theme
+  const patch = useTheme((s) => s.patch);
+  const ready = local || status === "Browser preview";
+  const a = layout.appearance ?? defaults;
+  function update(change: Partial<Appearance>) {
+    patch({ layout: { ...layout, appearance: { ...a, ...change } } });
+  }
+  function check(
+    label: string,
+    key: "compact" | "large" | "reduced" | "grid" | "right" | "system",
+  ) {
+    return (
+      <label>
+        {label}
         <input
           type="checkbox"
-          checked={dark}
-          disabled={starting}
-          onChange={toggle}
+          checked={a[key]}
+          onChange={() => update({ [key]: !a[key] })}
         />
       </label>
-      <h2>Keyboard</h2>
-      <button onClick={() => window.dispatchEvent(new Event("vkm-shortcuts"))}>
-        Keyboard shortcuts
-      </button>
-      <h2>Data recovery</h2>
-      <button disabled={!local} onClick={() => set(true)}>
-        Backups, history and trash
-      </button>
+    );
+  }
+  function select(
+    label: string,
+    key: "paper" | "card" | "wire" | "route",
+    options: string[],
+  ) {
+    return (
+      <label>
+        {label}
+        <select
+          value={a[key]}
+          onChange={(e) => update({ [key]: Number(e.target.value) })}
+        >
+          {options.map((name, i) => (
+            <option key={name} value={i}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <>
+      <section className="settings">
+        <fieldset disabled={!ready}>
+          <legend>
+            <h2>Appearance</h2>
+          </legend>
+          {check("Follow system theme", "system")}
+          <label>
+            Dark theme
+            <input type="checkbox" checked={dark} onChange={toggle} />
+          </label>
+          <div className="accents" role="group" aria-label="Accent color">
+            Accent color
+            {["Jade", "Blue", "Plum", "Clay"].map((name, i) => (
+              <button
+                key={name}
+                data-accent={i}
+                title={name}
+                aria-label={name}
+                aria-pressed={a.accent === i}
+                onClick={() => update({ accent: i })}
+              >
+                {a.accent === i ? "✓" : ""}
+              </button>
+            ))}
+          </div>
+          {check("Larger interface text", "large")}
+          {check("Compact navigation", "compact")}
+          {check("Reduce motion", "reduced")}
+        </fieldset>
+        <fieldset disabled={!ready}>
+          <legend>
+            <h2>Canvas</h2>
+          </legend>
+          {select("Background", "paper", ["Neutral", "Warm", "Cool"])}
+          {check("Grid on new boards", "grid")}
+          {check("Drawing tools on right", "right")}
+          {select("New note color", "card", [
+            "Paper",
+            "Mint",
+            "Sky",
+            "Lavender",
+            "Honey",
+            "Rose",
+          ])}
+          {select("Connector color", "wire", [
+            "Jade",
+            "Blue",
+            "Violet",
+            "Amber",
+            "Rose",
+            "Slate",
+          ])}
+          {select("Connector path", "route", [
+            "Straight",
+            "Curved",
+            "Orthogonal",
+          ])}
+        </fieldset>
+        <div className="settings-links">
+          <button disabled={!local} onClick={() => set(true)}>
+            Backups, history and trash
+          </button>
+          <button onClick={guide}>Quick tour</button>
+          <button
+            disabled={!ready}
+            onClick={() => window.dispatchEvent(new Event("vkm-shortcuts"))}
+          >
+            Keyboard shortcuts
+          </button>
+          <button onClick={() => library({ privacy: true })}>
+            Bookmark metadata settings
+          </button>
+          <button
+            disabled={!ready}
+            title="Reset appearance, canvas defaults and sidebar"
+            onClick={() =>
+              patch({
+                theme: "light",
+                layout: {
+                  ...layout,
+                  width: 244,
+                  collapsed: false,
+                  appearance: defaults,
+                },
+              })
+            }
+          >
+            Restore defaults
+          </button>
+        </div>
+      </section>
       {open && (
-        <Suspense fallback="Loading…">
+        <Suspense fallback={<p role="status">Loading recovery…</p>}>
           <Recovery close={() => set(false)} />
         </Suspense>
       )}
-      <h2>Privacy</h2>
-      <button onClick={() => library({ privacy: true })}>
-        Bookmark metadata settings
-      </button>
-    </section>
+    </>
   );
 }

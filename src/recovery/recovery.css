@@ -16,6 +16,9 @@ dialog.recovery {
   background: #10182866;
 }
 .recovery header {
+  display: block;
+  height: auto;
+  z-index: 1;
   position: sticky;
   top: 0;
   background: var(--paper);
@@ -26,6 +29,8 @@ dialog.recovery {
   padding: 14px 24px 26px;
 }
 .recovery fieldset {
+  display: block;
+  margin: 0;
   min-width: 0;
   padding: 0;
   border: none;
@@ -60,8 +65,13 @@ dialog.recovery {
 }
 .recovery .rc-actions {
   flex-wrap: wrap;
+  overflow: visible;
+}
+.recovery nav button {
+  width: auto;
 }
 .recovery .rc-row {
+  flex-wrap: wrap;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
 }
@@ -87,6 +97,7 @@ dialog.recovery {
   flex-shrink: 0;
 }
 .recovery button {
+  width: auto;
   flex-shrink: 0;
   cursor: pointer;
   font-weight: 500;

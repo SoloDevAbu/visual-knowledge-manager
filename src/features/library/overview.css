@@ -1,0 +1,152 @@
+.branches,
+.tiles {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
+}
+.branch,
+.tiles .tile {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 2px 4px #102a2106;
+  position: relative;
+  overflow: hidden;
+}
+.branch:hover,
+.tiles .tile:hover {
+  border-color: color-mix(in srgb, var(--line) 60%, var(--muted));
+}
+.branch {
+  padding: 6px 9px 6px 6px;
+}
+.open:hover {
+  background: transparent;
+}
+.branch .symbol {
+  width: 34px;
+  height: 34px;
+}
+.tools {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.search,
+.view,
+.sort {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 34px;
+  padding: 0 10px;
+  gap: 6px;
+}
+.sort select {
+  color: var(--soft);
+  background: var(--paper);
+  max-width: 112px;
+}
+.search input {
+  width: 120px;
+  outline: none;
+  color: var(--ink);
+}
+.search:focus-within {
+  outline: 2px solid var(--accent);
+}
+.view {
+  padding: 2px;
+  gap: 2px;
+  background: var(--base);
+}
+.view button {
+  min-height: 28px;
+  padding: 5px 7px;
+  border-radius: 5px;
+}
+.view [aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #102a2126;
+}
+.tiles .open {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 10px;
+  padding: 0 0 15px;
+}
+.cover {
+  width: 100%;
+  height: 74px;
+  color: var(--color);
+  grid-column: 1/-1;
+  background: var(--base);
+  margin-bottom: 13px;
+}
+.tiles .symbol {
+  margin-left: 14px;
+  grid-row: 2/4;
+  width: 34px;
+  height: 34px;
+}
+.tiles .label,
+.tiles small {
+  padding-right: 36px;
+  text-align: left;
+}
+.tiles .more,
+.tiles .star,
+.tiles .starred {
+  position: absolute;
+  right: 8px;
+}
+.tiles .more {
+  bottom: 19px;
+}
+.tiles .star,
+.tiles .starred {
+  top: 9px;
+  background: var(--paper);
+  width: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+}
+.list .tile {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+}
+.list .cover {
+  display: none;
+}
+.list small {
+  margin-left: auto;
+}
+
+.tile:focus-within,
+.branch:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tiles .tile:hover,
+.branch:hover {
+  border-color: var(--accent);
+}
+@container (max-width:630px) {
+  .tools {
+    width: 100%;
+    margin-top: 6px;
+    gap: 5px;
+  }
+  .search input {
+    width: 95px;
+  }
+  .search,
+  .sort {
+    padding: 0 6px;
+  }
+  .list small {
+    display: none;
+  }
+}

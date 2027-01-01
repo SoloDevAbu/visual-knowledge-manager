@@ -54,6 +54,7 @@ export function highlights() {
             }
             pending.push(
               ranges.then((list) => {
+                if (closed || v.state.doc !== doc) return;
                 for (const [a, b, cls] of list)
                   styles.push(
                     Decoration.inline(p + 1 + a, p + 1 + b, { class: cls }),

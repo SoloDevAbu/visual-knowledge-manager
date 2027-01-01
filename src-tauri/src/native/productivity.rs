@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 use visual_knowledge_manager::{
     domain::{ensure, valid_id},
     error::{Error, Result},
@@ -91,6 +91,9 @@ pub async fn productivity(
     update: Option<String>,
 ) -> Result<Value> {
     let workers = authorized(window.label(), state.inner())?;
+    if update.is_none() && window.state::<super::desktop::Launch>().pending() {
+        super::desktop::dispatch(&window, "openPackage");
+    }
     let update = update.as_deref().map(parse).transpose()?;
     workers
         .files(update.is_some(), move |db| {

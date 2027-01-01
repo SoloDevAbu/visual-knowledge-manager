@@ -112,6 +112,23 @@ test("recovery previews and confirmations stay separate from activation", async 
   const button = (name: string) =>
     dialog.getByRole("button", { name, exact: true });
   await expect(dialog).toContainText("unencrypted");
+  // Guard against the global square swatch button rule in fieldsets.
+  const choose = button("Choose folder");
+  await expect(choose).toBeVisible();
+  expect(await choose.evaluate((el) => el.clientWidth > el.clientHeight)).toBe(
+    true,
+  );
+  await button("Backups").press("ArrowRight");
+  await expect(button("Version history")).toBeFocused();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("vkm-command", { detail: "openPackage" }),
+    ),
+  );
+  await expect(
+    page.getByRole("dialog", { name: "Import and export" }),
+  ).toHaveCount(0);
+  await expect(dialog).toBeVisible();
   await button("Inspect and verify").click();
   await expect(dialog).toContainText("Studio North");
   const replacement = button("Stage replacement");
@@ -139,4 +156,7 @@ test("recovery previews and confirmations stay separate from activation", async 
   );
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Backups, history and trash" }),
+  ).toBeFocused();
 });

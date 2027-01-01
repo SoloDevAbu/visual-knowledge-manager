@@ -203,3 +203,78 @@ test("an empty reopened window tolerates lost Escape keyup", async ({
   await expect(page.getByLabel("Content")).toHaveValue("Keep this");
   await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
 });
+
+test("repeated native close requests cannot discard a draft", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("main")).toHaveAttribute("data-theme", "dark");
+  const body = page.getByLabel("Content");
+  await body.fill("Keep this draft");
+  const quit = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("vkm-dismiss")));
+  await quit();
+  const keep = page.getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeFocused();
+  await quit();
+  await expect(body).toHaveValue("Keep this draft");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("hidden")),
+  ).toBeNull();
+  await keep.click();
+  await expect(body).toBeFocused();
+});
+
+test("native dismissal waits for save, failed edits remain retryable", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, "__TAURI_INTERNALS__");
+    const invoke = bridge.invoke;
+    bridge.invoke = (cmd: string, payload: unknown) => {
+      if (cmd !== "capture_save") return invoke(cmd, payload);
+      return new Promise((_, reject) =>
+        window.addEventListener("reject-save", () => reject("busy"), {
+          once: true,
+        }),
+      );
+    };
+  });
+  await page.getByLabel("Content").fill("Field note");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByLabel("Dismiss")).toBeDisabled();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("vkm-dismiss"));
+    window.dispatchEvent(new Event("reject-save"));
+  });
+  await expect(page.getByRole("alert")).toContainText("Could not save");
+  await expect(page.getByLabel("Content")).toHaveValue("Field note");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("hidden")),
+  ).toBeNull();
+});
+
+test.describe("small high-DPI capture", () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 420, height: 420 } });
+  test("long Unicode filenames wrap and Save remains reachable", async ({
+    page,
+  }) => {
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("capture-file", {
+          detail: { name: "資料".repeat(39) + ".pdf", token: "ticket" },
+        }),
+      ),
+    );
+    const file = page.getByRole("button", { name: /資料/ });
+    await expect(file).toBeVisible();
+    expect(
+      await page
+        .locator("main")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.getByRole("button", { name: /Save/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Content")).toBeVisible();
+  });
+});

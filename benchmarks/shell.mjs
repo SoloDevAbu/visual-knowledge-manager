@@ -18,6 +18,8 @@ const exchangeGzip = {
   exportPdfWorker: 0,
 };
 const productivityBudgets = [
+  { modules: /^(Settings|Guide)-/, limit: 3 * 1024, bytes: 0 },
+  { modules: /^(Content|Panel)-/, limit: 6 * 1024, bytes: 0 },
   { modules: /^drafts-/, limit: 3 * 1024, bytes: 0 },
   { modules: /^(Recovery|recovery)-/, limit: 8 * 1024, bytes: 0 },
   {
@@ -250,7 +252,7 @@ try {
         performance
           .getEntriesByType("resource")
           .some((e) =>
-            /assets\/(SearchHost|search|Recovery|drafts|Dialogs|Capture|Inbox|Templates|Exchange|Documents|conversion|BoardExport|exportPdfWorker|boardEngine|canvas|overlay|container|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
+            /assets\/(Guide|SearchHost|search|Recovery|drafts|Dialogs|Capture|Inbox|Templates|Exchange|Documents|conversion|BoardExport|exportPdfWorker|boardEngine|canvas|overlay|container|BoardView|minus|grid-2x2|graph|chevron-left|highlighter|link-horizontal|sticky-note|refresh-cw|sliders-horizontal|addons|vector|canvasExtensions|advanced|Organization|arrangeWorker|AnnotationLayer|Graph|graphPreview|dialog|WireDialog|paths|layoutWorker|Connections|geometry|Bookmarks|bookPaint|Viewer|Document|papaparse.min|Paper|pdf.worker.min|model|start|renderer|editing|RichNote|AssetPanel|filePaint|markdown|tables|syntax|javascript|typescript|python|rust|xml|css|json|sql|bash|java|go)-/.test(
               e.name,
             ),
           ),

@@ -30,6 +30,19 @@
   },
   "bundle": {
     "active": true,
+    "fileAssociations": [
+      {
+        "ext": ["vkm"],
+        "name": "Visual Knowledge Manager package",
+        "description": "Portable workspace or board",
+        "role": "Viewer",
+        "mimeType": "application/vnd.visual-knowledge-manager",
+        "exportedType": {
+          "identifier": "com.solodevabu.visualknowledgemanager.package",
+          "conformsTo": ["public.data"]
+        }
+      }
+    ],
     "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
     "windows": { "webviewInstallMode": { "type": "skip" } }
   }

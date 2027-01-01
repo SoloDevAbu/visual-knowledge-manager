@@ -1,0 +1,99 @@
+.settings {
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
+  gap: 24px;
+  margin: 25px 0;
+}
+.settings legend {
+  margin-bottom: 10px;
+}
+.settings label,
+.accents {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+  min-height: 52px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.settings select,
+.settings-links button {
+  background: var(--base);
+  border-radius: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.settings select {
+  max-width: 50%;
+}
+.accents button {
+  background: var(--primary);
+  min-height: 24px;
+  width: 24px;
+  padding: 0;
+  border-radius: 50%;
+  color: white;
+}
+.accents button:first-of-type {
+  margin-left: auto;
+}
+.accents button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px var(--accent);
+}
+.settings-links {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-links button:hover {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.settings fieldset {
+  min-width: 0;
+  display: block;
+  margin: 0;
+}
+.settings h2 {
+  margin: 0;
+}
+.settings input[type="checkbox"] {
+  appearance: none;
+  border-radius: 14px;
+  width: 34px;
+  height: 20px;
+  background: var(--muted);
+  padding: 3px;
+  cursor: pointer;
+  flex: none;
+}
+.settings input:checked {
+  background: var(--primary);
+}
+.settings input[type="checkbox"]::after {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+.settings input:checked::after {
+  margin-left: auto;
+}
+@media (forced-colors: active) {
+  .settings input[type="checkbox"] {
+    appearance: auto;
+  }
+  .settings input[type="checkbox"]::after {
+    display: none;
+  }
+}

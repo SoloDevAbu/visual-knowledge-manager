@@ -15,6 +15,7 @@ export function Pixels({
   const { width, height } = s.image!;
   useEffect(() => {
     const el = canvas.current!;
+    delete el.dataset.ready;
     el.width = width;
     el.height = height;
     const ctx = el.getContext("2d")!;
@@ -35,7 +36,10 @@ export function Pixels({
       painted?.(true);
     }
     void paint().catch(() => {
-      if (!disposed) fail(true);
+      if (!disposed) {
+        el.width = el.height = 0;
+        fail(true);
+      }
     });
     return () => {
       disposed = true;

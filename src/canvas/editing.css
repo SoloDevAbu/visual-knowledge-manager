@@ -1,43 +1,11 @@
-.surface {
-  cursor: default;
-}
-.surface[data-space="true"] {
-  cursor: grab;
-}
-.ink {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .edit-bar {
-  position: absolute;
   top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
-  align-items: center;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 4px;
-  background: var(--paper);
-  box-shadow:
-    0 2px 5px #102a210e,
-    0 6px 20px #102a210a;
 }
 .edit-bar i {
   height: 20px;
   border-left: 1px solid var(--line);
   margin: 0 4px;
-}
-.edit-bar button {
-  width: 34px;
-}
-.edit-bar button[aria-pressed="true"] {
-  background: var(--active);
-  color: var(--accent);
 }
 .edit-bar span {
   color: var(--soft);
@@ -121,7 +89,4 @@
   .selection-bar span {
     display: none;
   }
-}
-.board-area {
-  container-type: inline-size;
 }

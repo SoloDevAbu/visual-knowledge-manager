@@ -18,7 +18,8 @@ import {
   Plus,
   CheckCircle2,
 } from "lucide-react";
-import { Settings } from "../features/settings/Settings";
+const Settings = lazy(() => import("../features/settings/Settings"));
+const Guide = lazy(() => import("../features/settings/Guide"));
 import { useTheme } from "../state/theme";
 import {
   Library,
@@ -36,8 +37,9 @@ import {
   SymbolIcon,
 } from "../features/library/Items";
 import { Navigation, names } from "../features/library/Navigation";
-import { Content } from "../features/library/Content";
-import { Panels, DetailsForm } from "../features/library/Panel";
+const Content = lazy(() => import("../features/library/Content"));
+import { DetailsForm } from "../features/library/DetailsForm";
+const Panels = lazy(() => import("../features/library/Panel"));
 import type { Place } from "../data/organization";
 
 const Productivity = lazy(() => import("../productivity/Productivity"));
@@ -64,6 +66,7 @@ function shortcuts(e: KeyboardEvent) {
   if (!area) return;
   const next = e.key === "ArrowDown" || e.key === "ArrowRight";
   if (!next && !["ArrowUp", "ArrowLeft"].includes(e.key)) return;
+  if (el.isContentEditable || e.defaultPrevented) return;
   if (el.closest(".row") && ["ArrowRight", "ArrowLeft"].includes(e.key)) return;
   const entries = Array.from(
     area.querySelectorAll<HTMLElement>(
@@ -83,12 +86,28 @@ export function Shell() {
   const w = useTheme((s) => s.prefs.workspace) ?? "";
   const board = useTheme((s) => s.prefs.board);
   const layout = useTheme((s) => s.prefs.layout);
+  const patch = useTheme((s) => s.patch);
+  const a = layout.appearance;
+  const [guide, tour] = useState(false);
+  useEffect(() => {
+    if (!a?.system) return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      const theme = media.matches ? "dark" : "light";
+      const { prefs } = useTheme.getState();
+      if (prefs.layout.appearance?.system && prefs.theme !== theme)
+        patch({ theme });
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [a?.system, patch]);
   const dark = useTheme((s) => s.prefs.theme === "dark");
   const toggle = useTheme((s) => s.toggle);
-  const patch = useTheme((s) => s.patch);
   const mutate = useTheme((s) => s.mutate);
   const status = useTheme((s) => s.status);
   const storageError = useTheme((s) => s.error);
+  const [host, mounted] = useState<HTMLDivElement | null>(null);
   const [epoch, refresh] = useState(0);
   const [page, set] = useState<Route>("home");
   const [panel, open] = useState<Panel>();
@@ -217,6 +236,13 @@ export function Shell() {
     <Library.Provider value={api}>
       <div
         className="shell"
+        ref={mounted}
+        data-accent={a?.accent}
+        data-paper={a?.paper}
+        data-compact={a?.compact}
+        data-large={a?.large}
+        data-reduced={a?.reduced}
+        data-right={a?.right}
         data-theme={dark ? "dark" : "light"}
         style={{ "--width": layout.width + "px" } as CSSProperties}
         onKeyDown={shortcuts}
@@ -233,7 +259,12 @@ export function Shell() {
         {!layout.collapsed && <Navigation key={w} root={root} find={find} />}
         <main>
           <header>
-            <button aria-label="Toggle sidebar" onClick={collapse}>
+            <button
+              title="Toggle sidebar"
+              aria-label="Toggle sidebar"
+              aria-expanded={!layout.collapsed}
+              onClick={collapse}
+            >
               <PanelLeft />
             </button>
             <div className="crumbs">
@@ -249,10 +280,10 @@ export function Shell() {
               {typeof route === "string" && names[route]}
             </div>
             <Status />
-            {ready && (
+            {ready && host && (
               <Suspense>
                 <Productivity
-                  {...{ collapse, create }}
+                  {...{ collapse, create, shell: host }}
                   refreshBoard={() => refresh((n) => n + 1)}
                   find={() => find("library")}
                 />
@@ -279,7 +310,9 @@ export function Shell() {
           {settings ? (
             <div className="body">
               <h1>Settings</h1>
-              <Settings />
+              <Suspense>
+                <Settings guide={() => tour(true)} />
+              </Suspense>
               <button onClick={() => go("home")}>Back to overview</button>
             </div>
           ) : !ready ? (
@@ -288,10 +321,11 @@ export function Shell() {
             <div className="welcome">
               <div>
                 <span className="emblem">
-                  <PanelsMark />
+                  <PanelsMark />{" "}
+                  <button onClick={() => tour(true)}>Quick tour</button>
                 </span>
                 <h1>Your workspace</h1>
-                <p>Give your boards, projects and collections a home.</p>
+                <p>A local home for boards, notes and files.</p>
                 <DetailsForm kind="workspace" />
                 <button onClick={() => show({ mode: "switch" })}>
                   Open an existing workspace
@@ -356,7 +390,9 @@ export function Shell() {
                   workspace={w}
                 />
               ) : (
-                <Content />
+                <Suspense fallback={<p role="status">Loading boards…</p>}>
+                  <Content />
+                </Suspense>
               )}
             </div>
           )}
@@ -371,8 +407,17 @@ export function Shell() {
             />
           </Suspense>
         )}
+        {guide && (
+          <Suspense>
+            <Guide close={() => tour(false)} />
+          </Suspense>
+        )}
         <Launcher key={"files-" + w} workspace={w} />
-        {panel && <Panels p={panel} error={error} />}
+        {panel && (
+          <Suspense>
+            <Panels p={panel} error={error} />
+          </Suspense>
+        )}
       </div>
     </Library.Provider>
   );

@@ -56,6 +56,11 @@ test("quick capture recovery requires consent and preserves the retry identity",
   await expect(
     page.getByRole("dialog", { name: "Unfinished capture" }),
   ).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("vkm-dismiss")));
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("closed")),
+  ).toBeNull();
   await expect(content).toHaveValue("");
   await page.getByRole("button", { name: "Recover text" }).click();
   await expect(content).toHaveValue("Weather observations");

@@ -3,6 +3,8 @@
 mod bookmarks;
 #[path = "native/capture.rs"]
 mod capture;
+#[path = "native/desktop.rs"]
+mod desktop;
 #[path = "native/drafts.rs"]
 mod drafts;
 #[path = "native/exchange.rs"]
@@ -126,7 +128,12 @@ fn editing(
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default().manage(desktop::Launch::initial());
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+        desktop::activate(app, args.into_iter().nth(1).map(Into::into));
+    }));
+    builder
         .manage(AtomicBool::new(false))
         .manage(exchange::Sessions::default())
         .manage(transfers::Transfers::default())
@@ -166,6 +173,7 @@ fn main() {
                     })
                 });
             app.manage(workers);
+            desktop::setup(app.handle())?;
             capture::setup(app.handle());
             Ok(())
         })
@@ -208,6 +216,9 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Desktop runtime failed")
         .run(|app, event| {
+            if desktop::handle(app, &event) {
+                return;
+            }
             if app.state::<AtomicBool>().load(Ordering::Acquire) {
                 match &event {
                     tauri::RunEvent::WindowEvent {

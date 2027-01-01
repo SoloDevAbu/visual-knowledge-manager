@@ -1,3 +1,4 @@
+import { useTheme } from "../state/theme";
 import type { BoardPort } from "../assets/bridge";
 import {
   bounds,
@@ -42,7 +43,14 @@ export function initial(a: string, b: string): Pair {
   return {
     a,
     b,
-    style: { color: 0, width: 2, dash: 0, both: false, route: 0, label: "" },
+    style: {
+      color: useTheme.getState().prefs.layout.appearance?.wire ?? 0,
+      width: 2,
+      dash: 0,
+      both: false,
+      route: useTheme.getState().prefs.layout.appearance?.route ?? 0,
+      label: "",
+    },
   };
 }
 export function install(port: BoardPort, h: Hooks) {
@@ -59,6 +67,7 @@ export function install(port: BoardPort, h: Hooks) {
   const still = document.createElement("canvas");
   still.className = "ink";
   let cached = "",
+    painted = "",
     moving: Wire[] = [];
 
   const handle = document.createElement("button"),
@@ -75,6 +84,14 @@ export function install(port: BoardPort, h: Hooks) {
   status.role = "status";
   host.append(handle, menu, status);
   const opt = { signal, capture: true };
+  canvas.addEventListener(
+    "contextrestored",
+    () => {
+      painted = "";
+      schedule();
+    },
+    { signal },
+  );
   let wires: Wire[] = [],
     selected: Shape[] = [],
     area: Rect | undefined,
@@ -107,7 +124,7 @@ export function install(port: BoardPort, h: Hooks) {
           }
           after = rows.at(-1)!.seq;
         }
-        cached = "";
+        cached = painted = "";
         wires = next;
         canvas.dataset.wires = String(next.length);
         schedule();
@@ -190,12 +207,16 @@ export function install(port: BoardPort, h: Hooks) {
       const box = surface.getBoundingClientRect(),
         pt = { x: e.x - box.x, y: e.y - box.y };
       status.textContent = "";
-      const found =
-        !h.hit(pt) &&
-        [...paths]
-          .reverse()
-          .find((p) => ctx.isPointInStroke(p.path, pt.x, pt.y));
-      active = found ? found.wire : undefined;
+      active = undefined;
+      if (!h.hit(pt)) {
+        for (let i = paths.length - 1; i >= 0; i--) {
+          const p = paths[i]!;
+          if (ctx.isPointInStroke(p.path, pt.x, pt.y)) {
+            active = p.wire;
+            break;
+          }
+        }
+      }
       menu.textContent = active ? "Edit connection" : "→  Connections";
       schedule();
       if (!active) return;
@@ -290,6 +311,20 @@ export function install(port: BoardPort, h: Hooks) {
     );
     const width = Math.ceil(size.width * d),
       height = Math.ceil(size.height * d);
+    // Selection and text updates redraw the overlay without moving any wires.
+    // Keep the corresponding hit paths until the layer actually changes.
+    const key = [
+      c.x,
+      c.y,
+      c.zoom,
+      d,
+      size.width,
+      size.height,
+      dark,
+      active?.id,
+    ].join();
+    if (painted === key && !preview && !drag) return;
+    painted = preview || drag ? "" : key;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     ctx.setTransform(d, 0, 0, d, 0, 0);
@@ -297,7 +332,6 @@ export function install(port: BoardPort, h: Hooks) {
     const local = new Map((preview ?? []).map((p) => [p.id, p]));
     paths = [];
     if (split) {
-      const key = [c.x, c.y, c.zoom, d, width, height, dark].join();
       if (cached !== key) {
         cached = key;
         canvas.before(still);

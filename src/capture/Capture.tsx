@@ -1,15 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import {
-  Clipboard,
-  FilePlus,
-  Link,
-  StickyNote,
-  Text,
-  X,
-  Zap,
-} from "lucide-react";
+import { Clipboard, FilePlus, Link, StickyNote, Text, X } from "lucide-react";
 import {
   dismiss,
   pick,
@@ -34,6 +26,12 @@ const link = /^https?:\/\/\S+$/i;
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 const identity = () => crypto.randomUUID().replaceAll("-", "");
 
+const dark = matchMedia("(prefers-color-scheme: dark)");
+function syncTheme() {
+  document.querySelector("main")!.dataset.theme = dark.matches
+    ? "dark"
+    : "light";
+}
 function Capture() {
   const [id, setId] = useState(identity);
   const [kind, setKind] = useState<Draft["kind"]>("note");
@@ -100,7 +98,7 @@ function Capture() {
       }
     } catch {
       if (request === ticket.current)
-        setError("Destinations unavailable. Retry or reopen the main window.");
+        setError("Cannot load destinations. Retry.");
     } finally {
       if (request === ticket.current) setLoading(false);
     }
@@ -108,21 +106,19 @@ function Capture() {
 
   function attach(selection: Selection | null) {
     if (!selection) return setError("Drop one local file at a time.");
-    if (body)
-      return setError("Save or clear your draft before attaching a file.");
+    if (body) return setError("Save or clear text to attach a file.");
     setError("");
     setFile(selection);
     setKind("file");
   }
   async function chooseFile() {
-    if (body)
-      return setError("Save or clear your draft before attaching a file.");
+    if (body) return setError("Save or clear text to attach a file.");
     setBusy(true);
     try {
       const selected = await pick();
       if (selected) attach(selected);
     } catch {
-      setError("File unavailable. Try selecting it again.");
+      setError("Choose another file.");
     } finally {
       setBusy(false);
     }
@@ -138,13 +134,12 @@ function Capture() {
         "\n",
       );
       if (!text.trim()) return setError("Copy some text or a URL first.");
-      if (bytes(body + text) > 65536)
-        return setError("Please copy less than 64 KiB of text.");
+      if (bytes(body + text) > 65536) return setError("Copy up to 64 KiB.");
       if (!body && link.test(text.trim())) setKind("bookmark");
       setBody(body + text);
       setError("");
     } catch {
-      setError("Copy selected text, then paste here with " + modifier + "+V.");
+      setError("Copy selected text, then press " + modifier + "+V.");
     } finally {
       setBusy(false);
       requestAnimationFrame(() => editor.current?.focus());
@@ -152,6 +147,10 @@ function Capture() {
   }
 
   async function close() {
+    if (hidden.current) return;
+    ticket.current++;
+    setList(undefined);
+    setBusy(true);
     await journal.current?.clear();
     setId(identity());
     setKind("note");
@@ -166,7 +165,9 @@ function Capture() {
       await dismiss();
     } catch {
       hidden.current = false;
-      setError("Could not hide this window. Close it using the title bar.");
+      setError("Could not close. Retry with Esc.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -220,6 +221,9 @@ function Capture() {
     if (!discard && (title || body || file)) setDiscard(true);
     else void close();
   }
+  const requestDismiss = useEffectEvent(() => {
+    if (!discard && !document.querySelector("dialog[open]")) cancel();
+  });
   const drop = useEffectEvent((e: Event) => {
     // Rust has already revoked the previous selection. Commit the new ticket
     // before a keyboard save can observe the old one.
@@ -252,6 +256,10 @@ function Capture() {
     }
   });
   useEffect(() => {
+    syncTheme();
+    dark.addEventListener("change", syncTheme);
+    const quit = () => requestDismiss();
+    window.addEventListener("vkm-dismiss", quit);
     void fetchPage(null, 0);
     const dropped = (e: Event) => drop(e);
     const show = () => open();
@@ -260,6 +268,8 @@ function Capture() {
     window.addEventListener("capture-show", show);
     window.addEventListener("keydown", key);
     return () => {
+      dark.removeEventListener("change", syncTheme);
+      window.removeEventListener("vkm-dismiss", quit);
       window.removeEventListener("capture-file", dropped);
       window.removeEventListener("capture-show", show);
       window.removeEventListener("keydown", key);
@@ -275,14 +285,9 @@ function Capture() {
       }}
     >
       <div className="cap-top">
-        <Zap />
         <h1>Quick capture</h1>
         {!isFile && (
-          <button
-            disabled={busy}
-            onClick={paste}
-            title="Copy selected text first, then paste"
-          >
+          <button disabled={busy} onClick={paste} title="Paste copied text">
             <Clipboard />
             Paste
           </button>
@@ -399,6 +404,7 @@ function Capture() {
           {tags.map((tag) => (
             <button
               key={tag}
+              title="Remove tag"
               onClick={() => setTags(tags.filter((t) => t !== tag))}
             >
               {list?.tags.find((row) => row.id === tag)?.name}
@@ -415,13 +421,25 @@ function Capture() {
           )}
         </div>
       </fieldset>
-      <div className="cap-end">
+      <div className="cap-end" aria-live="polite">
         {discard ? (
           <>
-            <button className="remove" onClick={() => void close()}>
+            <button
+              className="remove"
+              disabled={busy}
+              onClick={() => void close()}
+            >
               Discard
             </button>
-            <button onClick={() => setDiscard(false)}>Keep editing</button>
+            <button
+              autoFocus
+              onClick={() => {
+                setDiscard(false);
+                editor.current?.focus();
+              }}
+            >
+              Keep editing
+            </button>
           </>
         ) : error ? (
           <span role="alert">

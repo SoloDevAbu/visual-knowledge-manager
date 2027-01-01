@@ -88,10 +88,17 @@ export const useTheme = create<ShellState>((set, get) => {
         error: null,
       });
       void initialize()
-        .then((result) => {
+        .then(async (result) => {
           if (current !== session) return;
           if (!result) {
-            set({ status: "Browser preview" });
+            // Browser preview may lose localhost after startup. Tauri always
+            // serves its own bundled resources and can load these on demand.
+            await Promise.all([
+              import("../features/library/Panel"),
+              import("../features/library/Content"),
+              import("../features/settings/Settings"),
+            ]);
+            if (current === session) set({ status: "Browser preview" });
             return;
           }
           saved = { ...initial, ...result.preferences };
@@ -109,7 +116,14 @@ export const useTheme = create<ShellState>((set, get) => {
       };
     },
     toggle() {
-      get().patch({ theme: get().prefs.theme === "dark" ? "light" : "dark" });
+      const { layout } = get().prefs;
+      const a = layout.appearance;
+      get().patch({
+        ...(a?.system && {
+          layout: { ...layout, appearance: { ...a, system: false } },
+        }),
+        theme: get().prefs.theme === "dark" ? "light" : "dark",
+      });
     },
     patch(changes) {
       const { prefs, status } = get();

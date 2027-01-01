@@ -27,7 +27,9 @@ it("keeps settings accessible without disclosing internal errors", async () => {
   );
   expect(screen.queryByText(/private/)).toBeNull();
   fireEvent.click(screen.getByText("Settings"));
-  expect(screen.getByRole("checkbox")).toBeDefined();
+  expect(
+    await screen.findByRole("checkbox", { name: "Dark theme" }),
+  ).toBeDefined();
 });
 it("offers recovery on render failures", () => {
   function Broken(): never {
