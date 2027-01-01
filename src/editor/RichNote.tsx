@@ -51,6 +51,7 @@ import {
   mark,
   structure,
 } from "./commands";
+import { NoteDraft } from "../drafts/note";
 import { Autosave } from "./autosave";
 import "prosemirror-view/style/prosemirror.css";
 import "./RichNote.css";
@@ -144,16 +145,23 @@ export default function RichNote({
       setStatus(state);
       setError(e ? (e instanceof Error ? e.message : storageMessage(e)) : "");
     };
-    const saves = new Autosave(async (copy) => {
-      if (!editor) throw "missing";
-      const card = serialize(
-        bridge.current?.read?.() ?? editor.state.doc,
-        input.value,
-        draft.shape?.card?.revision ?? 0,
-        (bytes) => setNear(bytes > 144 * 1024),
-      );
-      await draft.save(card, copy);
-    }, report);
+    const backup = new NoteDraft(
+      draft,
+      () => {
+        if (!editor) throw "missing";
+        return serialize(
+          bridge.current?.read?.() ?? editor.state.doc,
+          input.value,
+          draft.shape?.card?.revision ?? 0,
+          (bytes) => setNear(bytes > 144 * 1024),
+        );
+      },
+      () => {
+        if (live())
+          setError("Draft protection unavailable. Save before closing.");
+      },
+    );
+    const saves = new Autosave((copy) => backup.save(copy), report);
     const resume = () => {
       paused.current = false;
       setDiscard(false);
@@ -163,6 +171,7 @@ export default function RichNote({
       if (paused.current) resume();
       setDiscard(false);
       saves.change();
+      backup.change();
     };
     function describe() {
       if (!editor) return;
@@ -249,7 +258,10 @@ export default function RichNote({
       changed,
       cancel,
       discard: () => {
-        if (!saves.busy) void leave().catch((e) => report("Close failed", e));
+        if (!saves.busy) {
+          void backup.clear();
+          void leave().catch((e) => report("Close failed", e));
+        }
       },
       link,
       retry: (copy) => void saves.flush(copy),
@@ -311,14 +323,17 @@ export default function RichNote({
       }
       const p = draft.shape ? await draft.data.detail(draft.shape) : undefined;
       if (!live()) return;
-      const doc = readDoc(p?.card);
+      const recovered = await backup.recover(events.signal);
+      if (!live()) return;
+      if (recovered) input.value = recovered.title;
+      const doc = readDoc(recovered ?? p?.card);
       // Reversible first conversion of an existing v1 note.
       if (p?.card)
         draft.loaded({
           ...p,
           card: p.card.document
             ? p.card
-            : serialize(doc, p.card.title, p.card.revision),
+            : serialize(readDoc(p.card), p.card.title, p.card.revision),
         });
       editor = new EditorView(host.current!, {
         state: EditorState.create({
@@ -422,6 +437,7 @@ export default function RichNote({
       describe();
       setReady(true);
       report(existing ? "Saved" : "New note");
+      if (recovered) saves.change();
       if (existing) editor.focus();
       else input.focus();
     }
@@ -433,6 +449,7 @@ export default function RichNote({
       guardNote();
       if (armed) void editing(false);
       saves.dispose();
+      backup.dispose();
       draft.track();
       editor?.destroy();
       view.current = null;

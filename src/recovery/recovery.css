@@ -1,0 +1,140 @@
+dialog.recovery {
+  margin: auto;
+  padding: 0;
+  width: min(720px, 94vw);
+  max-height: 88vh;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 22px 70px #0003;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.recovery::backdrop {
+  background: #10182866;
+}
+.recovery header {
+  display: block;
+  height: auto;
+  z-index: 1;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 6px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.recovery article {
+  padding: 14px 24px 26px;
+}
+.recovery fieldset {
+  display: block;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+.recovery h2 {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 0;
+}
+.recovery h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+.recovery p,
+.recovery small {
+  display: block;
+  color: var(--muted);
+  margin: 4px 0 10px;
+}
+.recovery small {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0;
+}
+.recovery .rc-row,
+.recovery .rc-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.recovery .rc-actions {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.recovery nav button {
+  width: auto;
+}
+.recovery .rc-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.recovery .rc-row p {
+  margin-bottom: 0;
+}
+.recovery input:not([type="checkbox"]),
+.recovery button {
+  display: block;
+  border-radius: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: var(--base);
+}
+.recovery input[type="search"] {
+  width: 100%;
+}
+.recovery input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.recovery button {
+  width: auto;
+  flex-shrink: 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+.recovery button:hover {
+  background: var(--hover);
+}
+.recovery button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.recovery button[aria-pressed="true"],
+.recovery button.primary {
+  background: var(--active);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.recovery .rc-warning,
+.recovery pre,
+.recovery p[role] {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--base);
+  margin: 12px 0;
+}
+.recovery pre {
+  white-space: pre-wrap;
+  max-height: 35vh;
+  overflow: auto;
+}
+.recovery .rc-warning h3 {
+  margin-top: 0;
+}
+.recovery .rc-warning button {
+  margin-top: 8px;
+}
+.recovery button.rc-danger {
+  background: #ac3131;
+  color: white;
+}

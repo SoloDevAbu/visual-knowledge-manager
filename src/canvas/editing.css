@@ -1,16 +1,3 @@
-.surface {
-  cursor: default;
-}
-.surface[data-space="true"] {
-  cursor: grab;
-}
-.ink {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .edit-bar {
   top: 16px;
   display: flex;
@@ -102,7 +89,4 @@
   .selection-bar span {
     display: none;
   }
-}
-.board-area {
-  container-type: size;
 }

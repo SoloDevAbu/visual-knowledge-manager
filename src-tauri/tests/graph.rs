@@ -107,7 +107,11 @@ fn migrate_mentions() {
     drop(db);
     let sql = Connection::open(dir.path().join(FILE)).unwrap();
     sql.execute_batch(concat!(
-        include_str!("common/pre11.sql"),
+        concat!(
+            include_str!("common/pre14history.sql"),
+            include_str!("common/pre14trash.sql"),
+            include_str!("common/pre11.sql")
+        ),
         include_str!("common/pre10.sql")
     ))
     .unwrap();
@@ -250,8 +254,12 @@ fn search_upgrade_preserves_graph_and_restorable_backup() {
         .unwrap();
     run(&mut store, put_wire(20, 5, 6, 0)).unwrap();
     let conn = store.search_connection();
-    conn.execute_batch(include_str!("common/pre11.sql"))
-        .unwrap();
+    conn.execute_batch(concat!(
+        include_str!("common/pre14history.sql"),
+        include_str!("common/pre14trash.sql"),
+        include_str!("common/pre11.sql")
+    ))
+    .unwrap();
     let doc = json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"reference","attrs":{"item":id(4),"label":"Kelp"}}]}]});
     conn.execute(
         "INSERT INTO note_documents VALUES(?,3,?,'[[Kelp]]')",

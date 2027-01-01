@@ -5,6 +5,8 @@ mod bookmarks;
 mod capture;
 #[path = "native/desktop.rs"]
 mod desktop;
+#[path = "native/drafts.rs"]
+mod drafts;
 #[path = "native/exchange.rs"]
 mod exchange;
 #[path = "native/inbox.rs"]
@@ -15,6 +17,8 @@ mod indexing;
 mod preview;
 #[path = "native/productivity.rs"]
 mod productivity;
+#[path = "native/recovery.rs"]
+mod recovery;
 #[path = "native/search.rs"]
 mod search;
 #[path = "native/templates.rs"]
@@ -47,6 +51,7 @@ async fn initialize(window: WebviewWindow, state: State<'_, Managed>) -> Result<
     window
         .state::<transfers::Transfers>()
         .recover(window.clone());
+    recovery::start(&window);
     Ok(startup)
 }
 
@@ -150,6 +155,7 @@ fn main() {
                 .app_local_data_dir()
                 .map_err(|_| Error::Permission)
                 .and_then(|root| {
+                    app.manage(recovery::Recovery::new(&root)?);
                     Workers::watch(root, move || {
                         if queued.swap(true, Ordering::AcqRel) {
                             return;
@@ -173,6 +179,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             initialize,
+            drafts::draft_checkpoint,
+            recovery::backups,
+            recovery::recovery_records,
             exchange::exchange,
             exchange::documents,
             exchange::source_bytes,
@@ -226,6 +235,9 @@ fn main() {
                 return;
             }
             if let tauri::RunEvent::Exit = event {
+                if let Some(recovery) = app.try_state::<std::sync::Arc<recovery::Recovery>>() {
+                    recovery.shutdown();
+                }
                 capture::shutdown(app);
                 app.state::<transfers::Transfers>().cancel();
                 app.state::<exchange::Sessions>().stop();

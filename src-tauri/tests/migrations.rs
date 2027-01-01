@@ -150,7 +150,7 @@ fn populated_v12(dir: &tempfile::TempDir) -> Connection {
     let db = Connection::open(dir.path().join(FILE)).unwrap();
     assert_eq!(version(&db), VERSION);
     db.execute_batch(concat!(
-        include_str!("common/pre13.sql"),
+        concat!(include_str!("common/pre14history.sql"),include_str!("common/pre14trash.sql"),include_str!("common/pre13.sql")),
         r#"
         INSERT INTO workspaces(id,title,created_at,updated_at,revision)
             VALUES(printf('%032x',1),'Studio',1,2,1);

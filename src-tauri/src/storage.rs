@@ -1,17 +1,20 @@
 pub mod advanced;
 pub mod annotations;
 pub mod assets;
+pub mod backup;
 pub mod bookmarks;
 pub mod canvas;
 pub mod destination;
 pub mod documents;
 pub mod edits;
 pub mod graph;
+pub mod history;
 pub(crate) mod notes;
 pub mod organization;
 pub mod portable;
 mod preferences;
 mod records;
+pub mod trash;
 
 use crate::error::{Error, Result};
 use rusqlite::{
@@ -29,7 +32,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-pub const VERSION: i64 = 13;
+pub const VERSION: i64 = 14;
 pub const FILE: &str = "workspace.sqlite3";
 const MIGRATIONS: [&str; 10] = [
     "CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
@@ -170,6 +173,15 @@ fn migrate(db: &mut Connection, existing: Option<&Path>) -> Result<()> {
         )
         .map_err(|_| Error::Migration)?;
         tx.pragma_update(None, "user_version", 13)?;
+    }
+    if old < 14 {
+        tx.execute_batch(concat!(
+            include_str!("storage/history/schema.sql"),
+            "\n",
+            include_str!("storage/trash/schema.sql")
+        ))
+        .map_err(|_| Error::Migration)?;
+        tx.pragma_update(None, "user_version", 14)?;
     }
     preferences::read(&tx)?;
     check(&tx)?;

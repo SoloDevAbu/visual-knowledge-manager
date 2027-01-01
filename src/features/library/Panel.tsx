@@ -302,13 +302,13 @@ export default function Panels({ p, error }: { p: Panel; error: string }) {
       ) : p.mode === "delete" ? (
         <>
           <p>
-            Permanently delete <strong>{p.node.title}</strong>?{" "}
+            Delete <strong>{p.node.title}</strong>?{" "}
             {p.node.kind === "board"
               ? "All placements and collection references will be removed. Knowledge items will be kept."
               : p.node.kind === "collection"
                 ? "Only this collection and its references will be removed. Boards will be kept."
                 : "Only empty " + p.node.kind + "s can be deleted."}{" "}
-            This cannot be undone.
+            Desktop records can be recovered from Trash in Settings.
           </p>
           <div className="actions">
             <button onClick={() => show()}>Cancel</button>

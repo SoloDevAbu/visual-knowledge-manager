@@ -6,12 +6,7 @@
   margin: 25px 0;
 }
 .settings legend {
-  font-weight: 650;
-  font-size: 16px;
   margin-bottom: 10px;
-}
-.settings fieldset {
-  min-width: 0;
 }
 .settings label,
 .accents {
@@ -63,6 +58,7 @@
 }
 
 .settings fieldset {
+  min-width: 0;
   display: block;
   margin: 0;
 }

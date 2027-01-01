@@ -220,7 +220,11 @@ fn scale() {
     // duration includes backup, trigger installation and verification.
     let (legacy, baseline) = fixture();
     baseline
-        .execute_batch(include_str!("common/pre11.sql"))
+        .execute_batch(concat!(
+            include_str!("common/pre14history.sql"),
+            include_str!("common/pre14trash.sql"),
+            include_str!("common/pre11.sql")
+        ))
         .unwrap();
     let batch="WITH RECURSIVE s(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM s WHERE x<100000)
        INSERT INTO items SELECT printf('%032x',x),printf('%032x',1),'Entry '||x,1,'Coastal habitat',1,1,1 FROM s;";

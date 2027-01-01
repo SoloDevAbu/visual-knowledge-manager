@@ -19,6 +19,6 @@ The first document in an OS open request is considered. The latest unclaimed req
 1. On a disposable Windows x64 or Apple Silicon installation, open a generated .vkm from Explorer or Finder with the app closed, then already open. Confirm only one main window, review before import, cancellation without changes and safe rejection of a damaged copy.
 2. Move and resize the window on a scaled secondary monitor. Restart, then disconnect that display and restart again. Check access to title bar, menus, dialog actions and capture controls.
 3. With a note open and a capture draft present, test window close and platform Quit. Verify discard confirmation, failed-save recovery and persistence after relaunch. Exercise menu items with a screen reader and keyboard.
-4. After Phase 15 integration, repeat with backup and recovery running. Verify history and recovery dialogs cannot be displaced by secondary launches or lose pending work.
+4. Repeat with backup and recovery running. Verify history and recovery dialogs cannot be displaced by secondary launches or lose pending work.
 
 Hosted compile and launch tests cannot establish physical multi-monitor, accessibility technology or installed file-handler behavior.

@@ -1,22 +1,22 @@
 import "./guide.css";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Layers, MousePointer2, Command } from "lucide-react";
+import { Layers, PanelsTopLeft, Command } from "lucide-react";
 
 const steps = [
   [
     Layers,
     "Start with a board",
-    "Name your workspace, then choose New board. Keep related boards in a project, or add them to multiple collections.",
+    "Choose New board in your workspace. Organize boards with projects and collections.",
   ],
   [
-    MousePointer2,
+    PanelsTopLeft,
     "Find your way around",
-    "Double-click empty space to add a card. Hold Space and drag to pan. Press F to fit everything on screen.",
+    "Double-click to add a card. Hold Space and drag to pan. Press F to fit.",
   ],
   [
     Command,
     "Find a tool",
-    "Open Commands in the header to find tools by name. Choose Keyboard shortcuts in Settings to review or change key bindings.",
+    "Find tools in Commands. Change keyboard shortcuts in Settings.",
   ],
 ] as const;
 export default function Guide({ close }: { close: () => void }) {

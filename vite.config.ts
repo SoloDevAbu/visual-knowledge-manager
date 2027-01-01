@@ -10,6 +10,11 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {
+              name: "drafts",
+              includeDependenciesRecursively: false,
+              test: /src\/(drafts\/|native\/drafts\.ts$)/,
+            },
+            {
               name: "runtime",
               includeDependenciesRecursively: false,
               test: /node_modules\/(react|react-dom|scheduler)\//,
@@ -27,7 +32,7 @@ export default defineConfig({
             {
               name: "editing",
               includeDependenciesRecursively: false,
-              test: /src\/canvas\/((editing|Tools)\.tsx|(overlay|commands|transforms|history)\.ts)$/,
+              test: /node_modules\/lucide-react\/.*\/(group|ungroup|undo-2|redo-2|mouse-pointer-2|type)\.mjs$|src\/canvas\/((editing|Tools)\.tsx|(overlay|commands|transforms|history)\.ts)$/,
             },
             {
               name: "canvasExtensions",

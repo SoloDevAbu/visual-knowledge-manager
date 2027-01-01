@@ -1,4 +1,5 @@
 //! Filesystem work runs outside SQLite workers. The webview never supplies a path.
+pub mod drafts;
 pub mod preview;
 use crate::{
     domain::{ensure, title_ok, valid_id, MAX_INTEGER},

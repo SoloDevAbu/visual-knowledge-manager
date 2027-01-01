@@ -70,12 +70,42 @@ pub fn install(tx: &Transaction) -> Result<()> {
     Ok(())
 }
 pub fn maintain(db: &Connection, rebuild: bool) -> Result<()> {
+    let tx = db
+        .is_autocommit()
+        .then(|| db.unchecked_transaction())
+        .transpose()?;
+    // Preserve seq, which owns user tags and custom fields. Never transfer
+    // mappings between workspaces to "fix" an inconsistent foreign identity.
+    let different = "(d.kind,d.title,d.body,d.created,d.modified,d.media,d.bytes,d.domain) IS NOT
+        (s.kind,s.title,s.body,s.created,s.modified,s.media,s.bytes,s.domain)";
+    let extra = "coalesce((SELECT group_concat(term,' ') FROM search_extra WHERE seq=d.seq),'')";
     if rebuild {
         db.execute("INSERT INTO search_fts(search_fts) VALUES('rebuild')", [])?;
+        db.execute_batch(&format!("
+          {QUEUE} {REQUEUE};
+          {PROJECT} s WHERE NOT EXISTS(SELECT 1 FROM search_docs d WHERE d.scope=s.scope AND d.id=s.id);
+          UPDATE search_docs AS d SET (kind,title,body,created,modified,media,bytes,domain)=
+           (s.kind,s.title,s.body,s.created,s.modified,s.media,s.bytes,s.domain)
+           FROM search_source s WHERE d.scope=s.scope AND d.id=s.id AND d.w=s.w AND {different};
+          UPDATE search_docs AS d SET extra={extra} WHERE d.extra IS NOT {extra};"))?;
+    }
+    // Older triggers aggregate tags and typed fields without ORDER BY.
+    // A different SQLite query plan can concatenate the same terms in a
+    // different order. Check coverage and length without rejecting that case.
+    let invalid = format!("SELECT 1 FROM search_source s LEFT JOIN search_docs d USING(scope,id,w)
+        WHERE d.seq IS NULL OR {different}
+        OR length(d.extra) <> length({extra})
+        OR EXISTS(SELECT 1 FROM search_extra WHERE seq=d.seq AND instr(' '||d.extra||' ',' '||term||' ')=0)
+        UNION ALL SELECT 1 WHERE (SELECT count(*) FROM search_source)<>(SELECT count(*) FROM search_docs) LIMIT 1");
+    if db.prepare(&invalid)?.exists([])? {
+        return Err(crate::error::Error::Damaged);
     }
     db.execute(
         "INSERT INTO search_fts(search_fts,rank) VALUES('integrity-check',1)",
         [],
     )?;
+    if let Some(tx) = tx {
+        tx.commit()?
+    }
     Ok(())
 }

@@ -1,0 +1,37 @@
+dialog.draft-offer.shell {
+  margin: auto;
+  padding: 22px;
+  width: min(410px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  flex-direction: column;
+  gap: 14px;
+}
+.draft-offer::backdrop {
+  background: #102a2166;
+}
+.draft-offer h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.draft-offer p {
+  color: var(--soft);
+}
+.draft-offer pre {
+  font: inherit;
+  background: var(--base);
+  border-radius: 8px;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 145px;
+  overflow: auto;
+}
+.draft-offer div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

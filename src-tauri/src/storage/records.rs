@@ -131,6 +131,9 @@ impl Collection {
 
 fn change(db: &Connection, change: &Change) -> Result<()> {
     change.validate()?;
+    if let Change::Delete { kind, id, expected } = change {
+        super::trash::record(db, *kind, id, *expected)?;
+    }
     let count = match change {
         Change::Delete { kind, id, expected } => db
             .prepare_cached(&format!(
