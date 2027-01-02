@@ -203,7 +203,7 @@ export default function Viewer({
             <ChevronRight />
           </button>
           <div className="viewer-title">
-            <strong>{asset?.name ?? "Preview"}</strong>
+            <strong title={asset?.name}>{asset?.name ?? "Preview"}</strong>
             {asset && (
               <small>
                 {source?.mime ?? asset.media} · {size(asset.bytes)} ·{" "}

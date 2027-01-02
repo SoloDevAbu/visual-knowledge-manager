@@ -23,10 +23,8 @@
 .draw-warning {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow:
-    0 2px 5px #102a210e,
-    0 6px 20px #102a210a;
+  border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 .draw-rail {
   display: flex;
@@ -99,11 +97,13 @@
 .draw-colors {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 .draw-colors button {
   border: 1px solid var(--line);
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  min-height: 24px;
+  aspect-ratio: 1;
   border-radius: 50%;
   padding: 0;
 }
@@ -165,5 +165,21 @@
   }
   .board-area .edit-bar button {
     flex-shrink: 0;
+  }
+}
+
+.draw-panel input[type="range"] {
+  accent-color: var(--accent);
+}
+@container (max-width:400px) {
+  .board-area .controls {
+    bottom: 10px;
+  }
+  .board-area .wire-menu {
+    font-size: 11px;
+    bottom: 14px;
+  }
+  .board-area .selection-bar {
+    bottom: 62px;
   }
 }

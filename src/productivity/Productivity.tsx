@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Command, X } from "lucide-react";
+import { Command, X, ArrowUpDown } from "lucide-react";
 import { finishEditing, reveal } from "../app/leave";
 import { launch } from "../assets/bridge";
 import { library } from "../bookmarks/bridge";
@@ -446,6 +446,7 @@ export default function Productivity({
   };
   const props = { workspace: w, board, close, go };
   const palette = actions.find((a) => a.id === "palette")!;
+  const shortcut = format(binding(palette, keys));
   return (
     <>
       {session.pinned
@@ -465,12 +466,13 @@ export default function Productivity({
         ))}
       <button
         className="pd-launch"
-        title={format(binding(palette, keys)) || "Command palette"}
+        title={shortcut || "Command palette"}
         aria-label="Command palette"
         onClick={() => open("palette")}
       >
         <Command />
         <span>Commands</span>
+        {shortcut && <kbd>{shortcut}</kbd>}
       </button>
       <button
         aria-label="Import and export"
@@ -480,7 +482,7 @@ export default function Productivity({
             transfer(board ? "Board" : w ? "Documents" : "Package");
         }}
       >
-        ⇅
+        <ArrowUpDown />
       </button>
       {notice &&
         createPortal(

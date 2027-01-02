@@ -33,7 +33,6 @@
 }
 .us::backdrop {
   background: #10262359;
-  backdrop-filter: blur(4px);
 }
 .us header,
 .us nav,
@@ -46,13 +45,13 @@
   flex-shrink: 0;
 }
 .us header {
-  padding-block: 16px;
+  padding-block: 12px;
   color: var(--accent);
   gap: 14px;
 }
 .us header input {
   flex: 1;
-  font-size: 20px;
+  font-size: 18px;
   outline: none;
   color: var(--ink);
   min-width: 0;
@@ -146,7 +145,9 @@
   color: var(--muted);
 }
 .us-count {
-  justify-content: space-between;
+  flex-wrap: wrap;
+  max-height: 25%;
+  overflow: auto;
   border: none;
   padding-bottom: 6px;
 }
@@ -157,14 +158,14 @@
   overscroll-behavior: contain;
 }
 .us article {
-  border-radius: 11px;
+  border-radius: var(--radius);
   padding-left: 10px;
 }
 .us article button {
   flex: 1;
   text-align: left;
   gap: 14px;
-  padding: 13px 12px 13px 4px;
+  padding: 12px 12px 12px 6px;
 }
 .us-icon {
   display: grid;
@@ -173,7 +174,8 @@
   height: 38px;
   background: #e2efea;
   color: #126554;
-  border-radius: 11px;
+  flex: none;
+  border-radius: var(--radius);
 }
 .us-icon[data-kind="file"] {
   background: #fce9dd;
@@ -206,7 +208,7 @@
   margin-top: 3px;
 }
 .us strong {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--ink);
   font-weight: 600;
 }
@@ -227,8 +229,8 @@
   font-weight: 500;
 }
 .us mark {
-  background: #ffe6a2;
-  color: #583805;
+  background: #ffe5a8;
+  color: #553100;
   border-radius: 3px;
 }
 .us footer {
@@ -272,7 +274,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 20px 6px;
+  margin-left: auto;
   font-size: 12px;
   color: var(--muted);
 }
@@ -282,4 +284,78 @@
 .us-maintenance button {
   display: inline-flex;
   color: var(--accent);
+}
+
+.us article[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.us article[aria-current="true"] button:hover {
+  background: transparent;
+}
+.us .us-content > span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.us article small {
+  background: var(--base);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.us-content > span:empty {
+  display: none;
+}
+.us header > svg {
+  width: 20px;
+  height: 20px;
+}
+.us nav {
+  background: var(--base);
+}
+.us-results {
+  padding-top: 6px;
+}
+.us footer {
+  font-variant-numeric: tabular-nums;
+}
+
+.us .us-maintenance summary {
+  padding: 4px;
+}
+.us .us-maintenance button {
+  font-size: 12px;
+}
+[data-theme="dark"] .us-icon {
+  background: var(--base);
+  color: var(--accent);
+}
+[data-theme="dark"] .us mark {
+  background: #69512a;
+  color: #fff2c1;
+}
+@media (max-height: 570px) {
+  .us header,
+  .us nav,
+  .us footer,
+  .us-count {
+    padding-block: 5px;
+  }
+
+  .us article button {
+    padding-block: 8px;
+  }
+  .us[open] {
+    overflow: auto;
+  }
+  .us-results {
+    min-height: 116px;
+  }
+}
+.us-announce {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
 }

@@ -1,30 +1,27 @@
 .branches,
 .tiles {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
 }
 .branch,
 .tiles .tile {
   border: 1px solid var(--line);
-  border-radius: 11px;
-  box-shadow: 0 2px 4px #102a2106;
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px #0b15210b;
   position: relative;
   overflow: hidden;
 }
-.branch:hover,
-.tiles .tile:hover {
-  border-color: color-mix(in srgb, var(--line) 60%, var(--muted));
-}
 .branch {
-  padding: 6px 9px 6px 6px;
+  padding: 4px 7px;
+  background: var(--base);
 }
 .open:hover {
   background: transparent;
 }
 .branch .symbol {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
 }
 .tools {
   gap: 9px;
@@ -51,7 +48,7 @@
   color: var(--ink);
 }
 .search:focus-within {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
 }
 .view {
   padding: 2px;
@@ -77,17 +74,17 @@
 }
 .cover {
   width: 100%;
-  height: 74px;
+  height: 84px;
   color: var(--color);
   grid-column: 1/-1;
-  background: var(--base);
-  margin-bottom: 13px;
+  background: color-mix(in srgb, var(--color) 11%, var(--paper));
+  margin-bottom: 14px;
 }
 .tiles .symbol {
   margin-left: 14px;
   grid-row: 2/4;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
 }
 .tiles .label,
 .tiles small {
@@ -113,7 +110,7 @@
 }
 .list .tile {
   border-bottom: 1px solid var(--line);
-  padding: 6px 0;
+  padding: 5px 6px;
   display: flex;
   align-items: center;
 }
@@ -124,14 +121,14 @@
   margin-left: auto;
 }
 
-.tile:focus-within,
-.branch:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.tile:has(:focus-visible),
+.branch:has(:focus-visible) {
+  border-color: var(--accent);
 }
 .tiles .tile:hover,
 .branch:hover {
-  border-color: var(--accent);
+  border-color: var(--edge);
+  box-shadow: var(--lift);
 }
 @container (max-width:630px) {
   .tools {
@@ -149,4 +146,42 @@
   .list small {
     display: none;
   }
+}
+
+.boards-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 12px;
+  background: var(--paper);
+}
+.boards-empty > svg {
+  color: var(--accent);
+  height: 28px;
+  width: 28px;
+}
+.boards-empty b {
+  font-size: 16px;
+  color: var(--ink);
+}
+.boards-empty button {
+  margin-top: 6px;
+}
+.boards-empty .primary {
+  color: white;
+}
+.tiles .tile {
+  min-width: 0;
+}
+.tiles .label,
+.list .label {
+  font-weight: 600;
+}
+
+.list .symbol {
+  width: 32px;
+  height: 32px;
+}
+.tiles .open:focus-visible {
+  outline-offset: -2px;
 }

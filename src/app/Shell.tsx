@@ -267,10 +267,19 @@ export function Shell() {
             >
               <PanelLeft />
             </button>
-            <div className="crumbs">
+            <div className="crumbs" role="group" aria-label="Breadcrumbs">
               {!settings &&
                 path.rows?.map((n) => (
-                  <button key={n.id} title={n.title} onClick={() => go(n)}>
+                  <button
+                    key={n.id}
+                    aria-current={
+                      n === current && typeof route !== "string"
+                        ? "page"
+                        : undefined
+                    }
+                    title={n.title}
+                    onClick={() => go(n)}
+                  >
                     <span className="label">{n.title}</span>
                     {(n !== current || typeof route === "string") && (
                       <ChevronRight />
@@ -320,12 +329,15 @@ export function Shell() {
           ) : !w ? (
             <div className="welcome">
               <div>
-                <span className="emblem">
+                <div className="emblem">
                   <PanelsMark />{" "}
                   <button onClick={() => tour(true)}>Quick tour</button>
-                </span>
+                </div>
                 <h1>Your workspace</h1>
-                <p>A local home for boards, notes and files.</p>
+                <p>
+                  Give your workspace a name. Your boards, notes and files are
+                  available offline.
+                </p>
                 <DetailsForm kind="workspace" />
                 <button onClick={() => show({ mode: "switch" })}>
                   Open an existing workspace
@@ -426,8 +438,9 @@ function PanelsMark() {
   return (
     <svg
       viewBox="0 0 100 64"
-      width="100"
-      height="64"
+      aria-hidden="true"
+      width="80"
+      height="52"
       fill="var(--paper)"
       stroke="currentColor"
       strokeWidth="1.6"

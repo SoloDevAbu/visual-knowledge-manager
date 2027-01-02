@@ -19,7 +19,9 @@ dialog.distribution {
 .distribution header {
   height: auto;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
 }
 .distribution h2 {
   margin: 0;
@@ -48,7 +50,7 @@ dialog.distribution {
   background: var(--base);
 }
 .distribution [role="alert"] {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--danger);
   color: var(--ink);
 }
 .distribution .release-notes {
@@ -91,5 +93,6 @@ dialog.distribution {
 }
 .distribution .build-info {
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }

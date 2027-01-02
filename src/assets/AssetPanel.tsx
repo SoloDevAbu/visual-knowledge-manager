@@ -606,6 +606,7 @@ export default function AssetPanel({
                     rows.map((a) => (
                       <button
                         key={a.id + a.revision}
+                        title={a.name}
                         disabled={busy}
                         onClick={() => {
                           if (a.status === "available") show(a);

@@ -1,4 +1,7 @@
-@import "tailwindcss" source("./");
+/* Only the error fallback uses a utility. Scanning document text also
+   generated conflicting utilities for structural names such as resize. */
+@import "tailwindcss" source(none);
+@source inline("p-10");
 body {
   font:
     14px/1.5 -apple-system,
@@ -9,15 +12,18 @@ body {
 }
 .shell {
   --paper: #fff;
-  --base: #f6f8f7;
-  --line: #e3e8e6;
-  --ink: #1d2726;
-  --soft: #465552;
-  --muted: #566762;
-  --hover: #edf1ef;
-  --active: #dcf0e8;
-  --accent: #116c57;
-  --primary: #13715e;
+  --lift: 0 1px 3px #10223312, 0 5px 16px #1022330a;
+  --edge: color-mix(in srgb, var(--muted) 54%, var(--paper));
+  --radius: 10px;
+  --base: #f5f7f9;
+  --line: #dfe4e9;
+  --ink: #182231;
+  --soft: #39485b;
+  --muted: #516073;
+  --hover: #e9eef2;
+  --active: #d8f0eb;
+  --accent: #066356;
+  --primary: #087467;
   --danger: #b42a38;
   display: flex;
   height: 100dvh;
@@ -27,35 +33,36 @@ body {
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --paper: #181c1d;
-  --base: #131718;
-  --line: #303638;
-  --ink: #edf2f1;
-  --soft: #c5cfcc;
-  --muted: #a0adaa;
-  --hover: #283031;
-  --active: #193e35;
-  --accent: #79dfbd;
-  --primary: #16765e;
+  --lift: 0 2px 4px #0002, 0 6px 16px #0003;
+  --paper: #191d24;
+  --base: #12161d;
+  --line: #343c48;
+  --ink: #f2f5fa;
+  --soft: #cbd4e0;
+  --muted: #a6b2c2;
+  --hover: #262e39;
+  --active: #153d39;
+  --accent: #78e4c9;
+  --primary: #097568;
   --danger: #ff8997;
 }
 [data-color="0"] {
-  --color: #208773;
+  --color: #157d6a;
 }
 [data-color="1"] {
-  --color: #8566bc;
+  --color: #8061b5;
 }
 [data-color="2"] {
-  --color: #4686bd;
+  --color: #3678b4;
 }
 [data-color="3"] {
-  --color: #c17b36;
+  --color: #ac641e;
 }
 [data-color="4"] {
   --color: #b75871;
 }
 [data-color="5"] {
-  --color: #637798;
+  --color: #5c708f;
 }
 button,
 .open,
@@ -95,14 +102,16 @@ button {
   border-radius: 7px;
   min-height: 32px;
   padding: 6px 8px;
-  transition: background 0.12s;
+  transition:
+    background-color 110ms,
+    color 110ms;
 }
-button:hover {
+button:where(:enabled):hover {
   background: var(--hover);
   color: var(--ink);
 }
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.62;
   cursor: default;
 }
 :focus-visible {
@@ -131,6 +140,7 @@ h1,
 .remove {
   background: var(--primary);
   color: white;
+  box-shadow: 0 1px 2px #091f3033;
   padding: 8px 14px;
   font-size: 13px;
   font-weight: 600;
@@ -138,7 +148,7 @@ h1,
 }
 .primary:hover,
 .remove:hover {
-  filter: brightness(1.12);
+  filter: brightness(0.94);
   color: white;
   background: var(--primary);
 }
@@ -167,10 +177,10 @@ aside {
   container-type: inline-size;
 }
 .brand {
-  font-weight: 660;
-  letter-spacing: -0.35px;
+  font-weight: 650;
+  letter-spacing: -0.25px;
   font-size: 13px;
-  padding: 0 4px;
+  padding: 0 3px;
   height: 60px;
   flex: none;
 }
@@ -193,7 +203,8 @@ aside {
   font-weight: 600;
   background: var(--paper);
   border: 1px solid var(--line);
-  box-shadow: 0 1px 2px #132d2610;
+  box-shadow: var(--lift);
+  border-radius: var(--radius);
   margin: 5px 0 18px;
 }
 .switch > svg,
@@ -224,8 +235,8 @@ nav {
   overflow: auto;
   scrollbar-width: thin;
 }
-nav > button,
-footer button,
+aside nav > button,
+aside footer button,
 .row,
 .picker button {
   width: 100%;
@@ -235,12 +246,13 @@ footer button,
   padding: 7px 10px;
   font-size: 13px;
 }
-nav > button[aria-current],
-footer button[aria-current],
+aside nav > button[aria-current],
+aside footer button[aria-current],
 .row[data-active="true"] {
   background: var(--active);
   color: var(--accent);
-  font-weight: 620;
+  border-radius: 7px;
+  font-weight: 650;
 }
 .row {
   padding: 0;
@@ -257,6 +269,7 @@ footer button[aria-current],
   gap: 9px;
   padding: 6px 10px;
   color: inherit;
+  font-weight: 500;
 }
 .row .symbol {
   width: auto;
@@ -265,7 +278,7 @@ footer button[aria-current],
 }
 .row .chevron {
   padding: 3px;
-  width: 23px;
+  width: 24px;
   color: var(--muted);
 }
 .chevron svg {
@@ -279,7 +292,7 @@ footer button[aria-current],
 }
 .indent {
   border-left: 1px solid var(--line);
-  margin-left: 12px;
+  margin-left: 21px;
   padding-left: 4px;
 }
 .indent .indent .indent .indent {
@@ -299,7 +312,7 @@ footer button[aria-current],
 .row:focus-within .more {
   opacity: 1;
 }
-h3 {
+aside h3 {
   justify-content: space-between;
   color: var(--muted);
   font-size: 11px;
@@ -307,7 +320,9 @@ h3 {
   text-transform: uppercase;
   font-weight: 650;
   padding-left: 10px;
-  margin: 21px 0 4px;
+  margin: 14px 0 2px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
 }
 .hint {
   display: block;
@@ -341,17 +356,19 @@ main {
   flex-direction: column;
   container-type: inline-size;
 }
-header {
+main > header {
   height: 56px;
   flex: none;
   padding: 0 21px;
-  gap: 12px;
+  gap: 10px;
   border-bottom: 1px solid var(--line);
 }
 .crumbs {
   font-size: 13px;
   overflow: auto;
   scrollbar-width: none;
+  white-space: nowrap;
+  font-weight: 600;
 }
 .crumbs button {
   font-size: inherit;
@@ -361,7 +378,12 @@ header {
   max-width: 185px;
 }
 .crumbs .lucide {
-  width: 14px;
+  width: 13px;
+  color: var(--muted);
+}
+.crumbs button[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
 }
 .status {
   margin-left: auto;
@@ -379,12 +401,12 @@ header {
 }
 .body {
   overflow: auto;
-  padding: 32px clamp(20px, 4cqw, 60px);
+  padding: 30px clamp(20px, 4cqw, 60px);
   flex: 1;
 }
 .heading {
   gap: 11px;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 .heading .primary,
 h2 button:first-of-type,
@@ -392,7 +414,7 @@ h2 button:first-of-type,
   margin-left: auto;
 }
 h1 {
-  font-size: 27px;
+  font-size: 28px;
   letter-spacing: -0.85px;
   line-height: 1.35;
   font-weight: 660;
@@ -414,8 +436,8 @@ h2 button,
   color: var(--muted);
   font-weight: 500;
 }
-section + section {
-  margin-top: 34px;
+.body > section + section {
+  margin-top: 28px;
 }
 .open {
   justify-content: start;
@@ -426,31 +448,20 @@ section + section {
 }
 .starred,
 .starred:hover {
-  color: #d8951a;
+  color: #b36b05;
+}
+[data-theme="dark"] .starred {
+  color: #fdbe59;
 }
 .empty {
-  border: 1px dashed var(--line);
-  border-radius: 11px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius);
   background: var(--base);
   color: var(--muted);
   font-size: 13px;
   padding: 20px;
   text-align: center;
 }
-.boards-empty {
-  display: grid;
-  justify-items: center;
-  padding: 44px 10px;
-  gap: 10px;
-}
-.boards-empty > svg {
-  width: 28px;
-  height: 28px;
-}
-.empty button {
-  color: var(--accent);
-}
-
 .pager {
   justify-content: center;
   margin-top: 9px;
@@ -464,14 +475,23 @@ input[type="checkbox"] {
   flex: 1;
   overflow: auto;
   display: flex;
-  padding: 24px;
+  padding: 16px;
+  background: radial-gradient(var(--line) 1px, transparent 1px) center/22px 22px
+    var(--base);
 }
 .welcome > div {
-  width: min(350px, 100%);
+  width: min(418px, 100%);
   margin: auto;
+  padding: clamp(18px, 4cqw, 32px);
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
 }
 .emblem {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--accent);
   margin-bottom: 14px;
 }
@@ -492,15 +512,16 @@ dialog p {
 }
 .details label {
   display: block;
-  text-transform: capitalize;
+  &::first-letter {
+    text-transform: uppercase;
+  }
 }
 .details input,
 .inline-edit input {
   width: 100%;
-  font-size: 14px;
   font-weight: 400;
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 7px;
   padding: 9px 11px;
   margin-top: 6px;
@@ -525,21 +546,28 @@ fieldset {
 legend {
   margin-bottom: 7px;
 }
-fieldset button {
+.details fieldset button {
   border: 1px solid var(--line);
-  width: 34px;
+  width: 38px;
 }
-fieldset [aria-pressed="true"] {
+.details [aria-pressed="true"]:not([data-color]) {
   color: var(--accent);
   background: var(--active);
-  outline: 1px solid var(--accent);
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 0 0 2px var(--accent);
 }
-fieldset button[data-color] {
+fieldset button[data-color][aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px var(--color);
+}
+.details button[data-color] {
   background: var(--color);
   color: white;
   border: 0;
-  min-height: 26px;
-  width: 26px;
+  min-height: 30px;
+  width: 30px;
   border-radius: 50%;
 }
 fieldset button[data-color]:hover {
@@ -601,7 +629,7 @@ dialog h2 {
   .heading .primary {
     padding: 7px 9px;
   }
-  header {
+  main > header {
     gap: 4px;
     padding: 0 10px;
   }
@@ -615,20 +643,8 @@ dialog h2 {
     margin-left: auto;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  button {
-    transition: none;
-  }
-}
 .open small {
   font-weight: 400;
-}
-.row .open {
-  font-weight: 500;
-  color: var(--soft);
-}
-.row[data-active="true"] .open {
-  color: var(--accent);
 }
 @container (max-width:425px) {
   section h2:has(> .tools) {
@@ -664,12 +680,13 @@ dialog h2 {
   padding: 0;
 }
 .board-body .heading {
-  padding: 14px 22px;
+  padding: 11px 22px;
   margin: 0;
   border-bottom: 1px solid var(--line);
 }
 .board-body h1 {
-  font-size: 21px;
+  font-size: 20px;
+  letter-spacing: -0.45px;
 }
 
 [data-accent="1"] {
@@ -697,7 +714,7 @@ dialog h2 {
 [data-paper="2"] .board-area {
   background-color: color-mix(in srgb, #508ddf 9%, var(--paper));
 }
-[data-compact="true"] nav :is(button, .row) {
+[data-compact="true"] aside nav :is(button, .row) {
   min-height: 28px;
   padding-block: 3px;
 }
@@ -711,36 +728,106 @@ dialog h2 {
 }
 [data-reduced="true"] * {
   transition: none !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
+  animation: none !important;
   scroll-behavior: auto !important;
 }
 .shell :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 .shell [aria-current="page"] {
   font-weight: 650;
-}
-.shell :is(.label, .crumbs, dialog h2) {
-  overflow-wrap: anywhere;
-}
-.shell dialog:not(.canvas-menu, .menu)::backdrop {
-  background: #101b224d;
 }
 :where(.shell) dialog:not(:where(.viewer, .menu, .canvas-menu)) {
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
 }
-.emblem {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.emblem button {
+  font-size: 13px;
+  background: var(--active);
   color: var(--accent);
 }
-.emblem button {
-  margin-left: auto;
-  font-size: 13px;
-  background: var(--base);
-  color: var(--accent);
+::placeholder {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open],
+  .edit-notice,
+  .pd-notice {
+    animation: appear 125ms ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 3px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+@media (hover: none) {
+  .row .more {
+    opacity: 1;
+  }
+}
+
+.shell :is(.pd-search, .us header, .search):focus-within {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.shell :is(.pd-search, .us header, .search) input:focus-visible {
+  outline: none;
+}
+.shell :is(nav, .pd-tabs) button:focus-visible {
+  outline-offset: -2px;
+}
+.shell :is(.accents, .details fieldset) button:focus-visible {
+  outline-offset: 4px;
+}
+.shell input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.details fieldset {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.shell [role="alert"] {
+  overflow-wrap: anywhere;
+}
+main > [role="alert"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--danger) 7%, var(--paper));
+}
+.shell :is(.menu, .canvas-menu) button:focus-visible {
+  background: var(--active);
+  outline-offset: -2px;
+}
+.shell :is(.menu, .canvas-menu) .danger {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.shell :is(.controls, .edit-bar, .draw-rail) button:focus-visible {
+  outline-offset: 0;
+}
+.shell .selection-bar {
+  z-index: 3;
+}
+.shell .wire-dot {
+  min-height: 24px;
+  width: 24px;
+  padding: 0;
+}
+@media (forced-colors: active) {
+  .shell :is(.pd-search, .us header, .search) input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .shell :is([aria-pressed="true"], [aria-current="page"]) {
+    border: 1px solid Highlight;
+  }
 }

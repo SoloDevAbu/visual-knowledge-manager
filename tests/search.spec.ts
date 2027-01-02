@@ -171,7 +171,12 @@ test("smart collections open alongside manual collections and search resolves mo
     });
     await page.getByRole("button", { name: "Tags & fields" }).click();
   }
+  await expect(input).toHaveAccessibleDescription(/Navigate.*Open/);
   await input.press("ArrowDown");
+  await expect(page.locator(".us-announce")).toHaveText(
+    "2 of 4, National Ocean Service",
+  );
+  await expect(input).toBeFocused();
   await input.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Could not open");
   await input.press("ArrowUp");

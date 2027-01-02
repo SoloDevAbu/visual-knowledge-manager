@@ -13,12 +13,12 @@
   gap: 8px;
 }
 .cap-top h1 {
-  margin: 0;
-  margin-right: auto;
+  margin: 0 auto 0 0;
   font-size: 19px;
   letter-spacing: -0.4px;
 }
 .capture fieldset {
+  margin: 0;
   flex-wrap: nowrap;
   flex: 1;
   min-width: 0;
@@ -40,7 +40,8 @@
   font-size: 13px;
 }
 .cap-modes button[aria-pressed="true"] {
-  background: var(--active);
+  background: var(--paper);
+  box-shadow: var(--lift);
   color: var(--accent);
   font-weight: 650;
 }
@@ -111,7 +112,8 @@
   font-size: 12px;
 }
 .cap-tags button {
-  background: var(--active);
+  background: var(--paper);
+  box-shadow: var(--lift);
   min-height: 28px;
 }
 .cap-end {

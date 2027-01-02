@@ -1,5 +1,5 @@
 import "./overview.css";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowDownWideNarrow,
   FolderPlus,
@@ -55,6 +55,7 @@ export default function Content() {
   const { w, route, current, show } = useLibrary();
   const layout = useTheme((s) => s.prefs.layout);
   const patch = useTheme((s) => s.patch);
+  const field = useRef<HTMLInputElement>(null);
   const [search, input] = useState("");
   const [filter, apply] = useState("");
   useEffect(() => {
@@ -88,6 +89,7 @@ export default function Content() {
             <label className="search">
               <Search />
               <input
+                ref={field}
                 type="search"
                 aria-label="Filter boards"
                 placeholder="Filter boards…"
@@ -138,7 +140,7 @@ export default function Content() {
           empty={
             <div className="empty boards-empty">
               <PanelsTopLeft />
-              <b>
+              <b aria-live="polite">
                 {filter
                   ? "No matching boards"
                   : scope === "favorites"
@@ -149,13 +151,30 @@ export default function Content() {
                         ? "Use a board’s menu to add it to this collection"
                         : "No boards yet"}
               </b>
-              {!filter && ["children", "all"].includes(scope) && (
+              {filter && (
                 <button
-                  onClick={() => show({ mode: "new", kind: "board", parent })}
+                  onClick={() => {
+                    input("");
+                    field.current?.focus();
+                  }}
                 >
-                  <Plus />
-                  Create board
+                  Clear filter
                 </button>
+              )}
+              {!filter && ["children", "all"].includes(scope) && (
+                <>
+                  <span>
+                    Start with a blank canvas. Double-click anywhere to add a
+                    note.
+                  </span>
+                  <button
+                    className="primary"
+                    onClick={() => show({ mode: "new", kind: "board", parent })}
+                  >
+                    <Plus />
+                    Create board
+                  </button>
+                </>
               )}
             </div>
           }
@@ -177,63 +196,26 @@ export default function Content() {
 // Vector covers identify the board's chosen color without loading placements.
 function Cover({ n }: { n: Place }) {
   const variant = parseInt(n.id.slice(-4), 16) % 6;
+  // Layered contour lines give each cover a stable pattern at any width.
   return (
     <svg
       className="cover"
-      viewBox="0 0 320 106"
+      viewBox="0 0 320 102"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
-      <rect width="320" height="106" fill="currentColor" opacity=".16" />
       <g transform={variant % 2 ? "translate(320) scale(-1 1)" : undefined}>
-        <circle cx="242" cy="39" r="19" fill="var(--paper)" opacity=".88" />
-        {variant % 3 === 0 ? (
-          <>
-            <path
-              d="M0 54L55 21 102 52 134 37 252 106H0"
-              fill="currentColor"
-              opacity=".25"
-            />
-            <path
-              d="M0 95L110 68 160 83 267 48 320 62V106H0"
-              fill="currentColor"
-              opacity=".42"
-            />
-            <path
-              d="M0 72Q146 129 320 67V106H0"
-              fill="currentColor"
-              opacity=".78"
-            />
-          </>
-        ) : variant % 3 === 1 ? (
-          <>
-            <circle cx="75" cy="117" r="91" fill="currentColor" opacity=".28" />
-            <circle
-              cx="203"
-              cy="130"
-              r="73"
-              fill="currentColor"
-              opacity=".45"
-            />
-            <path
-              d="M0 85Q64 44 160 86T320 61V106H0"
-              fill="currentColor"
-              opacity=".66"
-            />
-          </>
-        ) : (
-          <>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <path
-                key={i}
-                d="M-5 16 Q58 90 142 45T330 64 V160H-5"
-                fill="currentColor"
-                opacity=".23"
-                transform={"translate(0 " + i * 16 + ")"}
-              />
-            ))}
-          </>
-        )}
+        <circle cx="244" cy="42" r="18" fill="currentColor" opacity=".64" />
+        {Array.from({ length: 11 }, (_, i) => (
+          <path
+            key={i}
+            d={`M-5 ${14 + i * 9} C110 ${-28 + variant * 9 + i * 3} 140 ${149 - i * 2} 330 ${40 + i * 7}`}
+            stroke="currentColor"
+            strokeWidth={1 + i * 0.12}
+            opacity={0.36 + i * 0.058}
+            fill="none"
+          />
+        ))}
       </g>
     </svg>
   );

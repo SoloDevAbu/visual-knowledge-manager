@@ -68,6 +68,7 @@ export function DetailsForm({
           required
           value={title}
           maxLength={256}
+          aria-invalid={tooLong}
           placeholder={
             kind === "workspace" ? "e.g. Design studio" : "Untitled " + kind
           }
@@ -80,20 +81,28 @@ export function DetailsForm({
       {pretty && (
         <fieldset>
           <legend>Icon</legend>
-          {icons.map((Icon, i) => (
-            <button
-              key={i}
-              type="button"
-              title={
-                ["Board", "Compass", "Feather", "Box", "Orbit", "Shapes"][i]
-              }
-              aria-label={"Icon " + (i + 1)}
-              aria-pressed={i === icon}
-              onClick={() => setIcon(i)}
-            >
-              <Icon />
-            </button>
-          ))}
+          {icons.map((Icon, i) => {
+            const name = [
+              "Board",
+              "Compass",
+              "Feather",
+              "Box",
+              "Orbit",
+              "Shapes",
+            ][i];
+            return (
+              <button
+                key={i}
+                type="button"
+                title={name}
+                aria-label={name}
+                aria-pressed={i === icon}
+                onClick={() => setIcon(i)}
+              >
+                <Icon />
+              </button>
+            );
+          })}
         </fieldset>
       )}
       <fieldset>

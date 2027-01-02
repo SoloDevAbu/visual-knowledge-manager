@@ -2,12 +2,10 @@
   max-width: 900px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
-  gap: 24px;
+  gap: 16px;
   margin: 25px 0;
 }
-.settings legend {
-  margin-bottom: 10px;
-}
+
 .settings label,
 .accents {
   display: flex;
@@ -15,13 +13,13 @@
   justify-content: space-between;
   border-top: 1px solid var(--line);
   gap: 8px;
-  min-height: 52px;
-  font-weight: 500;
+  min-height: 48px;
+  clear: both;
   color: var(--soft);
 }
 .settings select,
 .settings-links button {
-  background: var(--base);
+  background: var(--paper);
   border-radius: 7px;
   padding: 6px 9px;
   border: 1px solid var(--line);
@@ -48,9 +46,9 @@
 }
 .settings-links {
   grid-column: 1/-1;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(214px, 100%), 1fr));
 }
 .settings-links button:hover {
   background: var(--active);
@@ -61,10 +59,15 @@
   min-width: 0;
   display: block;
   margin: 0;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: var(--base);
 }
-.settings h2 {
-  margin: 0;
+.settings legend {
+  float: left;
+  padding-top: 14px;
 }
+
 .settings input[type="checkbox"] {
   appearance: none;
   border-radius: 14px;
@@ -105,12 +108,10 @@
   align-items: center;
   gap: 8px;
   color: var(--accent);
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   font-weight: 600;
 }
-.tour h2 {
-  font-size: 21px;
-}
+
 .tour .actions button:first-child {
   margin-right: auto;
 }

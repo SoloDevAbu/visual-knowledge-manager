@@ -131,7 +131,11 @@ export default function Settings({ guide }: { guide: () => void }) {
             "Orthogonal",
           ])}
         </fieldset>
-        <div className="settings-links">
+        <div
+          className="settings-links"
+          role="group"
+          aria-label="Tools and support"
+        >
           <button disabled={!local} onClick={() => set(1)}>
             Backups, history and trash
           </button>
