@@ -49,7 +49,7 @@ function Capture() {
   const editor = useRef<HTMLTextAreaElement>(null);
   const ticket = useRef(0);
   const hidden = useRef(false);
-  const journal = useCaptureDraft(
+  const endSession = useCaptureDraft(
     { id, kind, title, body },
     setId,
     setKind,
@@ -141,8 +141,9 @@ function Capture() {
     } catch {
       setError("Copy selected text, then press " + modifier + "+V.");
     } finally {
-      setBusy(false);
-      requestAnimationFrame(() => editor.current?.focus());
+      // Re-enable before focus. A next-frame callback can steal a title edit.
+      flushSync(() => setBusy(false));
+      editor.current?.focus();
     }
   }
 
@@ -151,7 +152,7 @@ function Capture() {
     ticket.current++;
     setList(undefined);
     setBusy(true);
-    await journal.current?.clear();
+    await endSession();
     setId(identity());
     setKind("note");
     setBody("");
@@ -227,7 +228,7 @@ function Capture() {
   const drop = useEffectEvent((e: Event) => {
     // Rust has already revoked the previous selection. Commit the new ticket
     // before a keyboard save can observe the old one.
-    if (!busy)
+    if (!busy && !document.querySelector("dialog[open]"))
       flushSync(() => attach((e as CustomEvent<Selection | null>).detail));
   });
   const open = useEffectEvent(() => {
@@ -306,9 +307,9 @@ function Capture() {
                 if (value === "file") void chooseFile();
                 else {
                   setFile(null);
-                  setKind(value);
+                  flushSync(() => setKind(value));
                   setError("");
-                  requestAnimationFrame(() => editor.current?.focus());
+                  editor.current?.focus();
                 }
               }}
             >

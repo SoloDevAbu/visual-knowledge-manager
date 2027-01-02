@@ -52,7 +52,9 @@ def idle(pid, label):
     after, rss = snapshot(root)
     print(label, "CPU (% of one core)", 100 * (after - before) / (time.monotonic() - start))
     print(label, "RSS (MiB)", rss / 2**20)
-    print(label, "PSS (MiB)", sum(p.memory_full_info().pss for p in [root, *root.children(recursive=True)]) / 2**20)
+    parts = [(p.name(), p.memory_full_info().pss) for p in [root, *root.children(recursive=True)]]
+    print(label, "PSS (MiB)", sum(n for _, n in parts) / 2**20)
+    print(label, "process PSS (MiB)", [(name, round(n / 2**20, 1)) for name, n in parts])
 
 
 def screen(path, expected, *, graph=False):
@@ -213,8 +215,14 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         while True:
             probe = subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
                                     "Visual Knowledge Manager"], capture_output=True)
+            # A title match alone can report the dying previous window as
+            # the new launch (observed as low as 4 ms). Xvfb is isolated.
             if probe.returncode == 0 and probe.stdout.strip():
-                break
+                owners = {str(child.pid) for child in psutil.Process(app.pid).children(recursive=True)}
+                if any(subprocess.run(["xdotool", "getwindowpid", wid],
+                                      capture_output=True, text=True).stdout.strip() in owners
+                       for wid in probe.stdout.decode().split()):
+                    break
             if app.poll() is not None or time.monotonic() - restart > 30:
                 raise RuntimeError("Restored window did not appear")
             time.sleep(.025)
@@ -283,6 +291,10 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
             if conn.execute("SELECT term FROM search_history").fetchall() != [("Persistent",)]:
                 raise RuntimeError("No acknowledged search navigation")
         print("Offline note search and placement navigation passed")
+        # The idle-board sample predates loading bookmark and search modules.
+        cycles = int(os.environ.get("VKM_GRAPH_CYCLES", "0"))
+        if cycles:
+            idle(app.pid, "Before graph")
         # Search occupies one new sidebar row above Knowledge graph.
         subprocess.run(["xdotool", "mousemove", "96", "400", "click", "1"], check=True)
         time.sleep(1)
@@ -292,6 +304,16 @@ with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         time.sleep(.6)
         screen(data / "board.png", "Blueprint")
         idle(app.pid, "Closed graph")
+        # Optional repeated lifecycle probe. Keep the original single-close sample.
+        for i in range(cycles):
+            subprocess.run(["xdotool", "mousemove", "96", "400", "click", "1"], check=True)
+            time.sleep(.8)
+            screen(data / "graph.png", "Knowledge graph", graph=True)
+            subprocess.run(["xdotool", "key", "Escape"], check=True)
+            time.sleep(.5)
+            screen(data / "board.png", "Blueprint")
+            if i + 1 in {cycles // 2, cycles}:
+                idle(app.pid, f"After {i + 1} additional graph cycles")
         # Synthetic mouse samples exercise WebKitGTK, IPC and SQLite together.
         subprocess.run(["xdotool", "mousemove", "940", "530", "click", "1",
                         "key", "p", "sleep", ".3", "mousedown", "1",

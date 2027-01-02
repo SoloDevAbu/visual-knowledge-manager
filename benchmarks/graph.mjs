@@ -169,7 +169,15 @@ try {
     }
     await page.mouse.up();
   }
-  let before;
+  let before, initial;
+  async function settled() {
+    // Separate immediate close retention from pending browser events and React cleanup.
+    await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    return { heap: await heap(), ...(await cdp.send("Memory.getDOMCounters")) };
+  }
   for (let i = 0; i < (shots ? 1 : 21); i++) {
     await button("Knowledge graph").click();
     await expect(page.locator(".graph-foot span")).toContainText(
@@ -193,16 +201,53 @@ try {
     if (shots) await page.screenshot({ path: "docs/screenshots/graph.png" });
     await button("Close graph").click();
     await expect.poll(() => page.workers().length).toBe(0);
-    if (!i) before = await heap();
+    await expect(page.locator(".network-dialog")).toHaveCount(0);
+    if (!i) {
+      before = await heap();
+      initial = await settled();
+    }
   }
   const stats = (a) =>
     [0.5, 0.95].map((q) => a.sort((a, b) => a - b)[Math.floor(q * a.length)]);
+  const retainedHeapBytes = (await heap()) - before;
+  const final = await settled();
   console.log({
     dragFrameMs: stats(frames),
     layoutMs: stats(layout),
     selectTwoFramesMs: stats(selection),
-    retainedHeapBytes: (await heap()) - before,
+    retainedHeapBytes,
+    initial,
+    final,
   });
+  if (!shots) {
+    // Isolate style reads from the uninstrumented timing and heap runs.
+    await button("Knowledge graph").click();
+    const canvas = page.locator(".graph-body canvas");
+    await expect(canvas).toHaveAttribute("data-layout", /^\d/);
+    const reads = await canvas.evaluate(async (el) => {
+      const proto = window.CSSStyleDeclaration.prototype;
+      const get = proto.getPropertyValue;
+      let count = 0;
+      proto.getPropertyValue = function (key) {
+        if (["--base", "--ink", "--accent"].includes(key)) count++;
+        return get.call(this, key);
+      };
+      try {
+        for (let i = 0; i < 16; i++) {
+          el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "+" }));
+          await new Promise(requestAnimationFrame);
+        }
+        return count;
+      } finally {
+        proto.getPropertyValue = get;
+      }
+    });
+    console.log({ zoomStyleReads: reads });
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThanOrEqual(16 * 3);
+    await button("Close graph").click();
+    await expect.poll(() => page.workers().length).toBe(0);
+  }
 } finally {
   await browser.close();
   await server.close();

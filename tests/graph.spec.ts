@@ -84,3 +84,22 @@ test("link without a visual, use filters, then release the graph worker", async 
   await button(p, "Close graph").click();
   await expect.poll(() => p.workers().length).toBe(0);
 });
+
+test("graph arrows start at the boundary and filters clear hidden selection", async ({
+  page: p,
+}) => {
+  await setup(p);
+  await button(p, "Knowledge graph").click();
+  const view = p.getByLabel("Graph view");
+  await expect(view).toHaveAttribute("data-layout", /^\d/);
+  const item = p.getByLabel("Graph item");
+  const first = await item.locator("option").nth(1).getAttribute("value");
+  await view.press("ArrowRight");
+  await expect(item).toHaveValue(first!, { timeout: 2000 });
+  await p.getByLabel("Content type").selectOption("file");
+  await expect(p.getByText("No items in this view")).toBeVisible();
+  await expect(p.locator(".graph-panel h2")).toHaveText(
+    "Explore your workspace",
+  );
+  await expect(button(p, "Neighborhood")).toBeDisabled();
+});

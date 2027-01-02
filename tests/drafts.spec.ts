@@ -61,6 +61,13 @@ test("quick capture recovery requires consent and preserves the retry identity",
   expect(
     await page.evaluate(() => sessionStorage.getItem("closed")),
   ).toBeNull();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("capture-file", {
+        detail: { token: "test", name: "Local file" },
+      }),
+    ),
+  );
   await expect(content).toHaveValue("");
   await page.getByRole("button", { name: "Recover text" }).click();
   await expect(content).toHaveValue("Weather observations");
@@ -163,4 +170,73 @@ test("a failed note write survives restart and recovers as a new item", async ({
   expect(copy.card.document.content[0].content[0].text).toBe(
     "Keep these observations",
   );
+});
+
+test("late capture recovery preserves new typing and offers the older draft on warm reopen", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const pending = {
+      token: [1],
+      draft: {
+        kind: "capture",
+        mode: "note",
+        id: "1".repeat(32),
+        body: "Older checkpoint",
+        title: "",
+      },
+    };
+    let cold = true;
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        async invoke(cmd: string, args: { request: string }) {
+          if (cmd === "capture_targets")
+            return {
+              selected: "lab",
+              workspaces: [{ id: "lab", name: "Lab" }],
+              boards: [],
+              tags: [],
+              last: null,
+            };
+          if (cmd === "draft_checkpoint") {
+            const r = JSON.parse(args.request);
+            if (r.op !== "read") {
+              sessionStorage.setItem("unexpected", r.op);
+              return;
+            }
+            if (cold) {
+              cold = false;
+              await new Promise((resolve) =>
+                window.addEventListener("resume-read", resolve, { once: true }),
+              );
+            }
+            return pending;
+          }
+          if (cmd === "capture_control") sessionStorage.setItem("closed", "1");
+        },
+      },
+    });
+  });
+  await page.goto("/capture.html");
+  const content = page.getByLabel("Content");
+  await content.fill("New thought");
+  await page.evaluate(() => window.dispatchEvent(new Event("resume-read")));
+  await expect(page.getByText(/earlier draft/i)).toBeVisible({ timeout: 2500 });
+  await expect(content).toHaveValue("New thought");
+  await page.keyboard.press("Control+Enter");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("closed")))
+    .toBe("1");
+  await page.evaluate(() => window.dispatchEvent(new Event("capture-show")));
+  await expect(page.getByRole("dialog")).toContainText("Older checkpoint");
+  await page.evaluate(() => sessionStorage.removeItem("closed"));
+  await page.getByText("Later", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("closed")))
+    .toBe("1");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("unexpected")),
+  ).toBeNull();
 });

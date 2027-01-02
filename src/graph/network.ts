@@ -45,7 +45,9 @@ export function network(
     frame = 0;
     ctx.clearRect(0, 0, width, height);
     if (!pts.length) return;
+    // Resolve each theme token only on demand and at most once per frame.
     const colors = getComputedStyle(canvas);
+    let inkColor, base, accent;
     const positions = pts.map(project);
     const focus = hover >= 0 ? hover : index.get(current);
     for (const { a, b, e } of lines) {
@@ -61,7 +63,7 @@ export function network(
         continue;
       const hot = focus === a || focus === b;
       ctx.strokeStyle = ctx.fillStyle = hot
-        ? colors.getPropertyValue("--accent")
+        ? (accent ??= colors.getPropertyValue("--accent"))
         : "#899e9f";
       ctx.globalAlpha = hot ? 0.95 : focus === undefined ? 0.58 : 0.2;
       ctx.lineWidth = hot ? 2 : 1.3;
@@ -113,9 +115,9 @@ export function network(
       ctx.font = (hot ? "600 " : "500 ") + "12px system-ui";
       const label = n.title.length > 20 ? n.title.slice(0, 19) + "…" : n.title;
       ctx.lineWidth = 4;
-      ctx.strokeStyle = colors.getPropertyValue("--base");
+      ctx.strokeStyle = base ??= colors.getPropertyValue("--base");
       ctx.strokeText(label, p.x, p.y + 33, 132);
-      ctx.fillStyle = colors.getPropertyValue("--ink");
+      ctx.fillStyle = inkColor ??= colors.getPropertyValue("--ink");
       ctx.fillText(label, p.x, p.y + 33, 132);
     }
   }
@@ -268,7 +270,10 @@ export function network(
         const step = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : -1;
         pick(
           nodes[
-            ((index.get(current) ?? 0) + nodes.length + step) % nodes.length
+            ((index.get(current) ?? (step > 0 ? -1 : 0)) +
+              nodes.length +
+              step) %
+              nodes.length
           ]!,
         );
       } else return;
@@ -291,6 +296,8 @@ export function network(
       observer.disconnect();
       cancelAnimationFrame(frame);
       canvas.width = canvas.height = 1;
+      canvas.removeAttribute("title");
+      canvas.style.cursor = "";
       delete canvas.dataset.layout;
     },
   };

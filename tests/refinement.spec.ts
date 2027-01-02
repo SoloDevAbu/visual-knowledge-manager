@@ -3,8 +3,10 @@ test.use({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 2 });
 test("guided start and keyboard operation at double scale", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const b = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(b("Quick tour")).toHaveCSS("transition-duration", "0s");
   await b("Quick tour").focus();
   await page.keyboard.press("Enter");
   const tour = page.getByRole("dialog", { name: "Quick tour" });

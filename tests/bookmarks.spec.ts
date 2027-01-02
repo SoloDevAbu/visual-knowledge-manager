@@ -13,7 +13,15 @@ async function start(p: Page) {
 test("offline URL paste, duplicate, bookmark references and undo", async ({
   page: p,
   context,
+  baseURL,
 }) => {
+  // Offline alone blocks delivery but would mask an attempted request.
+  const outside: string[] = [];
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (["http:", "https:"].includes(url.protocol) && url.origin !== baseURL)
+      outside.push(request.resourceType());
+  });
   const surface = await start(p);
   await p.route("**/assets/*", (r) =>
     r.fulfill({ path: "dist" + new URL(r.request().url()).pathname }),
@@ -59,6 +67,7 @@ test("offline URL paste, duplicate, bookmark references and undo", async ({
   await expect
     .poll(() => p.evaluate(() => Reflect.get(window, "bookmarkState").requests))
     .toBe(0);
+  expect(outside).toEqual([]);
 });
 test("simulated URI drop and contextual editing keep the website inert", async ({
   page: p,
