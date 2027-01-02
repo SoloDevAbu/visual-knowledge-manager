@@ -129,6 +129,8 @@ export function Navigation({
       </div>
       <button
         className="switch"
+        aria-haspopup="dialog"
+        title={root?.title ?? "Switch or create workspace"}
         disabled={disabled}
         onClick={() => show({ mode: "switch" })}
         onPointerUp={(e) => drop(e)}
@@ -145,7 +147,7 @@ export function Navigation({
               <button
                 data-nav=""
                 onClick={() => find("library")}
-                title="Ctrl / Cmd + K"
+                title="Search library"
               >
                 <Search />
                 Search
@@ -196,6 +198,7 @@ export function Navigation({
               Projects &amp; folders
               <button
                 aria-label="New project"
+                title="New project"
                 onClick={() => show({ mode: "new", kind: "project" })}
               >
                 <Plus />
@@ -215,6 +218,7 @@ export function Navigation({
               Collections
               <button
                 aria-label="New collection"
+                title="New collection"
                 onClick={() => show({ mode: "new", kind: "collection" })}
               >
                 <Plus />

@@ -1,14 +1,14 @@
 .board-area {
   position: relative;
   flex: 1;
-  min-height: 150px;
+  min-height: 180px;
   overflow: hidden;
-  background: #fafbf9;
+  background: #fafbfc;
   --dot: #cbd5d0;
 }
 [data-theme="dark"] .board-area {
-  background: #15191a;
-  --dot: #374043;
+  background: #141820;
+  --dot: #353d49;
 }
 .surface,
 .drawing,
@@ -49,15 +49,14 @@
   align-items: center;
   flex-wrap: nowrap;
   background: var(--paper);
-  box-shadow:
-    0 2px 5px #102a2110,
-    0 6px 20px #102a2109;
+  box-shadow: var(--lift);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .controls button,
 .edit-bar button {
   width: 34px;
+  flex: none;
 }
 .controls button[aria-pressed="true"],
 .edit-bar button[aria-pressed="true"] {

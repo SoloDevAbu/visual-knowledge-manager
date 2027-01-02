@@ -31,7 +31,7 @@ dialog.tpl {
   padding: 18px 22px 10px;
 }
 .tpl h2 {
-  margin-right: auto;
+  margin: 0 auto 0 0;
   font-weight: 650;
 }
 .tpl-filter {
@@ -57,7 +57,7 @@ dialog.tpl {
 .tpl-grid {
   grid-auto-rows: max-content;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(239px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(239px, 100%), 1fr));
   align-content: start;
   background: var(--base);
   padding: 18px 22px;
@@ -150,4 +150,23 @@ dialog.tpl {
   .tpl-grid {
     max-height: 280px;
   }
+}
+
+.tpl-grid button {
+  box-shadow: var(--lift);
+}
+.tpl-grid button[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--active);
+}
+.tpl-filter button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.tpl-controls {
+  background: var(--paper);
+}
+.tpl form input {
+  min-width: 0;
+  max-width: 100%;
 }

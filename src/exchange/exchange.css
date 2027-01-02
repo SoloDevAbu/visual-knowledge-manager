@@ -25,9 +25,14 @@
 .exchange-top [role="group"] {
   display: flex;
   gap: 4px;
+  flex-wrap: wrap;
+  background: var(--base);
+  padding: 3px;
+  border-radius: var(--radius);
 }
 .exchange-top button[aria-pressed="true"] {
-  background: var(--active);
+  background: var(--paper);
+  box-shadow: var(--lift);
   color: var(--accent);
   font-weight: 600;
 }
@@ -56,7 +61,8 @@
 .exchange-body [role="alert"] {
   overflow-wrap: anywhere;
   color: var(--ink);
-  border-left: 3px solid #c75344;
+  border-left: 3px solid var(--danger);
+  background: var(--base);
   padding: 10px 12px;
 }
 .package-panel {

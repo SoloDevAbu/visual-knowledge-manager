@@ -128,7 +128,7 @@ function Menu({ n }: { n: Place }) {
       )}
       <button onClick={() => show({ mode: "rename", node: n })}>
         <Pencil />
-        Rename
+        Rename <kbd aria-hidden="true">F2</kbd>
       </button>
       <button onClick={() => show({ mode: "edit", node: n })}>
         <Palette />
@@ -221,7 +221,11 @@ function Dialog({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    dialog.querySelector("input")?.focus();
+    dialog
+      .querySelector<HTMLElement>(
+        p.mode === "delete" ? ".actions button" : "input",
+      )
+      ?.focus();
     if (p.mode === "menu") {
       dialog.style.left =
         Math.max(6, Math.min(p.x ?? 0, innerWidth - dialog.offsetWidth - 8)) +

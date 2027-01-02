@@ -6,18 +6,14 @@ const steps = [
   [
     Layers,
     "Start with a board",
-    "Choose New board in your workspace. Organize boards with projects and collections.",
+    "Choose New board. Group boards in projects or collections.",
   ],
   [
     PanelsTopLeft,
     "Find your way around",
     "Double-click to add a card. Hold Space and drag to pan. Press F to fit.",
   ],
-  [
-    Command,
-    "Find a tool",
-    "Find tools in Commands. Change keyboard shortcuts in Settings.",
-  ],
+  [Command, "Find a tool", "Open Commands or edit shortcuts in Settings."],
 ] as const;
 export default function Guide({ close }: { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

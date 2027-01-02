@@ -13,5 +13,12 @@
   justify-content: start;
   font-size: 13px;
   width: 100%;
+  min-height: 34px;
   gap: 10px;
+}
+
+.menu kbd {
+  margin-left: auto;
+  color: var(--muted);
+  font: 12px system-ui;
 }

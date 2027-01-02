@@ -198,3 +198,34 @@ test("small verified media falls back when a webview rejects the scheme", async 
     ),
   ).toBe(true);
 });
+
+test("compact asset rows contain their thumbnail, filename and metadata", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await start(page);
+  for (const mode of ["grid", "list"]) {
+    await button(page, "Asset " + mode).click();
+    const cards = page.locator(".asset-" + mode + " button");
+    expect(await cards.count()).toBeGreaterThan(4);
+    expect(
+      await cards.evaluateAll((rows) =>
+        rows.every((row) => {
+          const rect = row.getBoundingClientRect();
+          return Array.from(row.children).every((child) => {
+            const cell = child.getBoundingClientRect();
+            return (
+              cell.top >= rect.top &&
+              cell.bottom <= rect.bottom &&
+              cell.left >= rect.left &&
+              cell.right <= rect.right
+            );
+          });
+        }),
+      ),
+      mode,
+    ).toBe(true);
+    await cards.last().focus();
+    await expect(cards.last()).toBeInViewport();
+  }
+});

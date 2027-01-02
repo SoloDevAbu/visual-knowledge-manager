@@ -131,7 +131,7 @@ dialog.viewer {
 }
 .photo-stage > div {
   flex-shrink: 0;
-  box-shadow: 0 4px 18px #0001;
+  box-shadow: var(--lift);
   background: repeating-conic-gradient(var(--hover) 0 25%, var(--paper) 0 50%)
     0/20px 20px;
 }
@@ -194,6 +194,7 @@ dialog.viewer {
   max-width: 72ch;
   margin: auto;
   font-size: 16px;
+  line-height: 1.7;
 }
 .doc-body article p {
   margin: 14px 0;
@@ -327,4 +328,37 @@ dialog.viewer {
 .viewer-panel:fullscreen {
   width: 100vw;
   height: 100dvh;
+}
+
+.viewer-bar {
+  gap: 4px;
+}
+.viewer-bar .viewer-title {
+  border-inline: 1px solid var(--line);
+  padding-inline: 16px;
+}
+.viewer .viewer-title strong {
+  font-weight: 620;
+}
+.viewer-tools input[type="range"] {
+  accent-color: var(--accent);
+}
+.doc-body article blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 16px;
+  color: var(--soft);
+}
+.doc-body article pre {
+  padding: 14px 16px;
+  background: var(--base);
+  border-radius: var(--radius);
+}
+@media (max-width: 700px) {
+  .viewer-bar {
+    padding: 8px;
+  }
+  .viewer-bar .viewer-title {
+    padding-inline: 8px;
+    margin-inline: 0;
+  }
 }

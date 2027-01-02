@@ -23,6 +23,9 @@
 .assets .asset-bar {
   border-bottom: 1px solid var(--line);
 }
+.asset-bar h2 {
+  margin: 0;
+}
 .asset-bar span {
   color: var(--muted);
   margin-right: auto;
@@ -70,7 +73,8 @@
 .asset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
+  grid-auto-rows: max-content;
+  gap: 14px;
   align-content: start;
 }
 .asset-grid button,
@@ -84,8 +88,11 @@
   min-height: 58px;
 }
 .asset-grid button {
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding-bottom: 13px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  box-shadow: var(--lift);
 }
 .asset-grid button:hover,
 .asset-list button:hover {
@@ -94,7 +101,7 @@
 }
 .asset-list button {
   width: 100%;
-  grid-template-columns: 50px 1fr 165px 95px;
+  grid-template-columns: 42px minmax(0, 1fr) 154px 90px;
   border-width: 0 0 1px;
   border-radius: 0;
 }
@@ -174,7 +181,7 @@
   max-width: min(480px, 85vw);
   background: var(--paper);
   color: var(--ink);
-  border-radius: 12px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   box-shadow: 0 8px 26px #0002;
   z-index: 15;
@@ -194,4 +201,29 @@
 }
 .asset-pages {
   justify-content: center;
+}
+
+.asset-grid small,
+.asset-list small {
+  font-variant-numeric: tabular-nums;
+}
+.asset-grid .asset-art {
+  overflow: hidden;
+}
+.assets .asset-info {
+  border-bottom: 1px solid var(--line);
+}
+.asset-toast {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .asset-list button {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+  }
+  .asset-list .asset-art {
+    grid-row: 1/3;
+  }
+  .asset-list strong {
+    grid-column: 2/-1;
+  }
 }

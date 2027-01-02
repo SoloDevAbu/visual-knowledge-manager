@@ -3,7 +3,7 @@ dialog.recovery {
   padding: 0;
   width: min(720px, 94vw);
   max-height: 88vh;
-  border-radius: 18px;
+  border-radius: 15px;
   border: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink);
@@ -42,6 +42,7 @@ dialog.recovery {
 }
 .recovery h3 {
   font-size: 16px;
+  color: var(--ink);
   font-weight: 600;
   margin: 16px 0 6px;
 }
@@ -137,4 +138,48 @@ dialog.recovery {
 .recovery button.rc-danger {
   background: #ac3131;
   color: white;
+}
+
+.recovery .rc-row {
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.recovery .rc-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.recovery nav.rc-actions {
+  gap: 4px;
+  overflow: auto;
+}
+.recovery nav button {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--soft);
+}
+.recovery nav button[aria-pressed="true"] {
+  font-weight: 620;
+}
+.recovery .rc-warning,
+.recovery p[role="alert"] {
+  border-left: 3px solid var(--danger);
+  color: var(--ink);
+}
+.recovery nav button:hover {
+  background: var(--hover);
+}
+.recovery .rc-warning p {
+  color: var(--soft);
+}
+.recovery input {
+  max-width: 100%;
+}
+.recovery small {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+@media (max-height: 550px) {
+  .recovery header {
+    position: static;
+  }
 }

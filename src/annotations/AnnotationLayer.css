@@ -27,3 +27,12 @@
   cursor: crosshair;
   touch-action: none;
 }
+
+.markup-tools {
+  background: var(--base);
+  gap: 4px;
+}
+.markup-tools input[type="color"] {
+  padding: 2px;
+  cursor: pointer;
+}

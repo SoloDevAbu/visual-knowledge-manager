@@ -50,7 +50,12 @@ export function Pages({
         {page.error} Retry
       </button>
     );
-  if (!page.rows) return <span className="muted">Loading…</span>;
+  if (!page.rows)
+    return (
+      <span className="muted" aria-live="polite">
+        Loading…
+      </span>
+    );
   return (
     <>
       {page.rows.length ? children : empty}
@@ -113,6 +118,7 @@ export function More({ n }: { n: Place }) {
   return (
     <button
       className="more"
+      title="Actions"
       aria-label={"Actions for " + n.title}
       aria-haspopup="dialog"
       onClick={(e) => {
@@ -134,6 +140,7 @@ export function StarButton({ n }: { n: Place }) {
   return (
     <button
       aria-label={n.favorite ? "Remove from favorites" : "Add to favorites"}
+      title={n.favorite ? "Remove from favorites" : "Add to favorites"}
       className={n.favorite ? "starred" : "star"}
       onClick={() => void change(n, { type: "favorite", value: !n.favorite })}
     >

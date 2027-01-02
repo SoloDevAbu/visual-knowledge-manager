@@ -24,13 +24,14 @@
 }
 .bookmarks header {
   border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
+  padding: 0 0 14px;
   margin-bottom: 16px;
 }
 .bookmarks header h2,
 .bookmarks footer span,
 .bookmarks .link-tools label {
   flex: 1;
+  margin: 0;
 }
 .bookmarks footer {
   padding-top: 16px;
@@ -85,6 +86,7 @@
   max-height: min(50vh, calc(90dvh - 260px));
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content;
   gap: 12px;
   padding: 4px;
 }
@@ -92,10 +94,12 @@
   grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
 }
 .bookmarks .link-card {
+  min-width: 0;
+  box-shadow: var(--lift);
   display: flex;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   text-align: left;
   overflow: hidden;
   height: auto;
@@ -199,4 +203,27 @@
 }
 .bookmarks input[type="checkbox"] {
   accent-color: var(--accent);
+}
+
+.bookmarks .link-card:focus-visible {
+  outline-offset: 1px;
+}
+.link-list .link-image {
+  align-self: stretch;
+  height: auto;
+  min-height: 88px;
+}
+.bookmarks .link-summary strong {
+  font-size: 15px;
+  font-weight: 620;
+}
+.bookmarks .link-summary small {
+  font-variant-numeric: tabular-nums;
+}
+.bookmarks .link-list {
+  gap: 8px;
+}
+.bookmarks .link-tools button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
 }

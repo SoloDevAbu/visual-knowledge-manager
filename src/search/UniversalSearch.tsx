@@ -223,6 +223,8 @@ export function Panel({
         <input
           autoFocus
           aria-label="Search library"
+          aria-controls="library-results"
+          aria-describedby="search-help"
           type="search"
           placeholder={"Search your library or use “exact phrases”"}
           value={query.text}
@@ -361,14 +363,18 @@ export function Panel({
           </button>
         </nav>
       )}
-      <div className="us-count" aria-live="polite">
-        {incomplete
-          ? "Complete the conditions"
-          : !matches
-            ? "Searching…"
-            : (count > 1000 ? "1,000+" : count) +
-              " result" +
-              (count === 1 ? "" : "s")}
+      <div className="us-count">
+        <span aria-live="polite">
+          {incomplete
+            ? "Complete the conditions"
+            : !matches
+              ? error
+                ? "Search unavailable"
+                : "Searching…"
+              : (count > 1000 ? "1,000+" : count) +
+                " result" +
+                (count === 1 ? "" : "s")}
+        </span>
         {!!catalog?.pending && (
           <span>Indexing · {catalog.pending} remaining</span>
         )}
@@ -378,10 +384,10 @@ export function Panel({
             Reset filters
           </button>
         )}
+        {diagnostics}
       </div>
-      {diagnostics}
       {error && <p role="alert">{error}</p>}
-      <section className="us-results" aria-label="Results">
+      <section className="us-results" id="library-results" aria-label="Results">
         {matches && !hits.length && (
           <div className="us-empty">
             <Search size={28} />
@@ -447,7 +453,15 @@ export function Panel({
         })}
       </section>
       <footer>
-        <span>↑ ↓ Navigate · ↵ Open</span>
+        <span id="search-help">↑ ↓ Navigate · ↵ Open</span>
+        <span className="us-announce" aria-live="polite" aria-atomic="true">
+          {hits[active] && (
+            <>
+              {active + 1} of {hits.length},{" "}
+              <Marked text={hits[active].title} />
+            </>
+          )}
+        </span>
         <span>
           {count > 0 && [
             offset + 1,

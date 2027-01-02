@@ -25,19 +25,20 @@ main > header {
   scrollbar-width: thin;
   background: var(--base);
   border-bottom: 1px solid var(--line);
-  padding: 4px 18px 0;
+  padding: 3px 14px;
   gap: 3px;
   flex: none;
 }
 .pd-tabs > div {
-  border-radius: 7px 7px 0 0;
+  border-radius: 7px;
   font-size: 12px;
   flex: none;
-  border-bottom: 2px solid transparent;
+  border: 1px solid transparent;
 }
 .pd-tabs [data-current="true"] {
   background: var(--paper);
-  border-bottom-color: var(--accent);
+  border-color: var(--line);
+  box-shadow: var(--lift);
 }
 .pd-tabs span,
 .pd-row b {
@@ -55,17 +56,12 @@ main > header {
 .pd-modal {
   margin: 10vh auto auto;
   width: min(590px, 94vw);
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 15px;
-  box-shadow: 0 22px 90px #0a292c38;
+
   padding: 0;
   text-align: left;
   max-height: 85vh;
 }
-.pd-modal::backdrop {
-  background: #071f2942;
-}
+
 .pd-modal p {
   padding: 12px 20px;
 }
@@ -89,6 +85,9 @@ main > header {
 }
 .pd-list h3 {
   margin: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
 .pd-row {
   padding: 3px 9px;
@@ -126,8 +125,10 @@ main > header {
 .pd-row:hover {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+.pd-launch kbd,
 .pd-row kbd {
-  font: 12px system-ui;
+  font: 11px system-ui;
+  color: var(--muted);
   background: var(--paper);
   border: 1px solid var(--line);
   padding: 2px 7px;
@@ -183,7 +184,26 @@ main > header {
   white-space: nowrap;
 }
 @container (max-width:790px) {
-  .pd-quick {
+  .pd-quick,
+  .pd-launch kbd {
     display: none;
   }
+}
+
+.pd-launch {
+  padding: 4px 8px;
+}
+.pd-tabs [aria-current] {
+  color: var(--accent);
+}
+.pd-tabs button {
+  padding: 4px 7px;
+  min-height: 28px;
+}
+.pd-tabs button + button {
+  color: var(--muted);
+}
+.pd-notice {
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
 }
